@@ -4,12 +4,15 @@
 //  app's switches, one tap from Workouts by the gear beside ⋯, where they used to hide at the bottom of the
 //  recording screen's exercise menu. "Send workouts to Larry" says under it whether sending is working.
 
+import BugKit
 import ExerciseCore
 import SwiftUI
 
 struct SettingsView: View {
   let session: VideoPoseSession
   private var sender: CockpitWorkoutSender { CockpitWorkoutSender.shared }
+  private static let updatesCockpit = WorkoutEventWire.cockpit(
+    environment: ProcessInfo.processInfo.environment, simulator: false)
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -57,6 +60,11 @@ struct SettingsView: View {
           Text(
             "Finds the bell on a swing or get-up for its dot and colour; the pass over a video takes about twice as long."
           )
+        }
+        // Story 095: this build against the Cockpit's over-the-air builds (BugKit 0.3.20, bug-kit #151). Reading the
+        // list sends nothing, so a simulator reads the live Cockpit too unless SWING_COCKPIT_URL names a stand-in.
+        Section {
+          BugKitUpdatesLink(cockpit: Self.updatesCockpit, logger: session.bugLogger)
         }
       }
       .navigationTitle("Settings")

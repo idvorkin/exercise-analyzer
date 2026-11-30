@@ -200,3 +200,34 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Then:** the same bundle is copied to /builds in the background as `ea-<commit>.ipa` (`-dirty` when built from uncommitted changes), the install and launch go on without waiting, and a failed copy never fails the run; its line is in `~/tmp/agent/notes/ota-uploads.log`
 
 - **Notes:** The Cockpit writes the install manifest from the ipa's own Info.plist; only the ipa goes. `just ota`'s build is Release, the copy after `run-device` is the Debug bundle the phone got. Archiving needed the What's new build phase to find BugKit's script from an archive's deeper build folder.
+
+---
+
+### User Story 095:
+
+- **Summary:** Settings says whether a newer build is on the Cockpit, and installs it
+- **Status:** in progress (bead ea-9tw): BugKit 0.3.20's shared Updates screen (bug-kit #151, its story 035) in Settings
+- **Why:** Igor, 2026-11-30 (via Larry, bug-kit #151): a shared Updates screen in every app that compares the running build with the Cockpit's /builds, offers Install for the newest, and lists what each newer build changed; "Merge it" (Inbox ask igor2-88g.1931) to roll it into the apps.
+
+#### Use Case:
+- **As a** lifter whose phone may be a few builds behind
+- **I want to** open Settings › Updates and see whether the Cockpit has a newer build of this app, what it changed, and an Install button
+- **so that** I can update from the phone without waiting for the Mac to reach it
+
+#### Acceptance Criteria:
+- **Scenario:** Behind the Cockpit
+- **Given:** the Cockpit's /builds keeps a build of this app newer than the one installed
+- **When:** I open Settings › Updates
+- **Then:** it says how many newer builds are on the Cockpit (kept builds, one a day for a week, not commits), offers Install for the newest and for each newer build, and lists under each the stories it added
+
+- **Scenario:** Up to date
+- **Given:** the newest build on the Cockpit is this build's commit
+- **When:** I open Settings › Updates
+- **Then:** it says "Up to date"
+
+- **Scenario:** No Cockpit
+- **Given:** the phone can't reach the Cockpit
+- **When:** I open Settings › Updates
+- **Then:** "Can't reach the Cockpit" as a copyable error with Retry; nothing is filed
+
+- **Notes:** BugKit's `BugKitUpdatesLink` reads `GET <Cockpit>/builds/index.json?bundle=com.idvorkin.exerciseanalyzer` from the same Cockpit the workout sender uses (`SWING_COCKPIT_URL` names a stand-in for a test). It matches this build by `BugKitCommit` (`git describe --always --dirty`, a short hex commit) and reads each build's changes from its bundled `whats-new.json`.
