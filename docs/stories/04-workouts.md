@@ -1160,7 +1160,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** One tap to the switches
 - **Given:** Workouts open, on the phone or the iPad, nothing recording
 - **When:** I tap the gear beside ⋯ at the top
-- **Then:** a Settings sheet opens with "Send workouts to Larry" and "Bell detector (slower pass)", each a switch with a line under it saying what it does; Done closes it; the exercise menu under the drawing keeps only Auto, the exercises and what Auto detected; the ⋯ menu's iCloud "Sync status" wears a cloud, not the gear
+- **Then:** a Settings sheet opens with "Send workouts to Larry" and "Bell detector (slower pass)", each a switch with a line under it saying what it does, then the Updates row (story 095); Done closes it; the exercise menu under the drawing keeps only Auto, the exercises and what Auto detected; the ⋯ menu's iCloud "Sync status" wears a cloud, not the gear
 
 - **Scenario:** The Larry switch shows it is working
 - **Given:** "Send workouts to Larry" on
