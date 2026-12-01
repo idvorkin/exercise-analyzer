@@ -863,7 +863,7 @@
 			repositoryURL = "https://github.com/idvorkin/bug-kit";
 			requirement = {
 				kind = exactVersion;
-				version = 0.3.20;
+				version = 0.3.21;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

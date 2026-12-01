@@ -199,6 +199,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** `just run-device` installs a build on the phone
 - **Then:** the same bundle is copied to /builds in the background as `ea-<commit>.ipa` (`-dirty` when built from uncommitted changes), the install and launch go on without waiting, and a failed copy never fails the run; its line is in `~/tmp/agent/notes/ota-uploads.log`
 
+- **Scenario:** On a locked Mac
+- **Given:** the App Store Connect team key is set (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` in the environment, or in the gitignored `scripts/asc-key.local`, which a worktree reads from the main checkout) and the Mac's screen is locked
+- **When:** I run `just ota`
+- **Then:** the archive and the export authenticate with the key instead of Xcode's Apple ID, BugKit's signing guard (0.3.21) lets them start at once, and the build reaches /builds; without a usable key nothing changes and the build waits for an unlock as before; `--dry-run` says which credential it would use, never the key's values
+
 - **Notes:** The Cockpit writes the install manifest from the ipa's own Info.plist; only the ipa goes. `just ota`'s build is Release, the copy after `run-device` is the Debug bundle the phone got. Archiving needed the What's new build phase to find BugKit's script from an archive's deeper build folder.
 
 ---
