@@ -27,6 +27,9 @@ final class WorkoutMirror: NSObject {
   /// The machine changes the wrist made in the running workout (097, #420): marks on its chart now, saved with it
   /// at the end. Assigned only when a change is kept, as `liveHeartRate`.
   private(set) var levelLog = LevelLog()
+  /// Each saved part's marks, read from its folder once (097 review): the page asks on every render, a pan or a
+  /// pinch frame included (#128). Keyed by id and end, so a trimmed end reads again; never observed.
+  @ObservationIgnored private var savedLevelMarks: [String: [LevelChange]] = [:]
   private(set) var index: WorkoutIndex
   var onEvent: ((String, [String: Any]) -> Void)?
   /// The wrist's Retry came through the workout session (#189): say the status again.
@@ -233,7 +236,13 @@ final class WorkoutMirror: NSObject {
   func levelMarks(for workout: StoredWorkout) -> [LevelChange] {
     let from = workout.start.addingTimeInterval(-1)
     let parts = index.workouts.filter { $0.start >= from && $0.start <= workout.end }
-    var marks = parts.flatMap { part in LevelLog.load(from: folder(for: part.id))?.marks(endingAt: part.end) ?? [] }
+    var marks = parts.flatMap { part in
+      let key = "\(part.id)@\(part.end.timeIntervalSince1970)"
+      if let cached = savedLevelMarks[key] { return cached }
+      let read = LevelLog.load(from: folder(for: part.id))?.marks(endingAt: part.end) ?? []
+      savedLevelMarks[key] = read
+      return read
+    }
     if let started = levelLog.startedAt, let live, live.startedAt == started, !live.ending,
       started >= from.timeIntervalSince1970, started <= workout.end.timeIntervalSince1970
     {
@@ -891,6 +900,7 @@ final class WorkoutMirror: NSObject {
       let kept = levelLog.sliced(from: live.startDate.addingTimeInterval(-1), to: date)
       levels = kept.changes.count
       try? kept.save(to: folder(for: workout.id))
+      savedLevelMarks = savedLevelMarks.filter { !$0.key.hasPrefix("\(workout.id)@") }
     }
     var fields: [String: Any] = [
       "seconds": Int(workout.duration), "hr_avg": workout.heartRateAverage ?? 0, "hr_max": workout.heartRateMax ?? 0,
