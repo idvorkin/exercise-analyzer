@@ -1176,7 +1176,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 096:
 
 - **Summary:** A workout's page turned on its side is the heart rate, big, for a phone propped up during a session
-- **Status:** in progress on `feat/418-workout-landscape`
+- **Status:** implemented in [8c46e93](https://github.com/idvorkin/exercise-analyzer/commit/8c46e93); verified on the host (`just test`, lint) and the simulator (iPhone 17, a seeded 20-minute workout opened with `SWING_OPEN_WORKOUT=1`: upright as before; with `SWING_LANDSCAPE=1` the chart fills the screen with a line every 10 bpm and the log has `ui workout_sideways on=true`); on the phone, Igor's check pending
 - **Why:** Igor, 2026-11-30, from the live Workout page in portrait: "Support rotstiom" (#418), read as "support rotation";
   asked which he meant, he chose a proper sideways Workout page with a bigger heart-rate chart, for a propped phone
   (2026-12-01, via Larry).
