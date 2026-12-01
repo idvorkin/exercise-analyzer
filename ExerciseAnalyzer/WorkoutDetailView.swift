@@ -199,14 +199,21 @@ private struct WorkoutPageView: View {
   /// A 45-minute workout on a phone-wide plot draws a 25 s set as a 3 pt band; zoomed, the bands are bands.
   @State private var windowSeconds: Double?
   /// The window when the pinch began; each tick scales from it, not from the last tick.
-  @State private var pinchBase: Double?
+  @GestureState private var pinchBase: Double?
   /// The moment at the plot's leading edge: a drag moves it, a zoom keeps the pinch point still. The chart
   /// draws this window itself (no scroll view of its own, #128): every gesture on the plot is the page's.
   @State private var windowStart = Date.distantPast
   /// The window's start when the drag began, and whether that drag is the chart's (sideways) or the page's (up
   /// and down), decided on its first movement.
-  @State private var panBase: Date?
-  @State private var panIsSideways: Bool?
+  @GestureState private var panStart: PanStart?
+  private enum PanStart {
+    case vertical
+    case horizontal(Date)
+
+    init(_ translation: CGSize, windowStart: Date) {
+      self = abs(translation.width) > abs(translation.height) ? .horizontal(windowStart) : .vertical
+    }
+  }
   @Environment(\.dismiss) private var dismiss
   /// The simulator hooks' next step (see the chart overlay), set by a timer task, run by the current render.
   @State private var hookStep = HookStep.none
@@ -253,22 +260,24 @@ private struct WorkoutPageView: View {
   var body: some View {
     let timeline = timeline
     VStack(alignment: .leading, spacing: 0) {
-      if sideways {
-        sidewaysPage(timeline)
-      } else {
-        if Self.pinsHeader {
-          header(timeline).padding(.horizontal, 14).padding(.bottom, 10)
-          Divider()
-        }
-        ScrollView {
-          VStack(alignment: .leading, spacing: 14) {
-            if !Self.pinsHeader { header(timeline) }
-            rows(timeline)
-          }
-          .padding(.horizontal, 14)
-          .padding(.bottom, 24)
-        }
+      if Self.pinsHeader {
+        header(timeline).padding(.horizontal, 14).padding(.bottom, 10)
+        Divider()
       }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          if !Self.pinsHeader { header(timeline) }
+          rows(timeline)
+        }
+        .padding(.horizontal, 14)
+        .padding(.bottom, 24)
+      }
+    }
+    .opacity(sideways ? 0 : 1)
+    .allowsHitTesting(!sideways)
+    .accessibilityHidden(sideways)
+    .overlay {
+      if sideways { sidewaysPage(timeline) }
     }
     .onAppear { if sideways { onEvent?("ui", ["action": "workout_sideways", "on": true]) } }
     .onChange(of: sideways) { _, on in onEvent?("ui", ["action": "workout_sideways", "on": on]) }
@@ -340,6 +349,7 @@ private struct WorkoutPageView: View {
         }
       }
     }
+    .task { try? await runChartHooks() }
     .onChange(
       of: PageLog(workout: workout, timeline: timeline, samples: heartRate?.samples.count ?? 0, grouped: grouped),
       initial: true
@@ -414,31 +424,13 @@ private struct WorkoutPageView: View {
   /// iPad's full-screen chart, #357: a line every 10 bpm, taps open nothing, pinch and drag still zoom and pan). A
   /// running workout's heart rate now is big at the line's end, its rest ticking beside it.
   private func sidewaysPage(_ timeline: WorkoutTimeline) -> some View {
-    let live = workout.id == WorkoutMirror.liveID
-    return VStack(alignment: .leading, spacing: 4) {
+    VStack(alignment: .leading, spacing: 4) {
       HStack(alignment: .center, spacing: 14) {
-        Text(
-          "\(workout.start.formatted(Self.span))–\(workout.end.formatted(Self.span)) · \(Int(workout.duration / 60)) min"
-        )
-        .font(.headline).monospacedDigit()
-        if let line = snapshot.heartLine {
-          Label(line, systemImage: "heart.fill").font(.subheadline).monospacedDigit().foregroundStyle(.red)
-        }
+        times(font: .headline)
+        heartSummary
         Spacer(minLength: 0)
-        if live, let lastEnd = timeline.rows.map(\.end).max() {
-          Label {
-            Text("Rest ") + Text(lastEnd, style: .timer)
-          } icon: {
-            Image(systemName: "timer")
-          }
-          .font(.headline).monospacedDigit().foregroundStyle(.orange)
-        }
-        if live, let now = snapshot.heartRateNow {
-          Text("\(now)").font(.system(size: 44, weight: .bold, design: .rounded))
-            .monospacedDigit().foregroundStyle(.red)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Heart rate \(now) BPM")
-        }
+        restTimer(timeline, font: .headline)
+        currentHeartRate(size: 44)
       }
       .lineLimit(1).minimumScaleFactor(0.7)
       chart(timeline, full: true)
@@ -555,22 +547,8 @@ private struct WorkoutPageView: View {
   /// space not shift stuff down"), so nothing moves when it comes or goes.
   private func totals(_ timeline: WorkoutTimeline) -> some View {
     VStack(alignment: .leading, spacing: 3) {
-      Text(
-        "\(workout.start.formatted(Self.span))–\(workout.end.formatted(Self.span)) · \(Int(workout.duration / 60)) min"
-      )
-      .font(.title3.bold()).monospacedDigit()
-      // While it runs, the rest since the last set ended, ticking (#342; Igor: "Add rest counter from last rep on
-      // this screen if doing weights"): from the newest set's end, a recording's trimmed clip (the last rep and
-      // about 5 s after it), a typed set's save. The wrist's clock (046) and the lock screen's (#182) start at Done,
-      // so they can read a few seconds less.
-      if workout.id == WorkoutMirror.liveID, let lastEnd = timeline.rows.map(\.end).max() {
-        Label {
-          Text("Rest ") + Text(lastEnd, style: .timer)
-        } icon: {
-          Image(systemName: "timer")
-        }
-        .font(.title2.bold()).monospacedDigit().foregroundStyle(.orange)
-      }
+      times(font: .title3.bold())
+      restTimer(timeline, font: .title2.bold())
       if !(cardio && timeline.rows.isEmpty) {
         Text(
           "\(timeline.rows.count) set\(timeline.rows.count == 1 ? "" : "s") · \(timeline.rows.reduce(0) { $0 + $1.reps }) reps · work \(Self.minutes(timeline.workSeconds)) · rest \(Self.minutes(timeline.restSeconds))"
@@ -581,24 +559,53 @@ private struct WorkoutPageView: View {
       if let load = timeline.loadKg {
         Text("\(load.formatted()) kg moved").font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
       }
-      // "148 now · 142 avg · 157 max" while it runs (#194).
-      if let line = snapshot.heartLine {
-        Label(line, systemImage: "heart.fill")
-          .font(.subheadline).monospacedDigit().foregroundStyle(.red)
-      }
+      heartSummary
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .topTrailing) {
-      if workout.id == WorkoutMirror.liveID, let now = snapshot.heartRateNow {
-        // The number alone: a heart beside it ran over the end of "· rest 1:52" (the red line under it says
-        // what it is).
-        Text("\(now)").font(.system(size: 52, weight: .bold, design: .rounded))
-          .monospacedDigit().foregroundStyle(.red)
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel("Heart rate \(now) BPM")
-      }
+      currentHeartRate(size: 52)
     }
     .padding(.top, 8)
+  }
+
+  private func times(font: Font) -> some View {
+    Text(
+      "\(workout.start.formatted(Self.span))–\(workout.end.formatted(Self.span)) · \(Int(workout.duration / 60)) min"
+    )
+    .font(font).monospacedDigit()
+  }
+
+  // "148 now · 142 avg · 157 max" while it runs (#194).
+  @ViewBuilder private var heartSummary: some View {
+    if let line = snapshot.heartLine {
+      Label(line, systemImage: "heart.fill").font(.subheadline).monospacedDigit().foregroundStyle(.red)
+    }
+  }
+
+  // While it runs, the rest since the last set ended, ticking (#342; Igor: "Add rest counter from last rep on
+  // this screen if doing weights"): from the newest set's end, a recording's trimmed clip (the last rep and
+  // about 5 s after it), a typed set's save. The wrist's clock (046) and the lock screen's (#182) start at Done,
+  // so they can read a few seconds less.
+  @ViewBuilder private func restTimer(_ timeline: WorkoutTimeline, font: Font) -> some View {
+    if workout.id == WorkoutMirror.liveID, let lastEnd = timeline.rows.map(\.end).max() {
+      Label {
+        Text("Rest ") + Text(lastEnd, style: .timer)
+      } icon: {
+        Image(systemName: "timer")
+      }
+      .font(font).monospacedDigit().foregroundStyle(.orange)
+    }
+  }
+
+  @ViewBuilder private func currentHeartRate(size: CGFloat) -> some View {
+    if workout.id == WorkoutMirror.liveID, let now = snapshot.heartRateNow {
+      // The number alone: a heart beside it ran over the end of "· rest 1:52" (the red line under it says
+      // what it is).
+      Text("\(now)").font(.system(size: size, weight: .bold, design: .rounded))
+        .monospacedDigit().foregroundStyle(.red)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Heart rate \(now) BPM")
+    }
   }
 
   /// Heart rate as a line, each set as a band behind it, one time axis. Without heart rate the bands still
@@ -676,9 +683,23 @@ private struct WorkoutPageView: View {
         }
       }
     }
-    // A tap on a set's band opens the set, like its row (#101). A band is a few points wide, so the tap takes
-    // the nearest set within 24 pt, which is fewer seconds when zoomed in, as the bands are.
     .chartOverlay { proxy in
+      chartInteraction(timeline, proxy: proxy, full: full)
+    }
+    .frame(height: full ? nil : 180)
+    .frame(maxHeight: full ? .infinity : nil)
+    .overlay {
+      if samples.isEmpty {
+        Text("No heart rate for this workout").font(.caption).foregroundStyle(.secondary)
+      }
+    }
+    .accessibilityLabel("Heart rate across the workout with \(timeline.rows.count) sets marked")
+  }
+
+  // A tap on a set's band opens the set, like its row (#101). A band is a few points wide, so the tap takes
+  // the nearest set within 24 pt, which is fewer seconds when zoomed in, as the bands are.
+  @ViewBuilder private func chartInteraction(_ timeline: WorkoutTimeline, proxy: ChartProxy, full: Bool) -> some View {
+    if full || (!sideways && !chartFull) {
       GeometryReader { geo in
         let plot = proxy.plotFrame.map { geo[$0] } ?? .zero
         let moment = { (x: CGFloat) -> Date? in proxy.value(atX: x - plot.minX) }
@@ -714,15 +735,16 @@ private struct WorkoutPageView: View {
           .onTapGesture { open($0.x) }
           .simultaneousGesture(
             MagnifyGesture()
+              .updating($pinchBase) { _, base, _ in
+                if base == nil { base = visibleSeconds }
+              }
               .onChanged { value in
                 let base = pinchBase ?? visibleSeconds
-                pinchBase = base
                 // The moment under the fingers when the pinch began stays under them.
                 guard let anchor = moment(value.startAnchor.x * geo.size.width) else { return }
                 zoom(to: base / max(value.magnification, 0.01), around: anchor)
               }
               .onEnded { _ in
-                pinchBase = nil
                 onEvent?(
                   "ui", ["action": "workout_zoom", "window_s": Int(visibleSeconds), "whole_s": Int(wholeSeconds)])
               }
@@ -731,18 +753,17 @@ private struct WorkoutPageView: View {
           // Decided on the drag's first movement, so a swipe that starts a little diagonal is still one or the other.
           .simultaneousGesture(
             DragGesture(minimumDistance: 8)
+              .updating($panStart) { value, start, _ in
+                if zoomed, start == nil { start = PanStart(value.translation, windowStart: windowStart) }
+              }
               .onChanged { value in
-                guard zoomed else { return }
-                if panIsSideways == nil {
-                  panIsSideways = abs(value.translation.width) > abs(value.translation.height)
-                }
-                guard panIsSideways == true else { return }
-                let base = panBase ?? windowStart
-                panBase = base
+                guard zoomed,
+                  case .horizontal(let base) = panStart ?? PanStart(value.translation, windowStart: windowStart)
+                else { return }
                 pan(to: base.addingTimeInterval(-value.translation.width * visibleSeconds / max(plot.width, 1)))
               }
               .onEnded { _ in
-                if panIsSideways == true {
+                if case .horizontal? = panStart {
                   onEvent?(
                     "ui",
                     [
@@ -750,8 +771,6 @@ private struct WorkoutPageView: View {
                       "start_s": Int(windowStart.timeIntervalSince(workout.start)),
                     ])
                 }
-                panBase = nil
-                panIsSideways = nil
               }
           )
           // Test hooks (the simulator takes no taps, pinches or swipes): SWING_WORKOUT_ZOOM=3 narrows the window
@@ -789,42 +808,35 @@ private struct WorkoutPageView: View {
             case .none: break
             }
           }
-          .task {
-            let env = ProcessInfo.processInfo.environment
-            if let factor = env["SWING_WORKOUT_ZOOM"].flatMap(Double.init), factor > 1 {
-              try? await Task.sleep(for: .seconds(2))
-              hookStep = .zoom(factor)
-              try? await Task.sleep(for: .seconds(0.5))
-              hookStep = .zoomed
-            }
-            if let points = env["SWING_WORKOUT_PAN"].flatMap(Double.init) {
-              try? await Task.sleep(for: .seconds(1))
-              hookStep = .pan(points)
-            }
-            guard let share = env["SWING_WORKOUT_BAR_TAP"].flatMap(Double.init) else { return }
-            try? await Task.sleep(for: .seconds(1))
-            hookStep = .tap(share)
-            // SWING_WORKOUT_ADD_SAVE=1: Save on the sheet that tap opened, as it opened (#178).
-            guard env["SWING_WORKOUT_ADD_SAVE"] != nil else { return }
-            try? await Task.sleep(for: .seconds(1.5))
-            if let draft = adding {
-              // As the sheet opens: the exercise's last weight (#271).
-              add(
-                draft, exercise: draft.exerciseKind, reps: draft.repCount,
-                weight: draft.weight ?? RecentEntry.lastWeight(sets)[draft.exerciseKind])
-              adding = nil
-            }
-          }
       }
     }
-    .frame(height: full ? nil : 180)
-    .frame(maxHeight: full ? .infinity : nil)
-    .overlay {
-      if samples.isEmpty {
-        Text("No heart rate for this workout").font(.caption).foregroundStyle(.secondary)
-      }
+  }
+
+  private func runChartHooks() async throws {
+    let env = ProcessInfo.processInfo.environment
+    if let factor = env["SWING_WORKOUT_ZOOM"].flatMap(Double.init), factor > 1 {
+      try await Task.sleep(for: .seconds(2))
+      hookStep = .zoom(factor)
+      try await Task.sleep(for: .seconds(0.5))
+      hookStep = .zoomed
     }
-    .accessibilityLabel("Heart rate across the workout with \(timeline.rows.count) sets marked")
+    if let points = env["SWING_WORKOUT_PAN"].flatMap(Double.init) {
+      try await Task.sleep(for: .seconds(1))
+      hookStep = .pan(points)
+    }
+    guard let share = env["SWING_WORKOUT_BAR_TAP"].flatMap(Double.init) else { return }
+    try await Task.sleep(for: .seconds(1))
+    hookStep = .tap(share)
+    // SWING_WORKOUT_ADD_SAVE=1: Save on the sheet that tap opened, as it opened (#178).
+    guard env["SWING_WORKOUT_ADD_SAVE"] != nil else { return }
+    try await Task.sleep(for: .seconds(1.5))
+    if let draft = adding {
+      // As the sheet opens: the exercise's last weight (#271).
+      add(
+        draft, exercise: draft.exerciseKind, reps: draft.repCount,
+        weight: draft.weight ?? RecentEntry.lastWeight(sets)[draft.exerciseKind])
+      adding = nil
+    }
   }
 
   /// A set added from the chart (#178): the draft's id and moment, the sheet's exercise and count.
