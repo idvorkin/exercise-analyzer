@@ -48,7 +48,9 @@ make the failing count fail in `swift test`, fix, then ship.
 ## Rung 1: host tests
 
 Package: [`ExerciseCore`](../ExerciseCore). `cd ExerciseCore && swift test`, or `just test`, which first runs
-[`scripts/test-ipa-has-model.sh`](../scripts/test-ipa-has-model.sh) (`just ota`'s model check, under a second).
+[`scripts/test-ipa-has-model.sh`](../scripts/test-ipa-has-model.sh) (`just ota`'s model check, under a second) and
+[`scripts/test-asc-key.sh`](../scripts/test-asc-key.sh) under `/bin/bash` 3.2 (`just ota`'s App Store Connect key
+loading, story 089).
 
 **Fixtures** are compact pose tracks in
 [`ExerciseCore/Tests/ExerciseCoreTests/Fixtures/`](../ExerciseCore/Tests/ExerciseCoreTests/Fixtures/):
