@@ -349,12 +349,12 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** Opening a workout
 - **Given:** today has an ended workout (8:43–9:00 AM, 9 sets, ♥ 129 avg, 153 max) on the day's green line
 - **When:** I tap the green line
-- **Then:** a page shows the heart rate from 8:43 to 9:00 with each set marked on the same time axis, and under it the sets in order with reps, score, peak heart rate and the rest that followed; tapping a set opens it
+- **Then:** the page shows the heart rate from 8:43 to 9:00 with each set marked on the same time axis. On the upright phone and the iPad's regular workout page, the sets appear below the chart in order with reps, score, peak heart rate and the rest that followed. Tapping a set's row opens it.
 
 - **Scenario:** The chart stays while the sets scroll on the iPad (#269)
 - **Given:** a fourteen-set workout's page on the iPad
 - **When:** I scroll down the sets
-- **Then:** the totals, the chart, its legend and the Time / Grouped switch stay above the rows and only the rows move (Igor, 2026-10-15: "when I'm scrolling Workouts don't move the heart rate"); on the phone the page scrolls as one, its screen too short to keep the chart
+- **Then:** the totals, the chart, its legend and the Time / Grouped switch stay above the rows and only the rows move (Igor, 2026-10-15: "when I'm scrolling Workouts don't move the heart rate"); on the upright phone the page scrolls as one
 
 - **Scenario:** The chart counts from the workout's start (#165)
 - **Given:** a 48-minute workout's page
@@ -379,7 +379,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** A set recorded while the workout page is open appears on it
 - **Given:** the running workout's page is open
 - **When:** another recorded set arrives, including while I review a set and return to this page
-- **Then:** its row and chart band appear and the totals include it; the full chart window and duration advance, and Health is re-read every 20 seconds while the page is active, without resetting a zoomed window
+- **Then:** its chart band appears, and the regular workout page shows its row and includes it in the totals. The full chart window and duration advance, and Health is re-read every 20 seconds while the page is active, without resetting a zoomed window.
 
 - **Scenario:** The workout ends while its page is open
 - **Given:** the running workout's page with its recorded sets
@@ -387,14 +387,14 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Then:** the same page resolves the saved workout, retains its sets, reads the saved workout's heart rate, and holds the final duration and chart span
 
 - **Scenario:** A tap on a set's bar opens the set
-- **Given:** the heart-rate chart with each set as a band behind the line
+- **Given:** the regular workout chart above the set rows on the upright phone or iPad, with each recorded set as a band behind the line
 - **When:** I tap a band, or within a thumb's width (24 pt) of one
 - **Then:** that set opens on the playback screen, as a tap on its row does (Igor, 2026-09-18: "if I click one of the vertical bars, let that open the video"); a tap far from every band adds a set there (below)
 
 - **Scenario:** A set the camera missed, added where it happened (#178)
-- **Given:** a workout's chart, and a set of pull-ups at about 7:20 AM that nothing filmed or typed on the wrist
+- **Given:** the regular workout chart above the set rows, and a set of pull-ups at about 7:20 AM that nothing filmed or typed on the wrist
 - **When:** I tap the chart at 7:20, away from every band
-- **Then:** the by-hand sheet opens titled "Add a set at 7:20 AM", on the exercise and count of the set before that moment (the first set's when the tap is before them all, 10 swings with no set); Save puts a by-hand set at the tapped moment into the workout's rows, chart and totals, as a set typed on the wrist would be (059); Cancel adds nothing. A tap past the workout's end (a workout under a minute still draws a minute) adds nothing, as does any tap on a workout whose type is not strength (an elliptical, #356, story 05-watch) or on the iPad's full-screen chart (#357). A tap within 24 pt of a typed set's mark (and of no band) opens that set's "Set exercise and reps" sheet to check or correct it, not a second add (Igor, 2026-09-30, picked on review). Rules: `WorkoutTimeline.handSet(at:)` and `typedRow(near:slop:)` (ExerciseCore, `HandSetTests`) (Igor, 2026-09-30: "Let's be able to add a set manually from the screen as well. put the time when it happened, although you could guess … closest to where my finger")
+- **Then:** the by-hand sheet opens titled "Add a set at 7:20 AM", on the exercise and count of the set before that moment (the first set's when the tap is before them all, 10 swings with no set); Save puts a by-hand set at the tapped moment into the workout's rows, chart and totals, as a set typed on the wrist would be (059); Cancel adds nothing. A tap past the workout's end (a workout under a minute still draws a minute) or on a workout whose type is not strength (an elliptical, #356, story 05-watch) adds nothing. On the regular chart, a tap within 24 pt of a typed set's mark (and of no band) opens that set's "Set exercise and reps" sheet to check or correct it (Igor, 2026-09-30, picked on review). Rules: `WorkoutTimeline.handSet(at:)` and `typedRow(near:slop:)` (ExerciseCore, `HandSetTests`) (Igor, 2026-09-30: "Let's be able to add a set manually from the screen as well. put the time when it happened, although you could guess … closest to where my finger")
 
 - **Scenario:** Back to the workout from one of its sets
 - **Given:** I opened a set from a workout's page
@@ -421,12 +421,12 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** Pinch to zoom the chart, drag to pan it
 - **Given:** a 45-minute workout of fourteen sets, each set a 3 pt band on the phone-wide chart
 - **When:** I pinch the chart open over the get-ups
-- **Then:** the window narrows around the moment under my fingers, down to a minute of the workout, the bands become bands and the time axis relabels; a drag pans the window, a tap on a band opens its set as before (24 pt around it, which is fewer seconds when zoomed in), and pinching closed past the whole workout puts the chart back as it was (Igor, 2026-09-21: "I need to be able to zoom, have it be nice and smooth and usable", "only zoom when each line ain't thick enough", [#125](https://github.com/idvorkin/exercise-analyzer/issues/125), [#126](https://github.com/idvorkin/exercise-analyzer/issues/126))
+- **Then:** the window narrows around the moment under my fingers, down to a minute of the workout, the bands become bands and the time axis relabels; a drag pans the window, and pinching closed past the whole workout puts the chart back as it was. On the regular chart, a tap within 24 pt of a band still opens its set. Those 24 pt cover fewer seconds when zoomed in (Igor, 2026-09-21: "I need to be able to zoom, have it be nice and smooth and usable", "only zoom when each line ain't thick enough", [#125](https://github.com/idvorkin/exercise-analyzer/issues/125), [#126](https://github.com/idvorkin/exercise-analyzer/issues/126)).
 
 - **Scenario:** A sideways swipe on the zoomed graph pans it, never leaves the page
 - **Given:** the chart zoomed in
 - **When:** I swipe left or right across the graph, from anywhere on it, the edge included
-- **Then:** the window slides under my finger and the page stays: while the chart is zoomed the swipe-back is off and "‹" is a button in the bar that still goes back to the day list; an up-and-down swipe scrolls the page as before, and unzoomed the swipe-back is as it always was (Igor, 2026-09-22: "when I'm zoomed, I need to be able to swipe back and forth. Swiping in the workout view is taking me back, but that should not be the case if I'm in the graph", [#128](https://github.com/idvorkin/exercise-analyzer/issues/128))
+- **Then:** the window slides under my finger and the page stays. While the workout page's chart is zoomed the swipe-back is off and "‹" is a button in the bar that still goes back to the day list. On the layout with rows, an up-and-down swipe scrolls the page as before. Unzoomed, the swipe-back is as it always was (Igor, 2026-09-22: "when I'm zoomed, I need to be able to swipe back and forth. Swiping in the workout view is taking me back, but that should not be the case if I'm in the graph", [#128](https://github.com/idvorkin/exercise-analyzer/issues/128)).
 
 - **Scenario:** Mid-workout, Workouts is the workout
 - **Given:** a workout running on the wrist
@@ -1170,5 +1170,43 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Notes:** the same switches as before, moved, not new ones: the Larry switch is 084's and 087's, the bell detector 034's. What a send is: any live event or whole workout the Cockpit took (084, 087).
 
 - **Issues:** [#392](https://github.com/idvorkin/exercise-analyzer/issues/392); [#394](https://github.com/idvorkin/exercise-analyzer/issues/394) the exercise menu's rows could not be tapped while recording
+
+---
+
+### User Story 096:
+
+- **Summary:** A workout's page turned on its side is the heart rate, big, for a phone propped up during a session
+- **Status:** implemented in [8c46e93](https://github.com/idvorkin/exercise-analyzer/commit/8c46e93); verified on the host (`just test`, lint) and the simulator (iPhone 17, a seeded 20-minute workout opened with `SWING_OPEN_WORKOUT=1`: upright as before; with `SWING_LANDSCAPE=1` the chart fills the screen with a line every 10 bpm and the log has `ui workout_sideways on=true`); the portrait scroll position kept, gesture state cleared on rotation and the header rules shared in [1aa18a8](https://github.com/idvorkin/exercise-analyzer/commit/1aa18a8), verified on the host only, the simulator rerun pending; on the phone, Igor's check pending, including rotation mid-gesture and restoration of the portrait scroll position
+- **Why:** Igor, 2026-11-30, from the live Workout page in portrait: "Support rotstiom" (#418), read as "support rotation";
+  asked which he meant, he chose a proper sideways Workout page with a bigger heart-rate chart, for a propped phone
+  (2026-12-01, via Larry).
+
+#### Use Case:
+- **As a** lifter with the phone propped on its side between sets
+- **I want to** see the workout's heart rate across the whole screen when the phone is sideways
+- **so that** I can read where my heart is from across the room without picking the phone up
+
+#### Acceptance Criteria:
+- **Scenario:** Turning the phone on its side
+- **Given:** a workout's page open on the phone (running or ended)
+- **When:** I turn the phone to landscape
+- **Then:** the page is one line of the times and the heart line ("132 now · 130 avg · 160 max") over the heart-rate
+  chart, which takes the rest of the screen; the chart has a line every 10 bpm, as the iPad's full-screen chart
+  does (#357); the sets stay as bands on it; a running workout's current heart rate is a big red number at the line's
+  end, and its rest since the last set ticks beside it
+
+- **Scenario:** Back upright
+- **Given:** the sideways page
+- **When:** I turn the phone back to portrait
+- **Then:** the totals, chart and sets return at the portrait scroll position I left, in Time or Grouped order. The chart keeps the time window it last showed, and the next pinch or drag starts from that window, even if rotation interrupted the previous gesture.
+
+- **Scenario:** Pinch and drag on the sideways chart
+- **Given:** the sideways page
+- **When:** I pinch or drag the chart
+- **Then:** it zooms and pans as upright; a tap on it opens nothing (there are no rows to open from here)
+
+- **Notes:** the iPad keeps its own layout (its chart is already pinned, with its full-screen button, #269, #357).
+  The log says `ui workout_sideways on=<bool>` each time the page turns.
+- **Issues:** [#418](https://github.com/idvorkin/exercise-analyzer/issues/418)
 
 ---
