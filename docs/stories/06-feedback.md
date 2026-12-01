@@ -175,7 +175,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 089:
 
 - **Summary:** The newest build is on the Cockpit's /builds page, ready to install over the air
-- **Status:** implemented in this branch (feat/ota-builds); `just ota` verified by publishing ea-a2d2befe.ipa (main a2d2bef) to /builds on 2026-11-25, the pose model and the kettlebell detector inside it, the profile listing the iPhone and the iPad, the Cockpit listing it; the install from the page is Igor's check; the copy after `just run-device` waits on BugKit's ota-upload.sh (bug-kit bug-a5y) and was not run (no install was made); the model check no longer refuses a package that holds the model (ea-cvy: `unzip -l | grep -q` under pipefail died of SIGPIPE on ea-ed5548c3, exit 66) on `fix/ota-model-check`, verified on the host (`scripts/test-ipa-has-model.sh` in `just test`: a 300 KB listing with the model early, which the old check refused), the next `just ota` the live check
+- **Status:** implemented in this branch (feat/ota-builds); `just ota` verified by publishing ea-a2d2befe.ipa (main a2d2bef) to /builds on 2026-11-25, the pose model and the kettlebell detector inside it, the profile listing the iPhone and the iPad, the Cockpit listing it; the install from the page is Igor's check; the copy after `just run-device` waits on BugKit's ota-upload.sh (bug-kit bug-a5y) and was not run (no install was made); the model check no longer refuses a package that holds the model (ea-cvy: `unzip -l | grep -q` under pipefail died of SIGPIPE on ea-ed5548c3, exit 66) on `fix/ota-model-check`, verified on the host (`scripts/test-ipa-has-model.sh` in `just test`: a 300 KB listing with the model early, which the old check refused), the next `just ota` the live check; "On a locked Mac" implemented in 8e83f82 (`ota-asc-key`), verified on the host (`scripts/test-asc-key.sh` under /bin/bash 3.2 in `just test`: the key loads from the file, the environment and a worktree's main checkout, and `--dry-run` names the credential without its values); locked-Mac signing with the key proved on this Mac 2026-12-01 in Context Grabber (4259, 4273), the first locked-Mac `just ota` here the live check
 - **Why:** Igor, 2026-11-25 (via Larry): "Why new builds not uploaded", /builds had no Exercise Analyzer build ever while newer builds went straight to his devices; he wants /builds never behind the devices.
 
 #### Use Case:
@@ -198,6 +198,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Given:** BugKit's `ota-upload.sh` is in the BugKit checkout
 - **When:** `just run-device` installs a build on the phone
 - **Then:** the same bundle is copied to /builds in the background as `ea-<commit>.ipa` (`-dirty` when built from uncommitted changes), the install and launch go on without waiting, and a failed copy never fails the run; its line is in `~/tmp/agent/notes/ota-uploads.log`
+
+- **Scenario:** On a locked Mac
+- **Given:** the App Store Connect team key is set (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` in the environment, or in the gitignored `scripts/asc-key.local`, which a worktree reads from the main checkout) and the Mac's screen is locked
+- **When:** I run `just ota`
+- **Then:** the archive and the export authenticate with the key instead of Xcode's Apple ID, BugKit's signing guard (0.3.21) lets them start at once, and the build reaches /builds; without a usable key nothing changes and the build waits for an unlock as before; `--dry-run` says which credential it would use, never the key's values
 
 - **Notes:** The Cockpit writes the install manifest from the ipa's own Info.plist; only the ipa goes. `just ota`'s build is Release, the copy after `run-device` is the Debug bundle the phone got. Archiving needed the What's new build phase to find BugKit's script from an archive's deeper build folder.
 

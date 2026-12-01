@@ -10,7 +10,9 @@
 #   --dry-run  the plan: the commit, the archive, the destination; builds, signs and copies nothing
 #   --force    copy even when /builds already has ea-<sha8>.ipa (otherwise it is only touched, so it sorts newest)
 #
-# Environment: OTA_HOST (developer@c-5004) and OTA_DIR (gits/igor2/cockpit-data/builds), where the package goes.
+# Environment: OTA_HOST (developer@c-5004) and OTA_DIR (gits/igor2/cockpit-data/builds), where the package goes;
+# ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (else the gitignored scripts/asc-key.local), the App Store Connect key that
+# lets the archive and export run on a locked Mac (scripts/asc-key.sh); without it, Xcode's Apple ID as before.
 # Exits: 0 built and copied (or already there); 1 the package could not be read; 64 usage; 65 the checkout has
 # uncommitted changes; 66 no pose model (just model); 78 a person must act (the Xcode account); 80 the Mac stayed
 # locked (BugKit's guard); a failed build's own code otherwise.
@@ -24,7 +26,7 @@ while [ $# -gt 0 ]; do
     --dry-run) dry_run=1 ;;
     --force) force=1 ;;
     -h | --help)
-      sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,/^[^#]/{/^#/s/^# \{0,1\}//p;}' "$0"
       exit 0
       ;;
     *)
@@ -54,6 +56,8 @@ if [ "$dry_run" = 1 ]; then
   echo "  export:  $out, development-signed"
   echo "  check:   yolo26n-pose.mlmodelc in the bundle"
   echo "  copy:    $host:$published"
+  . "$repo/scripts/asc-key.sh" && asc_key_load && asc_key_flags
+  echo "  signing: $(asc_key_mode)"
   exit 0
 fi
 case $describe in *-dirty)
@@ -70,6 +74,12 @@ if [ "$force" = 0 ] && "${remote[@]}" "test -f $(q "$published")" 2>/dev/null; t
   exit 0
 fi
 
+# The App Store Connect key, when there is one, so a locked Mac doesn't hold the build (scripts/asc-key.sh).
+# shellcheck source=asc-key.sh
+. "$repo/scripts/asc-key.sh"
+asc_key_load
+asc_key_flags
+
 team=$(sed -n 's/.*DEVELOPMENT_TEAM = \([A-Z0-9]*\);.*/\1/p' ExerciseAnalyzer.xcodeproj/project.pbxproj | head -1)
 kit=$(scripts/bugkit-path.sh) || exit 2
 mkdir -p Build/Archives "$HOME/tmp/agent/locks"
@@ -79,7 +89,7 @@ echo "ota: archiving $describe (Build/ota-archive.log)"
 lockf -k "$HOME/tmp/agent/locks/build.lock" lockf -k "$HOME/tmp/agent/locks/xcode-signing.lock" \
   "$kit/scripts/signing-guard.sh" xcodebuild -project ExerciseAnalyzer.xcodeproj -scheme ExerciseAnalyzer \
   -configuration Release -destination generic/platform=iOS -derivedDataPath Build/ -archivePath "$archive" \
-  -allowProvisioningUpdates BUGKIT_COMMIT="$describe" archive >Build/ota-archive.log 2>&1
+  -allowProvisioningUpdates ${ASC_AUTH[@]+"${ASC_AUTH[@]}"} BUGKIT_COMMIT="$describe" archive >Build/ota-archive.log 2>&1
 rc=$?
 grep -E 'error:' Build/ota-archive.log | sort -u | head -20 >&2
 [ "$rc" -eq 0 ] || { echo "ota: archive failed ($rc; 78: the Xcode account, stop and tell Igor)" >&2; exit "$rc"; }
@@ -102,7 +112,7 @@ EOF
 echo "ota: exporting development-signed (Build/ota-export.log)"
 lockf -k "$HOME/tmp/agent/locks/xcode-signing.lock" "$kit/scripts/signing-guard.sh" \
   xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out" -exportOptionsPlist "$out/ExportOptions.plist" \
-  -allowProvisioningUpdates >Build/ota-export.log 2>&1
+  -allowProvisioningUpdates ${ASC_AUTH[@]+"${ASC_AUTH[@]}"} >Build/ota-export.log 2>&1
 rc=$?
 [ "$rc" -eq 0 ] && grep -q "EXPORT SUCCEEDED" Build/ota-export.log || {
   tail -20 Build/ota-export.log >&2
