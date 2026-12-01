@@ -47,7 +47,9 @@ struct WorkoutDetailView: View {
         WorkoutPageView(
           snapshot: snapshot, sets: store.entries, heartRate: series,
           // Read here, so a reading kept by the mirror redraws the line (#308).
-          liveHeartRate: workouts.liveHeartRateSeries(for: snapshot.workout), onOpen: onOpen,
+          liveHeartRate: workouts.liveHeartRateSeries(for: snapshot.workout),
+          // Read here too, so a change heard from the wrist draws its mark (097).
+          levelMarks: workouts.levelMarks(for: snapshot.workout), onOpen: onOpen,
           thumbnail: thumbnail, onEvent: onEvent, onDelete: onDelete, onKeepByHand: onKeepByHand,
           onAddByHand: onAddByHand, onSetWeight: onSetWeight,
           onTrimEnd: { end in
@@ -164,6 +166,8 @@ private struct WorkoutPageView: View {
   /// The wrist's readings past Health's newest sample, for the chart's line only (#308): the set rows and the
   /// log keep to Health's series.
   let liveHeartRate: HeartRateSeries?
+  /// The machine changes set on the wrist (097, #420): a labelled mark each on the chart.
+  var levelMarks: [LevelChange] = []
   let onOpen: (RecentEntry) -> Void
   var thumbnail: (RecentEntry) -> UIImage?
   var onEvent: ((String, [String: Any]) -> Void)?
@@ -608,6 +612,11 @@ private struct WorkoutPageView: View {
     }
   }
 
+  /// The level marks inside `span`, the chart's visible window (097): a mark outside the plot would draw past it.
+  private func levelMarks(shown span: ClosedRange<Date>) -> [LevelChange] {
+    levelMarks.filter { span.contains(Date(timeIntervalSince1970: $0.at)) }
+  }
+
   /// Heart rate as a line, each set as a band behind it, one time axis. Without heart rate the bands still
   /// show when the sets fell. `full`: the iPad's full-screen chart (#357): as tall as the screen, a line every
   /// 10 bpm and twice the time lines (graph paper); taps open nothing there, pinch and drag still zoom and pan.
@@ -649,6 +658,25 @@ private struct WorkoutPageView: View {
         LineMark(x: .value("Time", Date(timeIntervalSince1970: sample.at)), y: .value("Heart rate", sample.bpm))
           .foregroundStyle(.red)
           .interpolationMethod(.monotone)
+      }
+      // Each incline or intensity change set on the wrist (097, #420): a thin dashed mark, the new value on top.
+      ForEach(levelMarks(shown: zoomed ? windowStart...windowEnd : workout.start...workout.end), id: \.at) { change in
+        RuleMark(
+          x: .value("Level", Date(timeIntervalSince1970: change.at)), yStart: .value("Low", low),
+          yEnd: .value("High", high)
+        )
+        .foregroundStyle(.orange.opacity(0.8))
+        .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        .annotation(
+          position: .top, alignment: .center, spacing: 2,
+          overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
+        ) {
+          Text(change.label)
+            .font(full ? .callout.weight(.semibold) : .caption2.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(.orange)
+            .accessibilityLabel("Level \(change.label)")
+        }
       }
     }
     // Pinch to zoom, drag to pan (#125; Igor: "I need to be able to zoom, have it be nice and smooth and

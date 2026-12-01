@@ -1210,3 +1210,53 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Issues:** [#418](https://github.com/idvorkin/exercise-analyzer/issues/418)
 
 ---
+
+### User Story 097:
+
+- **Summary:** Each incline or intensity change set on the wrist is a labelled mark on the workout's heart-rate chart
+- **Status:** implemented in [08ec5b0](https://github.com/idvorkin/exercise-analyzer/commit/08ec5b0); verified on the host
+  (`just test`, lint; `LevelLogTests`: yesterday's run marks 5 at +0:40 and 8 at +5:00 and not the 21 two seconds
+  before End, incline and machine labels, a discard, the saved file read back) and the simulator (iPhone 17, a seeded
+  20-minute elliptical with `SWING_LIVE_LEVELS=40:5,300:8,780:11`: marks 5, 8, 11 upright and sideways; ended with
+  `SWING_WORKOUT_EVOLVE=1` and a 21 at 1201 s, the saved page marks 5 and 8 and not the 21, `workout_saved levels=3`);
+  on the phone, Igor's check of a real elliptical session pending
+- **Why:** Igor, 2026-12-01, via Larry: show the machine's changes on the heart-rate chart, live and afterwards,
+  labelled with the new value, so heart rate can be read against each level. Yesterday's elliptical went from 5 to
+  8 at +5 min, with a stray 21 two seconds before the end.
+
+#### Use Case:
+- **As a** lifter on the elliptical (or a treadmill, a bike, a rower, the stairs) who sets its level on the wrist (085)
+- **I want to** see on the heart-rate chart when I changed the incline or the intensity, and to what
+- **so that** I can see how my heart answered each level, during the session and after it
+
+#### Acceptance Criteria:
+- **Scenario:** A change during the workout
+- **Given:** a running cardio workout's page, its chart drawing the heart rate
+- **When:** I set intensity 8 on the wrist at +5:00 (085)
+- **Then:** a thin vertical mark stands on the chart at +5:00, labelled "8" at its top; an incline change is
+  labelled with an up-slope arrow ("↗3"), both changed at once read "8 ↗3", and a new machine reads its name
+  ("Treadmill"); the marks draw on the portrait page and on the sideways page (096) alike, and zoom and pan with
+  the chart
+
+- **Scenario:** The same marks after it ended
+- **Given:** a cardio workout that ended with level changes
+- **When:** I open its page from Workouts
+- **Then:** the chart shows the same marks at the same times, one per change, as it did live
+
+- **Scenario:** A stray change while stopping
+- **Given:** a workout whose last change came under 5 seconds before it ended (a 21 two seconds before End)
+- **When:** its page opens, live or saved
+- **Then:** that change has no mark; changes before then keep theirs
+
+- **Scenario:** A workout with no changes
+- **Given:** a strength workout, a cardio one never set on the wrist, or one saved before this
+- **When:** its page opens
+- **Then:** the chart looks as it did before, with no marks
+
+- **Notes:** the phone keeps each change it hears from the wrist, at the time the wrist made it (`machineAt`), and
+  saves them with the workout as it saves the heart rate. Only the first setting's machine name, with no number,
+  is no mark (085 sends no `level` for it either). A change made while the phone app was not running is not
+  heard, and has no mark.
+- **Issues:** [#420](https://github.com/idvorkin/exercise-analyzer/issues/420), ea-htv
+
+---

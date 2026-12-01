@@ -24,6 +24,12 @@ final class WorkoutMirror: NSObject {
   /// them while Health trails the wrist (#107). Assigned only when a reading is kept, so the page redraws once
   /// per reading and never for a message without one.
   private(set) var liveHeartRate = LiveHeartRate()
+  /// The machine changes the wrist made in the running workout (097, #420): marks on its chart now, saved with it
+  /// at the end. Assigned only when a change is kept, as `liveHeartRate`.
+  private(set) var levelLog = LevelLog()
+  /// Each saved part's marks, read from its folder once (097 review): the page asks on every render, a pan or a
+  /// pinch frame included (#128). Keyed by id and end, so a trimmed end reads again; never observed.
+  @ObservationIgnored private var savedLevelMarks: [String: [LevelChange]] = [:]
   private(set) var index: WorkoutIndex
   var onEvent: ((String, [String: Any]) -> Void)?
   /// The wrist's Retry came through the workout session (#189): say the status again.
@@ -223,6 +229,26 @@ final class WorkoutMirror: NSObject {
   /// that just ended while Health may still be catching up; nil for any other.
   func liveHeartRateSeries(for workout: StoredWorkout) -> HeartRateSeries? {
     liveHeartRate.series(from: workout.start, to: workout.end, now: Date())
+  }
+
+  /// The machine changes to mark on a workout's chart (097, #420), oldest first: each saved part's own (its stray
+  /// last seconds left out against that part's end), and the running workout's from memory.
+  func levelMarks(for workout: StoredWorkout) -> [LevelChange] {
+    let from = workout.start.addingTimeInterval(-1)
+    let parts = index.workouts.filter { $0.start >= from && $0.start <= workout.end }
+    var marks = parts.flatMap { part in
+      let key = "\(part.id)@\(part.end.timeIntervalSince1970)"
+      if let cached = savedLevelMarks[key] { return cached }
+      let read = LevelLog.load(from: folder(for: part.id))?.marks(endingAt: part.end) ?? []
+      savedLevelMarks[key] = read
+      return read
+    }
+    if let started = levelLog.startedAt, let live, live.startedAt == started, !live.ending,
+      started >= from.timeIntervalSince1970, started <= workout.end.timeIntervalSince1970
+    {
+      marks += levelLog.marks(endingAt: nil)
+    }
+    return marks.sorted { $0.at < $1.at }
   }
 
   /// The running workout as a span up to now (053, #123): what its page and "‹" open, never kept.
@@ -684,6 +710,18 @@ final class WorkoutMirror: NSObject {
       startedAt: Date().addingTimeInterval(-minutes * 60).timeIntervalSince1970, heartRate: 128, heartRateAverage: 126,
       heartRateMax: 151, sets: 2, reps: 17)
     if let live { _ = liveHeartRate.record(live, at: Date()) }  // the seeded reading starts the live line (#308)
+    // SWING_LIVE_LEVELS="300:5,600:8" (097): the wrist's intensity changes at those seconds in, on an elliptical.
+    if var wire = live, let spec = ProcessInfo.processInfo.environment["SWING_LIVE_LEVELS"] {
+      wire.kind = .elliptical
+      for pair in spec.split(separator: ",") {
+        let parts = pair.split(separator: ":").compactMap { Double($0) }
+        guard parts.count == 2 else { continue }
+        wire.machine = WorkoutEvent.Machine(name: "Elliptical", intensity: parts[1])
+        wire.machineAt = wire.startedAt + parts[0]
+        _ = levelLog.record(wire, at: Date())
+      }
+      live = wire
+    }
     onEvent?("workout_mirror", ["state": -1, "seeded": true, "started_at": live?.startedAt ?? 0])
   }
 
@@ -856,9 +894,17 @@ final class WorkoutMirror: NSObject {
     } else {
       index.workouts.append(workout)
     }
+    // The machine changes go with it (097, #420), beside its heart rate; an amend writes them again for its end.
+    var levels = 0
+    if levelLog.startedAt == live.startedAt {
+      let kept = levelLog.sliced(from: live.startDate.addingTimeInterval(-1), to: date)
+      levels = kept.changes.count
+      try? kept.save(to: folder(for: workout.id))
+      savedLevelMarks = savedLevelMarks.filter { !$0.key.hasPrefix("\(workout.id)@") }
+    }
     var fields: [String: Any] = [
       "seconds": Int(workout.duration), "hr_avg": workout.heartRateAverage ?? 0, "hr_max": workout.heartRateMax ?? 0,
-      "sets": workout.sets, "reps": workout.reps,
+      "sets": workout.sets, "reps": workout.reps, "levels": levels,
     ]
     fields.merge(late) { $1 }
     do {
@@ -937,6 +983,13 @@ extension WorkoutMirror: HKWorkoutSessionDelegate {
       let now = Date()
       var buffer = liveHeartRate
       if buffer.record(last, at: now) { liveHeartRate = buffer }
+      var levels = levelLog
+      if levels.record(last, at: now) {
+        levelLog = levels
+        if let change = levels.changes.last {
+          onEvent?("workout_level", ["label": change.label, "machine": change.machine.name, "at": change.at])
+        }
+      }
       // Heart rate arrives every few seconds: one line a minute keeps the log readable, transitions always.
       guard last.ending || now.timeIntervalSince(lastDataLogged) >= 60 else { return }
       lastDataLogged = now
