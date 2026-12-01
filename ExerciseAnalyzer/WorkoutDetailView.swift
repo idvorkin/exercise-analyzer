@@ -246,22 +246,32 @@ private struct WorkoutPageView: View {
   /// the phone scrolls them with the rows, its screen too short to give the chart a fixed third.
   private static let pinsHeader = UIDevice.current.userInterfaceIdiom == .pad
 
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
+  /// The phone on its side (096, #418): the page is the heart rate. The iPad keeps its own layout (#269, #357).
+  private var sideways: Bool { !Self.pinsHeader && verticalSizeClass == .compact }
+
   var body: some View {
     let timeline = timeline
     VStack(alignment: .leading, spacing: 0) {
-      if Self.pinsHeader {
-        header(timeline).padding(.horizontal, 14).padding(.bottom, 10)
-        Divider()
-      }
-      ScrollView {
-        VStack(alignment: .leading, spacing: 14) {
-          if !Self.pinsHeader { header(timeline) }
-          rows(timeline)
+      if sideways {
+        sidewaysPage(timeline)
+      } else {
+        if Self.pinsHeader {
+          header(timeline).padding(.horizontal, 14).padding(.bottom, 10)
+          Divider()
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 24)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 14) {
+            if !Self.pinsHeader { header(timeline) }
+            rows(timeline)
+          }
+          .padding(.horizontal, 14)
+          .padding(.bottom, 24)
+        }
       }
     }
+    .onAppear { if sideways { onEvent?("ui", ["action": "workout_sideways", "on": true]) } }
+    .onChange(of: sideways) { _, on in onEvent?("ui", ["action": "workout_sideways", "on": on]) }
     .navigationTitle("Workout · \(Self.day.string(from: workout.start))")
     .navigationBarTitleDisplayMode(.inline)
     // Zoomed in, a sideways swipe is the chart's, never the swipe-back (#128; Igor: "swiping in the workout
@@ -397,6 +407,44 @@ private struct WorkoutPageView: View {
       self.samples = samples
       self.grouped = grouped
     }
+  }
+
+  /// The phone turned on its side (096, #418; Igor: "Support rotation", a phone propped up during a session): one
+  /// line of the times and the heart line over the chart, which takes the rest of the screen as graph paper (the
+  /// iPad's full-screen chart, #357: a line every 10 bpm, taps open nothing, pinch and drag still zoom and pan). A
+  /// running workout's heart rate now is big at the line's end, its rest ticking beside it.
+  private func sidewaysPage(_ timeline: WorkoutTimeline) -> some View {
+    let live = workout.id == WorkoutMirror.liveID
+    return VStack(alignment: .leading, spacing: 4) {
+      HStack(alignment: .center, spacing: 14) {
+        Text(
+          "\(workout.start.formatted(Self.span))–\(workout.end.formatted(Self.span)) · \(Int(workout.duration / 60)) min"
+        )
+        .font(.headline).monospacedDigit()
+        if let line = snapshot.heartLine {
+          Label(line, systemImage: "heart.fill").font(.subheadline).monospacedDigit().foregroundStyle(.red)
+        }
+        Spacer(minLength: 0)
+        if live, let lastEnd = timeline.rows.map(\.end).max() {
+          Label {
+            Text("Rest ") + Text(lastEnd, style: .timer)
+          } icon: {
+            Image(systemName: "timer")
+          }
+          .font(.headline).monospacedDigit().foregroundStyle(.orange)
+        }
+        if live, let now = snapshot.heartRateNow {
+          Text("\(now)").font(.system(size: 44, weight: .bold, design: .rounded))
+            .monospacedDigit().foregroundStyle(.red)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Heart rate \(now) BPM")
+        }
+      }
+      .lineLimit(1).minimumScaleFactor(0.7)
+      chart(timeline, full: true)
+    }
+    .padding(.horizontal, 14)
+    .padding(.bottom, 6)
   }
 
   /// The page's head: the totals, the chart, its legend and the Time / Grouped switch.

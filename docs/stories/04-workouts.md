@@ -1172,3 +1172,41 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Issues:** [#392](https://github.com/idvorkin/exercise-analyzer/issues/392); [#394](https://github.com/idvorkin/exercise-analyzer/issues/394) the exercise menu's rows could not be tapped while recording
 
 ---
+
+### User Story 096:
+
+- **Summary:** A workout's page turned on its side is the heart rate, big, for a phone propped up during a session
+- **Status:** in progress on `feat/418-workout-landscape`
+- **Why:** Igor, 2026-11-30, from the live Workout page in portrait: "Support rotstiom" (#418), read as "support rotation";
+  asked which he meant, he chose a proper sideways Workout page with a bigger heart-rate chart, for a propped phone
+  (2026-12-01, via Larry).
+
+#### Use Case:
+- **As a** lifter with the phone propped on its side between sets
+- **I want to** see the workout's heart rate across the whole screen when the phone is sideways
+- **so that** I can read where my heart is from across the room without picking the phone up
+
+#### Acceptance Criteria:
+- **Scenario:** Turning the phone on its side
+- **Given:** a workout's page open on the phone (running or ended)
+- **When:** I turn the phone to landscape
+- **Then:** the page is one line of the times and the heart line ("132 now · 130 avg · 160 max") over the heart-rate
+  chart, which takes the rest of the screen; the chart has a line every 10 bpm, as the iPad's full-screen chart
+  does (#357); the sets stay as bands on it; a running workout's current heart rate is a big red number at the line's
+  end, and its rest since the last set ticks beside it
+
+- **Scenario:** Back upright
+- **Given:** the sideways page
+- **When:** I turn the phone back to portrait
+- **Then:** the page is as it was: the totals, the chart and the sets under it
+
+- **Scenario:** Pinch and drag on the sideways chart
+- **Given:** the sideways page
+- **When:** I pinch or drag the chart
+- **Then:** it zooms and pans as upright; a tap on it opens nothing (there are no rows to open from here)
+
+- **Notes:** the iPad keeps its own layout (its chart is already pinned, with its full-screen button, #269, #357).
+  The log says `ui workout_sideways on=<bool>` each time the page turns.
+- **Issues:** [#418](https://github.com/idvorkin/exercise-analyzer/issues/418)
+
+---
