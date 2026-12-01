@@ -1214,7 +1214,12 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 097:
 
 - **Summary:** Each incline or intensity change set on the wrist is a labelled mark on the workout's heart-rate chart
-- **Status:** in progress (ea-htv, #420)
+- **Status:** implemented in [08ec5b0](https://github.com/idvorkin/exercise-analyzer/commit/08ec5b0); verified on the host
+  (`just test`, lint; `LevelLogTests`: yesterday's run marks 5 at +0:40 and 8 at +5:00 and not the 21 two seconds
+  before End, incline and machine labels, a discard, the saved file read back) and the simulator (iPhone 17, a seeded
+  20-minute elliptical with `SWING_LIVE_LEVELS=40:5,300:8,780:11`: marks 5, 8, 11 upright and sideways; ended with
+  `SWING_WORKOUT_EVOLVE=1` and a 21 at 1201 s, the saved page marks 5 and 8 and not the 21, `workout_saved levels=3`);
+  on the phone, Igor's check of a real elliptical session pending
 - **Why:** Igor, 2026-12-01, via Larry: show the machine's changes on the heart-rate chart, live and afterwards,
   labelled with the new value, so heart rate can be read against each level. Yesterday's elliptical went from 5 to
   8 at +5 min, with a stray 21 two seconds before the end.
