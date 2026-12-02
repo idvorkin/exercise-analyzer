@@ -52,8 +52,8 @@ also runs the release self-tests before XCTest:
 
 - [`scripts/test-ipa-has-model.sh`](../scripts/test-ipa-has-model.sh) checks the IPA model guard.
 - [`scripts/test-asc-key.sh`](../scripts/test-asc-key.sh) checks App Store Connect key loading under `/bin/bash` 3.2.
-- [`scripts/test-build-numbers.sh`](../scripts/test-build-numbers.sh) checks build-number stamping and the OTA
-  validator using source plists, temporary Git repositories and IPA fixtures under `/bin/bash` 3.2.
+- [`scripts/test-build-numbers.sh`](../scripts/test-build-numbers.sh) checks the build-number stamp (the placeholder 1 becomes the commit count, an explicit value wins, a shallow clone keeps 1) and the OTA
+  bundle check (every bundle shares one number that is not 1) on a temporary Git repository and fake app bundles.
 
 **Fixtures** are compact pose tracks in
 [`ExerciseCore/Tests/ExerciseCoreTests/Fixtures/`](../ExerciseCore/Tests/ExerciseCoreTests/Fixtures/):

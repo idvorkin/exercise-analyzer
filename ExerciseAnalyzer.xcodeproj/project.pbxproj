@@ -179,13 +179,13 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5A1A00000000000000000009 /* Build configuration list for PBXNativeTarget "ExerciseAnalyzer" */;
 			buildPhases = (
-				5D1A00000000000000000080 /* Stamp the build number */,
 				5A1A0000000000000000000D /* Sources */,
 				5A1A0000000000000000000E /* Frameworks */,
 				5A1A0000000000000000000F /* Resources */,
 				5B1A00000000000000000073 /* What's new */,
 				5A1A0000000000000000003B /* Embed Watch Content */,
 				5C1A00000000000000000052 /* Embed Foundation Extensions */,
+				5D1A00000000000000000080 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -211,11 +211,11 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5A1A00000000000000000032 /* Build configuration list for PBXNativeTarget "ExerciseAnalyzerWatch" */;
 			buildPhases = (
-				5D1A00000000000000000081 /* Stamp the build number */,
 				5A1A00000000000000000036 /* Sources */,
 				5A1A00000000000000000037 /* Frameworks */,
 				5A1A00000000000000000038 /* Resources */,
 				5A1A0000000000000000004B /* Embed Foundation Extensions */,
+				5D1A00000000000000000081 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -238,10 +238,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5A1A00000000000000000042 /* Build configuration list for PBXNativeTarget "ExerciseAnalyzerWatchComplication" */;
 			buildPhases = (
-				5D1A00000000000000000082 /* Stamp the build number */,
 				5A1A00000000000000000046 /* Sources */,
 				5A1A00000000000000000047 /* Frameworks */,
 				5A1A00000000000000000048 /* Resources */,
+				5D1A00000000000000000082 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -261,10 +261,10 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5C1A0000000000000000005C /* Build configuration list for PBXNativeTarget "ExerciseAnalyzerControls" */;
 			buildPhases = (
-				5D1A00000000000000000083 /* Stamp the build number */,
 				5C1A00000000000000000058 /* Sources */,
 				5C1A00000000000000000055 /* Frameworks */,
 				5C1A00000000000000000057 /* Resources */,
+				5D1A00000000000000000083 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -393,18 +393,15 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/$(BUILD_NUMBER_SOURCE_PLIST)",
-				"$(SRCROOT)/scripts/stamp-build-number.sh",
 			);
 			name = "Stamp the build number";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(INFOPLIST_FILE)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$SCRIPT_INPUT_FILE_1\" \"$SRCROOT\" \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so About and the build check tell builds apart, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
 		};
 		5D1A00000000000000000081 /* Stamp the build number */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -415,18 +412,15 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/$(BUILD_NUMBER_SOURCE_PLIST)",
-				"$(SRCROOT)/scripts/stamp-build-number.sh",
 			);
 			name = "Stamp the build number";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(INFOPLIST_FILE)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$SCRIPT_INPUT_FILE_1\" \"$SRCROOT\" \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so About and the build check tell builds apart, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
 		};
 		5D1A00000000000000000082 /* Stamp the build number */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -437,18 +431,15 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/$(BUILD_NUMBER_SOURCE_PLIST)",
-				"$(SRCROOT)/scripts/stamp-build-number.sh",
 			);
 			name = "Stamp the build number";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(INFOPLIST_FILE)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$SCRIPT_INPUT_FILE_1\" \"$SRCROOT\" \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so About and the build check tell builds apart, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
 		};
 		5D1A00000000000000000083 /* Stamp the build number */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -459,18 +450,15 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/$(BUILD_NUMBER_SOURCE_PLIST)",
-				"$(SRCROOT)/scripts/stamp-build-number.sh",
 			);
 			name = "Stamp the build number";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(INFOPLIST_FILE)",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"$SCRIPT_INPUT_FILE_1\" \"$SRCROOT\" \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so About and the build check tell builds apart, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -575,7 +563,6 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/VersionedInfo.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
@@ -633,7 +620,6 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/VersionedInfo.plist";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
@@ -649,13 +635,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				BUILD_NUMBER_SOURCE_PLIST = Info.plist;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzer/ExerciseAnalyzer.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Exercise Analyzer";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Swing Analyzer uses the camera to analyze your kettlebell swing in real time.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Exercise Analyzer listens only while you dictate a problem report.";
@@ -685,13 +672,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				BUILD_NUMBER_SOURCE_PLIST = Info.plist;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzer/ExerciseAnalyzer.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Exercise Analyzer";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Swing Analyzer uses the camera to analyze your kettlebell swing in real time.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Exercise Analyzer listens only while you dictate a problem report.";
@@ -721,12 +709,13 @@
 			buildSettings = {
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				BUILD_NUMBER_SOURCE_PLIST = WatchInfo.plist;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatch/ExerciseAnalyzerWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Exercise Analyzer";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -750,12 +739,13 @@
 			buildSettings = {
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				BUILD_NUMBER_SOURCE_PLIST = WatchInfo.plist;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatch/ExerciseAnalyzerWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Exercise Analyzer";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -778,11 +768,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				BUILD_NUMBER_SOURCE_PLIST = WatchComplicationInfo.plist;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatchComplication/ExerciseAnalyzerWatchComplication.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchComplicationInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Exercise Analyzer";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -806,11 +797,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				BUILD_NUMBER_SOURCE_PLIST = WatchComplicationInfo.plist;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatchComplication/ExerciseAnalyzerWatchComplication.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchComplicationInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Exercise Analyzer";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -834,11 +826,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				BUILD_NUMBER_SOURCE_PLIST = ControlsInfo.plist;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ControlsInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Exercise;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -861,11 +854,12 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				BUILD_NUMBER_SOURCE_PLIST = ControlsInfo.plist;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ControlsInfo.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Exercise;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
