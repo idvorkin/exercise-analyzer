@@ -191,10 +191,10 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
   The command also requires a numeric build-number string in each of the four bundle plists. It compares the first three components numerically, treating omitted components as zero. All four must agree, and the placeholder `1` and equivalent forms such as `1.0` are rejected.
   Once the checks pass, `just ota` copies the IPA to /builds as `ea-<first 8 of the commit>.ipa`, and the page offers it with Install. If the checkout has uncommitted changes or lacks the model, `just ota` reports why and publishes nothing.
 
-- **Scenario:** A newer build replaces the old one
+- **Scenario:** Every build says which build it is
 - **Given:** any build: `just ota`, `just run-device`, BugKit's deploy-all, Xcode or a simulator run
 - **When:** it is built
-- **Then:** automatic numbering gives the app, watch app, watch face and controls the same build number (`CFBundleVersion`). It uses the commit count from a full checkout or logs that a shallow clone uses `1`. An explicit `CURRENT_PROJECT_VERSION`, including `1`, takes precedence. With automatic numbering from full checkouts, a descendant commit has a higher build number and an over-the-air install from /builds replaces its ancestor. Builds from sibling commits can share a number.
+- **Then:** automatic numbering gives the app, watch app, watch face and controls the same build number (`CFBundleVersion`). It uses the commit count from a full checkout or logs that a shallow clone uses `1`. An explicit `CURRENT_PROJECT_VERSION`, including `1`, takes precedence. With automatic numbering from full checkouts, a descendant commit has a higher build number, so About and the build check tell builds apart. Whether a higher number alone lets an over-the-air install from /builds replace the installed build is not established: the one over-the-air install that applied on 2026-12-01 (Context Grabber, 1 to 4245) ran under a Cockpit manifest whose bundle-version was the short version. Builds from sibling commits can share a number.
 
 - **Scenario:** Already there
 - **Given:** /builds already has this commit's ipa
