@@ -13,7 +13,7 @@ public enum WorkoutTrimScrub {
     return last >= 2 ? 1...last : nil
   }
 
-  /// Where an end sits on the scrubber: its whole minutes from start, held to the range.
+  /// Where an end sits on the scrubber: the nearest whole minute from start, held to the range.
   public static func minute(of end: Date, start: Date, in range: ClosedRange<Int>) -> Int {
     let minute = Int((end.timeIntervalSince(start) / 60).rounded())
     return min(max(minute, range.lowerBound), range.upperBound)
@@ -22,13 +22,8 @@ public enum WorkoutTrimScrub {
   /// The end a scrubber position stands for.
   public static func end(minute: Int, start: Date) -> Date { start.addingTimeInterval(TimeInterval(minute) * 60) }
 
-  /// Time from start as Igor says it: "48 min", and "1 h 12 min" from an hour (#431).
+  /// Time from start in the workout chart's words: "48 min", and "1 h 12 min" past an hour (#431).
   public static func elapsed(minutes: Int) -> String {
-    minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min"
-  }
-
-  /// Elapsed words for a stretch of time, to the whole minute below it.
-  public static func elapsed(_ seconds: TimeInterval) -> String {
-    elapsed(minutes: Int((max(0, seconds) / 60).rounded(.down)))
+    ElapsedAxis.label(TimeInterval(minutes) * 60, fine: false)
   }
 }

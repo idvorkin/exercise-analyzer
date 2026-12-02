@@ -30,9 +30,8 @@ final class WorkoutTrimScrubTests: XCTestCase {
   /// "like 48 minutes, as opposed to the physical time" (#431).
   func testTimeFromStartIsSaidInMinutesThenHours() {
     XCTAssertEqual(WorkoutTrimScrub.elapsed(minutes: 48), "48 min")
-    XCTAssertEqual(WorkoutTrimScrub.elapsed(minutes: 60), "1 h 0 min")
+    XCTAssertEqual(WorkoutTrimScrub.elapsed(minutes: 60), "1 h")
     XCTAssertEqual(WorkoutTrimScrub.elapsed(minutes: 72), "1 h 12 min")
-    XCTAssertEqual(WorkoutTrimScrub.elapsed(81 * 60 + 59), "1 h 21 min")
-    XCTAssertEqual(WorkoutTrimScrub.elapsed(-5), "0 min")
+    XCTAssertEqual(WorkoutTrimScrub.elapsed(minutes: 81), "1 h 21 min")
   }
 }

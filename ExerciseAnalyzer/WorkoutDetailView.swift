@@ -1040,7 +1040,7 @@ private struct TrimEndSheet: View {
             dismiss()
           } label: {
             Label(
-              "Undo trim: back to \(WorkoutTrimScrub.elapsed(untrimmedEnd.timeIntervalSince(workout.start))), ends \(clock(untrimmedEnd))",
+              "Undo trim: back to \(ElapsedAxis.label(untrimmedEnd.timeIntervalSince(workout.start), fine: false)), ends \(clock(untrimmedEnd))",
               systemImage: "arrow.uturn.backward")
           }
         }
@@ -1060,15 +1060,16 @@ private struct TrimEndSheet: View {
             .accessibilityValue(WorkoutTrimScrub.elapsed(minutes: Int(minute)))
             .accessibilityIdentifier("trim-scrubber")
             Text(
-              "\(clock(workout.start))–\(clock(end)) · was \(WorkoutTrimScrub.elapsed(workout.duration))"
+              "\(clock(workout.start))–\(clock(end)) · was \(WorkoutTrimScrub.elapsed(minutes: range.upperBound))"
             )
             .monospacedDigit().foregroundStyle(.secondary)
           }
           if let suggested {
+            let rest = WorkoutTrimScrub.minute(of: suggested, start: workout.start, in: range)
             Button(
-              "Heart back at rest: at \(WorkoutTrimScrub.elapsed(suggested.timeIntervalSince(workout.start))), \(clock(suggested))"
+              "Heart back at rest: at \(WorkoutTrimScrub.elapsed(minutes: rest)), \(clock(WorkoutTrimScrub.end(minute: rest, start: workout.start)))"
             ) {
-              minute = Double(WorkoutTrimScrub.minute(of: suggested, start: workout.start, in: range))
+              minute = Double(rest)
             }
           }
           Text("Health gets the shorter workout in place of the long one. The sets stay.")

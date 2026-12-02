@@ -968,17 +968,17 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 #### Acceptance Criteria:
 - **Scenario:** Trimming a forgotten workout
 - **Given:** a saved workout of two minutes or more, recorded on this device, on its page (Trim end, the scissors at top right; the running workout has none, and another device's workout says to trim it there)
-- **When:** I tap Trim end, pick an end at least a minute earlier (the sheet opens on "Heart back at rest: 10:20", when the heart settled after the last set, if the heart rate says so) and Save
+- **When:** I tap Trim end, pick an end at least a minute earlier (the sheet opens on "Heart back at rest: at 24 min, 10:20", the minute nearest to when the heart settled after the last set, if the heart rate says so) and Save
 - **Then:** the line and the page end there, a merged line's later parts go (065's tombstones carry it to the other devices), the stored heart rate (each trimmed part's and the line's own) is cut to match and the row's average and peak are the kept time's, and in Health the wrist's long record is replaced by one from the same start to the new end with its sets up to there, and an outdoor walk, run or hike's route up to there (094, ea-err) (`workout_trimmed`); the sets stay; when Health refuses, the list is still trimmed, a short record already saved is deleted again so Health never holds both, and an alert says Health kept its longer record
 
 - **Scenario:** Picking the end by time from start, on a scrubber (#431)
 - **Given:** the Trim end sheet of a workout that ran 4:29–5:28 PM, 58 min
-- **When:** I drag the scrubber, which runs from 1 min to the workout's whole length, a minute a step
-- **Then:** the readout says how far in the end is, "Ends 48 min in" ("1 h 12 min" past an hour), live as I drag, with the clock time and the change beneath it ("4:29–5:17 PM · was 58 min"); "Heart back at rest" says its time from start too ("at 41 min") and moves the scrubber there; Undo trim says its length ("Undo trim: back to 81 min, ends 10:34 AM"); the end is saved as before, whole minutes from the start; VoiceOver reads the scrubber's value as the time from start. Trimming the start, a second handle, is its own story (ea-3ku)
+- **When:** I drag the scrubber, which runs from 1 min to the workout's last whole minute, a minute a step
+- **Then:** the readout says how far in the end is, "Ends 48 min in" ("1 h 12 min" past an hour), live as I drag, with the clock time and the change beneath it ("4:29–5:17 PM · was 58 min"); "Heart back at rest" says its time from start too ("at 41 min", the nearest whole minute, with that minute's clock time) and moves the scrubber there; Undo trim says its length ("Undo trim: back to 1 h 21 min, ends 10:34 AM"); the end is saved as before, whole minutes from the start; VoiceOver reads the scrubber's value as the time from start. Trimming the start, a second handle, is its own story (ea-3ku)
 
 - **Scenario:** Undoing a trim (#346)
 - **Given:** a workout of this device I trimmed from 81 minutes to 24 (on Nov 4 by mistake, on Oct 30's workout)
-- **When:** I tap Trim end and, at the top of the sheet, "Undo trim: ends 10:34 AM again, 81 min"
+- **When:** I tap Trim end and, at the top of the sheet, "Undo trim: back to 1 h 21 min, ends 10:34 AM"
 - **Then:** the line and the page end at 10:34 again, its heart rate drawn and averaged over the whole time from Health (which keeps the wrist's readings through any trim), and a Health record the trim shortened is saved again to 10:34 (`workout_untrimmed`), with the route the trim kept (the fixes it cut are gone, 094); after two trims Undo goes back to the first end; parts a trim dropped from a merged line do not come back as their own rows, their time is the last part's; a workout recorded since inside the time given back stays its own line, the end stopping 30 minutes short of it; a trim from before #346 is undone from the end Health still holds, since none of those reached Health (#349); a workout never trimmed offers no Undo; a trimmed line now under two minutes, too short to trim again, opens the sheet with Undo alone
 
 - **Scenario:** Health asks before the first edit (#349)
