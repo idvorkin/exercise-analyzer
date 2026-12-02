@@ -183,8 +183,6 @@ private struct WorkoutPageView: View {
   /// Change type's new kind for this saved workout (082).
   var onChangeKind: ((WorkoutKind) -> Void)?
   @State private var trimming = false
-  /// SWING_TRIM_SHEET's scrubber minute (#431), for the simulator, which takes no drags.
-  @State private var trimHookMinute: Int?
   @State private var deleting: RecentEntry?
   /// The set whose bell weight is being set (066).
   @State private var weighing: RecentEntry?
@@ -341,7 +339,6 @@ private struct WorkoutPageView: View {
           WorkoutQuiet.suggestedEnd(heartRate: $0, sets: timeline.rows.flatMap { [$0.start, $0.end] })
         },
         untrimmedEnd: untrimmedEnd,
-        startMinute: trimHookMinute,
         onUndo: { onUndoTrim?($0) }
       ) { end in
         onTrimEnd?(end)
@@ -360,9 +357,8 @@ private struct WorkoutPageView: View {
     // SWING_TRIM_SHEET=1, with SWING_OPEN_WORKOUT=1: open Trim end 2 s after the page, for a screenshot of the
     // scrubber (#431); `=48` also moves it to that minute, as a drag would.
     .task {
-      guard let hook = ProcessInfo.processInfo.environment["SWING_TRIM_SHEET"], onTrimEnd != nil else { return }
+      guard ProcessInfo.processInfo.environment["SWING_TRIM_SHEET"] != nil, onTrimEnd != nil else { return }
       try? await Task.sleep(for: .seconds(2))
-      trimHookMinute = Int(hook).flatMap { $0 > 1 ? $0 : nil }
       trimming = true
     }
     .onChange(
@@ -1012,8 +1008,8 @@ private struct TrimEndSheet: View {
   @State private var minute: Double
 
   init(
-    workout: StoredWorkout, suggested: Date?, untrimmedEnd: Date?, startMinute: Int? = nil,
-    onUndo: @escaping (Date) -> Void, onSave: @escaping (Date) -> Void
+    workout: StoredWorkout, suggested: Date?, untrimmedEnd: Date?, onUndo: @escaping (Date) -> Void,
+    onSave: @escaping (Date) -> Void
   ) {
     self.workout = workout
     self.suggested = suggested
@@ -1021,7 +1017,11 @@ private struct TrimEndSheet: View {
     self.onUndo = onUndo
     self.onSave = onSave
     let range = WorkoutTrimScrub.minutes(duration: workout.duration) ?? 1...1
-    let opening = startMinute.map { WorkoutTrimScrub.end(minute: $0, start: workout.start) }
+    // SWING_TRIM_SHEET=48 (simulator): open at that minute, as a drag there would (#431).
+    let hookMinute = ProcessInfo.processInfo.environment["SWING_TRIM_SHEET"].flatMap(Int.init).flatMap {
+      $0 > 1 ? $0 : nil
+    }
+    let opening = hookMinute.map { WorkoutTrimScrub.end(minute: $0, start: workout.start) }
     _minute = State(
       initialValue: Double(
         WorkoutTrimScrub.minute(of: opening ?? suggested ?? workout.end, start: workout.start, in: range)))
