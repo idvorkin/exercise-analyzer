@@ -275,7 +275,9 @@ final class WorkoutMirror: NSObject {
       } catch {
         answer = (nil, nil)
       }
-      guard let self else { return }
+      guard let self, index.workouts.contains(where: { $0.id == id }), LevelLog.load(from: folder) == nil else {
+        return
+      }
       guard let log = LevelBackfill.log(status: answer.status, body: answer.body, start: start, end: end) else {
         onEvent?("level_backfill", ["workout_id": id, "status": answer.status ?? -1, "changes": 0])
         return

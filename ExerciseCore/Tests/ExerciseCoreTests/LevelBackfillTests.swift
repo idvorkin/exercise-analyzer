@@ -57,6 +57,35 @@ final class LevelBackfillTests: XCTestCase {
     XCTAssertEqual(log.changes.last?.label, "↗21")
   }
 
+  func testAWorkoutEndingJustBeforeLendsNoSetting() throws {
+    // A treadmill started 00:00:00Z ended at 00:28:14Z, a minute before the elliptical, on 3/↗1: its settings are
+    // inside the 120 s slack by time but belong to another workout, so the elliptical's marks are Nov 30's alone.
+    let before: [[String: Any]] = [
+      [
+        "type": "level", "at": "2026-12-01T00:28:10Z", "started_at": "2026-12-01T00:00:00Z",
+        "machine": ["name": "Treadmill", "incline": 1, "intensity": 3],
+      ]
+    ]
+    let ours = novemberThirty.map { event -> [String: Any] in
+      var event = event
+      event["started_at"] = "2026-12-01T00:29:14Z"
+      return event
+    }
+    let log = try XCTUnwrap(LevelBackfill.log(status: 200, body: answer(before + ours), start: start, end: end))
+    XCTAssertEqual(log.marks(endingAt: end).map(\.label), ["5 ↗5", "8 ↗8", "↗0", "↗8"])
+  }
+
+  func testTheWristStartingAMomentEarlierStillCounts() throws {
+    let early: [[String: Any]] = [
+      [
+        "type": "level", "at": "2026-12-01T00:28:30Z", "started_at": "2026-12-01T00:28:20Z",
+        "machine": machine(5, 5),
+      ]
+    ]
+    let log = try XCTUnwrap(LevelBackfill.log(status: 200, body: answer(early), start: start, end: end))
+    XCTAssertEqual(log.marks(endingAt: end).map(\.label), ["5 ↗5"])
+  }
+
   func testNoAnswerNoChangesOrAnErrorMeansNoLog() {
     XCTAssertNil(LevelBackfill.log(status: nil, body: nil, start: start, end: end), "offline")
     XCTAssertNil(LevelBackfill.log(status: 403, body: answer(novemberThirty), start: start, end: end), "refused")

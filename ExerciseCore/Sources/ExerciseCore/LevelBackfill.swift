@@ -38,6 +38,7 @@ public enum LevelBackfill {
     let to = end.timeIntervalSince1970
     let settings: [(at: Double, machine: WorkoutEvent.Machine)] = events.compactMap { event in
       guard let at = (event["at"] as? String).flatMap(parseISO)?.timeIntervalSince1970, at >= from, at <= to,
+        at >= start.timeIntervalSince1970 || sameWorkout(event, start: start),
         let raw = event["machine"] as? [String: Any], let name = raw["name"] as? String, !name.isEmpty
       else { return nil }
       return (
@@ -54,6 +55,13 @@ public enum LevelBackfill {
       current = setting.machine
     }
     return changes.isEmpty ? nil : LevelLog(startedAt: from, changes: changes)
+  }
+
+  /// Whether an event before the start belongs to this workout: its wrist start (`started_at`) is within the slack of
+  /// the part's, so a workout that ended just before this one began lends it no setting. No `started_at`: it may.
+  private static func sameWorkout(_ event: [String: Any], start: Date) -> Bool {
+    guard let startedAt = (event["started_at"] as? String).flatMap(parseISO) else { return true }
+    return abs(startedAt.timeIntervalSince(start)) <= startSlack
   }
 
   /// A JSON number as a Double (an Int on Linux's Foundation, an NSNumber on Darwin's); null is nil.
