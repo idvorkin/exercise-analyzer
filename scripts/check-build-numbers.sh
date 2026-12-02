@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # check-build-numbers.sh <.app or .ipa> [expected]: every bundle inside (the app, the watch app, every extension) has
 # the same CFBundleVersion, and it isn't the placeholder "1" (or equals [expected] when given). Prints each bundle and
-# exits 1 on a mismatch. An install with mismatched bundle versions fails; a build stuck at "1" can't replace another.
+# exits 1 on a mismatch, 2 when a bundle has no build number. An install with mismatched bundle versions fails; a
+# build stuck at "1" can't be told apart from another.
 set -uo pipefail
 src=${1:?an .app or .ipa}
 want=${2:-}
@@ -16,7 +17,7 @@ versions=()
 while IFS= read -r plist; do
   case "$plist" in */Frameworks/*|*.bundle/*) continue ;; esac
   id=$(plutil -extract CFBundleIdentifier raw "$plist" 2>/dev/null) || continue
-  v=$(plutil -extract CFBundleVersion raw "$plist" 2>/dev/null) || continue
+  v=$(plutil -extract CFBundleVersion raw "$plist" 2>/dev/null) || { echo "check-build-numbers: $id has no build number" >&2; exit 2; }
   echo "$id $v"
   versions+=("$v")
 done < <(find "$src" -name Info.plist -not -path '*/Frameworks/*')

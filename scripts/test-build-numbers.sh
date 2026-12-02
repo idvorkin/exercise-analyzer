@@ -36,4 +36,7 @@ mk "$t/split.app" 42 41
 "$here/check-build-numbers.sh" "$t/split.app" >/dev/null 2>&1 && bad "a watch app out of step passed" || ok "a watch app out of step fails"
 mk "$t/one.app" 1 1
 "$here/check-build-numbers.sh" "$t/one.app" >/dev/null 2>&1 && bad "the placeholder 1 passed" || ok "the placeholder 1 fails"
+mk "$t/unstamped.app" 42 42
+/usr/libexec/PlistBuddy -c "Delete :CFBundleVersion" "$t/unstamped.app/Watch/W.app/PlugIns/C.appex/Info.plist"
+"$here/check-build-numbers.sh" "$t/unstamped.app" >/dev/null 2>&1 && bad "a watch face without a build number passed" || ok "a watch face without a build number fails"
 exit $fail
