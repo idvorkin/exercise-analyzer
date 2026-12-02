@@ -27,6 +27,8 @@ test:
     bash scripts/test-ipa-has-model.sh || exit 1
     # ota's App Store Connect key loading under macOS's /bin/bash 3.2 (story 089, "On a locked Mac").
     /bin/bash scripts/test-asc-key.sh || exit 1
+    # Every build stamps the commit count as its build number, the same in every bundle (story 089, "A newer build replaces the old one").
+    /bin/bash scripts/test-build-numbers.sh || exit 1
     cd ExerciseCore && swift test --skip TuningReports --skip DetectionReport --skip SwingThresholdSweep --skip ZoomPreviewReport 2>&1 \
       | grep -E "Test Suite|passed|failed|error" | tail -20
 
