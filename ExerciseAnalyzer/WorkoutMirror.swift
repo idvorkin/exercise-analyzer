@@ -30,6 +30,10 @@ final class WorkoutMirror: NSObject {
   /// Each saved part's marks, read from its folder once (097 review): the page asks on every render, a pan or a
   /// pinch frame included (#128). Keyed by id and end, so a trimmed end reads again; never observed.
   @ObservationIgnored private var savedLevelMarks: [String: [LevelChange]] = [:]
+  /// Saved parts whose marks were asked of the Cockpit this launch (#425), so a page's renders ask once.
+  @ObservationIgnored private var levelBackfillsAsked: Set<String> = []
+  /// Bumped when a part's marks arrive from the Cockpit (#425): read by `levelMarks`, so its page redraws.
+  private(set) var levelBackfills = 0
   private(set) var index: WorkoutIndex
   var onEvent: ((String, [String: Any]) -> Void)?
   /// The wrist's Retry came through the workout session (#189): say the status again.
@@ -236,10 +240,14 @@ final class WorkoutMirror: NSObject {
   func levelMarks(for workout: StoredWorkout) -> [LevelChange] {
     let from = workout.start.addingTimeInterval(-1)
     let parts = index.workouts.filter { $0.start >= from && $0.start <= workout.end }
+    _ = levelBackfills  // a part's marks arriving from the Cockpit redraws the page (#425)
     var marks = parts.flatMap { part in
       let key = "\(part.id)@\(part.end.timeIntervalSince1970)"
       if let cached = savedLevelMarks[key] { return cached }
-      let read = LevelLog.load(from: folder(for: part.id))?.marks(endingAt: part.end) ?? []
+      let saved = LevelLog.load(from: folder(for: part.id))
+      // Saved before 097 (or never heard): the Cockpit holds its `level` events (#425).
+      if saved == nil { backfillLevels(for: part) }
+      let read = saved?.marks(endingAt: part.end) ?? []
       savedLevelMarks[key] = read
       return read
     }
@@ -249,6 +257,41 @@ final class WorkoutMirror: NSObject {
       marks += levelLog.marks(endingAt: nil)
     }
     return marks.sorted { $0.at < $1.at }
+  }
+
+  /// A saved part with no `levels.json` asks the Cockpit once per launch for the `level` events in its span
+  /// (#425), keeps them as its `levels.json` and redraws. No Cockpit (a simulator without a stand-in), offline, or
+  /// nothing set on the wrist: no marks, nothing said but one log line.
+  private func backfillLevels(for part: StoredWorkout) {
+    guard let cockpit = CockpitWorkoutSender.cockpit, levelBackfillsAsked.insert(part.id).inserted else { return }
+    let request = LevelBackfill.request(cockpit: cockpit, start: part.start)
+    let folder = folder(for: part.id)
+    let (id, start, end) = (part.id, part.start, part.end)
+    Task { [weak self] in
+      let answer: (status: Int?, body: Data?)
+      do {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        answer = ((response as? HTTPURLResponse)?.statusCode, data)
+      } catch {
+        answer = (nil, nil)
+      }
+      guard let self, index.workouts.contains(where: { $0.id == id }), LevelLog.load(from: folder) == nil else {
+        return
+      }
+      guard let log = LevelBackfill.log(status: answer.status, body: answer.body, start: start, end: end) else {
+        onEvent?("level_backfill", ["workout_id": id, "status": answer.status ?? -1, "changes": 0])
+        return
+      }
+      do {
+        try log.save(to: folder)
+      } catch {
+        onEvent?("level_backfill", ["workout_id": id, "error": error.localizedDescription])
+        return
+      }
+      savedLevelMarks = savedLevelMarks.filter { !$0.key.hasPrefix("\(id)@") }
+      levelBackfills += 1
+      onEvent?("level_backfill", ["workout_id": id, "status": 200, "changes": log.changes.count])
+    }
   }
 
   /// The running workout as a span up to now (053, #123): what its page and "‹" open, never kept.
