@@ -187,12 +187,14 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** A build made for the page
 - **Given:** a clean checkout with the pose model fetched (`just model`)
 - **When:** I run `just ota`
-- **Then:** the commit is archived in Release, exported development-signed, checked to hold the pose model and to say it is that commit, and copied to /builds as `ea-<first 8 of the commit>.ipa`; the page offers it with Install; a checkout with uncommitted changes, or one without the model, publishes nothing and says why; a package that holds the model is never refused, however long its file list (ea-cvy)
+- **Then:** `just ota` archives the commit in Release and exports a development-signed IPA. Before copying it, the command verifies that it contains the pose model and identifies the commit. The model check accepts a package that holds the model regardless of file-list length (ea-cvy).
+  The command also requires a numeric build-number string in each of the four bundle plists. It compares the first three components numerically, treating omitted components as zero. All four must agree, and the placeholder `1` and equivalent forms such as `1.0` are rejected.
+  Once the checks pass, `just ota` copies the IPA to /builds as `ea-<first 8 of the commit>.ipa`, and the page offers it with Install. If the checkout has uncommitted changes or lacks the model, `just ota` reports why and publishes nothing.
 
 - **Scenario:** A newer build replaces the old one
 - **Given:** any build: `just ota`, `just run-device`, BugKit's deploy-all, Xcode or a simulator run
 - **When:** it is built
-- **Then:** the app, watch app, watch face and controls all use the same build number (`CFBundleVersion`). Xcode uses an explicit `CURRENT_PROJECT_VERSION` when supplied. Otherwise it uses the commit count from a full checkout, or uses 1 and reports why in a shallow clone. With automatic numbering, a descendant commit has a higher build number and an over-the-air install from /builds replaces its ancestor. Builds from sibling commits can share a number. `just ota` copies a new IPA only when all four bundles have readable build numbers, those numbers agree, and their value differs from 1.
+- **Then:** automatic numbering gives the app, watch app, watch face and controls the same build number (`CFBundleVersion`). It uses the commit count from a full checkout or logs that a shallow clone uses `1`. An explicit `CURRENT_PROJECT_VERSION`, including `1`, takes precedence. With automatic numbering from full checkouts, a descendant commit has a higher build number and an over-the-air install from /builds replaces its ancestor. Builds from sibling commits can share a number.
 
 - **Scenario:** Already there
 - **Given:** /builds already has this commit's ipa

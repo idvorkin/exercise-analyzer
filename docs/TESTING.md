@@ -8,7 +8,7 @@ camera, a display, or a wrist goes higher.
 | Rung | What runs | Command | Time | Answers |
 |---|---|---|---|---|
 | 0 Lint | SwiftLint over the tree (`.swiftlint.yml`: smells, `force_unwrapping` on; layout and size rules off), swift-format's lint over the Swift files the branch touched (`.swift-format`: 2 spaces, 120 columns) | `just lint`, `just format` to fix layout | ~10 s | a new `!`, a `try!`, a duplicate import, an unattached doc comment; the gate's lint step runs it on every PR. SwiftLint prints no warnings since 2026-10-17 (the baseline was fixed), so any warning is new; the whole-tree reformat is its own future commit |
-| 1 Host | `ExerciseCore` XCTest against stored pose tracks | `just test` | ~1 s | detection, rep counts, phases, checkpoints, quality, crops, frame status, message types |
+| 1 Host | Shell self-tests and `ExerciseCore` XCTest against stored pose tracks | `just test` | ~1 s | release scripts, detection, rep counts, phases, checkpoints, quality, crops, frame status, message types |
 | 1.5 Mac model | `posetrack`: the pose model plus the analyzers on a clip; `scripts/model-trials/` for candidate models | `just analyze clip.mov`, `scripts/model-trials/*.py` | ~clip length ÷ 4 | what the phone would count for any clip on the Mac (AirDropped or sample); makes fixtures without the phone; whether a new model (a bell detector) works at all |
 | 2 Simulator | the app, driven by env hooks, judged from its log | `just test-sim` | 5–8 min | loading, offline pose pass, analysis in the app, trim (`AVAssetExportSession`), player start, Recents |
 | 2b Watch simulator | the watch app, one fixed status per state, judged by eye | `just watch-screens` | ~1 min | what every watch page and button looks like without a phone; which page shows is a host test (`WatchPageTests`, the #74 class) |
@@ -47,10 +47,13 @@ make the failing count fail in `swift test`, fix, then ship.
 
 ## Rung 1: host tests
 
-Package: [`ExerciseCore`](../ExerciseCore). `cd ExerciseCore && swift test`, or `just test`, which first runs
-[`scripts/test-ipa-has-model.sh`](../scripts/test-ipa-has-model.sh) (`just ota`'s model check, under a second) and
-[`scripts/test-asc-key.sh`](../scripts/test-asc-key.sh) under `/bin/bash` 3.2 (`just ota`'s App Store Connect key
-loading, story 089).
+Package: [`ExerciseCore`](../ExerciseCore). `cd ExerciseCore && swift test` runs the package tests. `just test`
+also runs the release self-tests before XCTest:
+
+- [`scripts/test-ipa-has-model.sh`](../scripts/test-ipa-has-model.sh) checks the IPA model guard.
+- [`scripts/test-asc-key.sh`](../scripts/test-asc-key.sh) checks App Store Connect key loading under `/bin/bash` 3.2.
+- [`scripts/test-build-numbers.sh`](../scripts/test-build-numbers.sh) checks build-number stamping and the OTA
+  validator using source plists, temporary Git repositories and IPA fixtures under `/bin/bash` 3.2.
 
 **Fixtures** are compact pose tracks in
 [`ExerciseCore/Tests/ExerciseCoreTests/Fixtures/`](../ExerciseCore/Tests/ExerciseCoreTests/Fixtures/):
@@ -308,10 +311,7 @@ with the phone app in front, terminated, and brought back). `watch_retry` and `w
 `devicectl`, and launches (fails harmlessly if the phone is locked). Then a person uses the app, and
 `just pull-logs` brings back the logs and bug reports.
 
-Over the air (story 089): `just run-device` also copies the installed bundle to the Cockpit's /builds page in the
-background (BugKit's `ota-upload.sh`), and `just ota` puts this checkout's commit there as a Release,
-development-signed `ea-<sha8>.ipa`, with the pose model checked inside it. The iPhone or the iPad installs it from
-the page, anywhere.
+For publishing and installing over the air, see [story 089](stories/06-feedback.md#user-story-089).
 
 What only the phone can show: the Neural Engine (offline pass at 100–190 fps), the camera path
 (`CameraSource`, `FrameRecorder`, camera switch, idle timer), HDR playback (`video_track.hdr`,
