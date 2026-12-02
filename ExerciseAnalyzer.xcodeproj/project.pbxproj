@@ -185,6 +185,7 @@
 				5B1A00000000000000000073 /* What's new */,
 				5A1A0000000000000000003B /* Embed Watch Content */,
 				5C1A00000000000000000052 /* Embed Foundation Extensions */,
+				5D1A00000000000000000080 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -214,6 +215,7 @@
 				5A1A00000000000000000037 /* Frameworks */,
 				5A1A00000000000000000038 /* Resources */,
 				5A1A0000000000000000004B /* Embed Foundation Extensions */,
+				5D1A00000000000000000081 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -239,6 +241,7 @@
 				5A1A00000000000000000046 /* Sources */,
 				5A1A00000000000000000047 /* Frameworks */,
 				5A1A00000000000000000048 /* Resources */,
+				5D1A00000000000000000082 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -261,6 +264,7 @@
 				5C1A00000000000000000058 /* Sources */,
 				5C1A00000000000000000055 /* Frameworks */,
 				5C1A00000000000000000057 /* Resources */,
+				5D1A00000000000000000083 /* Stamp the build number */,
 			);
 			buildRules = (
 			);
@@ -379,6 +383,82 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# BugKit's What's new (story 072): the last 30 days of git log and docs/stories as whats-new.json in the bundle.\n# --fixed-reports (BugKit 0.3.11): the issues a change closed, read with gh (the script finds Homebrew's), so What's new shows people their own fixed reports; no gh or no network builds the feed without them.\n# An archive puts BUILD_DIR deeper than a build does: walk up to the SourcePackages beside it.\nd=\"$BUILD_DIR\"; while [ \"$d\" != / ] && [ ! -d \"$d/SourcePackages/checkouts/bug-kit\" ]; do d=$(dirname \"$d\"); done\n\"$d/SourcePackages/checkouts/bug-kit/scripts/whats-new.sh\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/whats-new.json\" --repo \"$SRCROOT\" --base-url \"https://github.com/idvorkin/exercise-analyzer/blob/main/docs/stories/\" --fixed-reports\n";
+		};
+		5D1A00000000000000000080 /* Stamp the build number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp the build number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so an over-the-air install of a newer build replaces the old one, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
+		};
+		5D1A00000000000000000081 /* Stamp the build number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp the build number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so an over-the-air install of a newer build replaces the old one, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
+		};
+		5D1A00000000000000000082 /* Stamp the build number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp the build number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so an over-the-air install of a newer build replaces the old one, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
+		};
+		5D1A00000000000000000083 /* Stamp the build number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp the build number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so an over-the-air install of a newer build replaces the old one, and the app, watch app and extensions always agree.\n\"$SRCROOT/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -627,6 +707,7 @@
 		5A1A00000000000000000033 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatch/ExerciseAnalyzerWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
@@ -656,6 +737,7 @@
 		5A1A00000000000000000034 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatch/ExerciseAnalyzerWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
@@ -685,6 +767,7 @@
 		5A1A00000000000000000043 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatchComplication/ExerciseAnalyzerWatchComplication.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -713,6 +796,7 @@
 		5A1A00000000000000000044 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CODE_SIGN_ENTITLEMENTS = ExerciseAnalyzerWatchComplication/ExerciseAnalyzerWatchComplication.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -741,6 +825,7 @@
 		5C1A0000000000000000005A /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;
@@ -768,6 +853,7 @@
 		5C1A0000000000000000005B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 45P6D3439T;

@@ -189,6 +189,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** I run `just ota`
 - **Then:** the commit is archived in Release, exported development-signed, checked to hold the pose model and to say it is that commit, and copied to /builds as `ea-<first 8 of the commit>.ipa`; the page offers it with Install; a checkout with uncommitted changes, or one without the model, publishes nothing and says why; a package that holds the model is never refused, however long its file list (ea-cvy)
 
+- **Scenario:** A newer build replaces the old one
+- **Given:** any build: `just ota`, `just run-device`, BugKit's deploy-all, Xcode or a simulator run
+- **When:** it is built
+- **Then:** the app, the watch app and every extension carry the commit count as their build number (CFBundleVersion), the same in every bundle, so the version reads like "1.0 (812)" rather than "1.0 (1)"; a later commit always has a bigger number, so an over-the-air install from /builds replaces the installed build instead of iOS calling it installed and doing nothing; `just ota` refuses to copy a package whose bundles disagree or still read 1; an explicit build number passed to xcodebuild wins, and a shallow clone keeps 1 and says why
+
 - **Scenario:** Already there
 - **Given:** /builds already has this commit's ipa
 - **When:** I run `just ota` again
