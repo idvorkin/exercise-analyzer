@@ -354,6 +354,13 @@ private struct WorkoutPageView: View {
       }
     }
     .task { try? await runChartHooks() }
+    // SWING_TRIM_SHEET=1, with SWING_OPEN_WORKOUT=1: open Trim end 2 s after the page, for a screenshot of the
+    // scrubber (#431); `=48` also moves it to that minute, as a drag would.
+    .task {
+      guard ProcessInfo.processInfo.environment["SWING_TRIM_SHEET"] != nil, onTrimEnd != nil else { return }
+      try? await Task.sleep(for: .seconds(2))
+      trimming = true
+    }
     .onChange(
       of: PageLog(workout: workout, timeline: timeline, samples: heartRate?.samples.count ?? 0, grouped: grouped),
       initial: true
@@ -989,7 +996,8 @@ private struct SetTimelineRow: View {
 
 /// Trim end (story 078, #331): the new end, between a minute in and the end it has, opening on when the heart
 /// came back to rest after the last set when the series says so. A trimmed workout offers Undo trim at the top
-/// (#346), and alone when the line is under two minutes: the picker's range needs a minute in and Save a minute off.
+/// (#346), and alone when the line is under two minutes: the scrubber needs a minute in and Save a minute off.
+/// The end is picked on a scrubber and said as time from start, "Ends 48 min in" (#431), not a clock time.
 private struct TrimEndSheet: View {
   let workout: StoredWorkout
   let suggested: Date?
@@ -997,7 +1005,7 @@ private struct TrimEndSheet: View {
   let onUndo: (Date) -> Void
   let onSave: (Date) -> Void
   @Environment(\.dismiss) private var dismiss
-  @State private var end: Date
+  @State private var minute: Double
 
   init(
     workout: StoredWorkout, suggested: Date?, untrimmedEnd: Date?, onUndo: @escaping (Date) -> Void,
@@ -1008,10 +1016,20 @@ private struct TrimEndSheet: View {
     self.untrimmedEnd = untrimmedEnd
     self.onUndo = onUndo
     self.onSave = onSave
-    _end = State(initialValue: suggested ?? workout.end)
+    let range = WorkoutTrimScrub.minutes(duration: workout.duration) ?? 1...1
+    // SWING_TRIM_SHEET=48 (simulator): open at that minute, as a drag there would (#431).
+    let hookMinute = ProcessInfo.processInfo.environment["SWING_TRIM_SHEET"].flatMap(Int.init).flatMap {
+      $0 > 1 ? $0 : nil
+    }
+    let opening = hookMinute.map { WorkoutTrimScrub.end(minute: $0, start: workout.start) }
+    _minute = State(
+      initialValue: Double(
+        WorkoutTrimScrub.minute(of: opening ?? suggested ?? workout.end, start: workout.start, in: range)))
   }
 
-  private var canTrim: Bool { workout.duration >= 120 }
+  private var range: ClosedRange<Int>? { WorkoutTrimScrub.minutes(duration: workout.duration) }
+  private var end: Date { WorkoutTrimScrub.end(minute: Int(minute), start: workout.start) }
+  private func clock(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
 
   var body: some View {
     NavigationStack {
@@ -1022,21 +1040,38 @@ private struct TrimEndSheet: View {
             dismiss()
           } label: {
             Label(
-              "Undo trim: ends \(untrimmedEnd.formatted(date: .omitted, time: .shortened)) again, \(Int(untrimmedEnd.timeIntervalSince(workout.start) / 60)) min",
+              "Undo trim: back to \(ElapsedAxis.label(untrimmedEnd.timeIntervalSince(workout.start), fine: false)), ends \(clock(untrimmedEnd))",
               systemImage: "arrow.uturn.backward")
           }
         }
-        if canTrim {
-          DatePicker(
-            "Ends at", selection: $end, in: workout.start.addingTimeInterval(60)...workout.end,
-            displayedComponents: .hourAndMinute)
-          if let suggested {
-            Button("Heart back at rest: \(suggested.formatted(date: .omitted, time: .shortened))") { end = suggested }
+        if let range {
+          VStack(alignment: .leading, spacing: 6) {
+            Text("Ends \(WorkoutTrimScrub.elapsed(minutes: Int(minute))) in")
+              .font(.title2.weight(.semibold)).monospacedDigit()
+            Slider(
+              value: $minute, in: Double(range.lowerBound)...Double(range.upperBound), step: 1
+            ) {
+              Text("Ends")
+            } minimumValueLabel: {
+              Text(WorkoutTrimScrub.elapsed(minutes: range.lowerBound)).font(.caption)
+            } maximumValueLabel: {
+              Text(WorkoutTrimScrub.elapsed(minutes: range.upperBound)).font(.caption)
+            }
+            .accessibilityValue(WorkoutTrimScrub.elapsed(minutes: Int(minute)))
+            .accessibilityIdentifier("trim-scrubber")
+            Text(
+              "\(clock(workout.start))–\(clock(end)) · was \(WorkoutTrimScrub.elapsed(minutes: range.upperBound))"
+            )
+            .monospacedDigit().foregroundStyle(.secondary)
           }
-          Text(
-            "\(workout.start.formatted(date: .omitted, time: .shortened))–\(end.formatted(date: .omitted, time: .shortened)) · \(Int(end.timeIntervalSince(workout.start) / 60)) min, was \(Int(workout.duration / 60)) min"
-          )
-          .monospacedDigit().foregroundStyle(.secondary)
+          if let suggested {
+            let rest = WorkoutTrimScrub.minute(of: suggested, start: workout.start, in: range)
+            Button(
+              "Heart back at rest: at \(WorkoutTrimScrub.elapsed(minutes: rest)), \(clock(WorkoutTrimScrub.end(minute: rest, start: workout.start)))"
+            ) {
+              minute = Double(rest)
+            }
+          }
           Text("Health gets the shorter workout in place of the long one. The sets stay.")
             .font(.footnote).foregroundStyle(.secondary)
         }
@@ -1045,7 +1080,7 @@ private struct TrimEndSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-        if canTrim {
+        if range != nil {
           ToolbarItem(placement: .confirmationAction) {
             Button("Save") {
               onSave(end)
