@@ -1258,15 +1258,25 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** it draws
 - **Then:** each value sits inside the chart, over its mark, below the times and heart line, never across them
 
+- **Scenario:** A workout saved before the phone kept its changes
+- **Given:** a cardio workout saved before this story (Nov 30's elliptical), whose changes reached Larry's Cockpit
+  as they were made (085)
+- **When:** I open its page from Workouts
+- **Then:** its marks appear a moment later, read once from the Cockpit and kept with the workout, so the next open
+  needs no Cockpit; the stray last-seconds rule still holds (Nov 30: 5, 8, incline 0 and back to 8; not the 21
+  four seconds before End)
+
 - **Scenario:** A workout with no changes
-- **Given:** a strength workout, a cardio one never set on the wrist, or one saved before this
+- **Given:** a strength workout, a cardio one never set on the wrist, or one saved before this whose changes the
+  Cockpit doesn't hold (the phone was offline, or the Cockpit can't be reached now)
 - **When:** its page opens
-- **Then:** the chart looks as it did before, with no marks
+- **Then:** the chart looks as it did before, with no marks, and nothing says why
 
 - **Notes:** the phone keeps each change it hears from the wrist, at the time the wrist made it (`machineAt`), and
   saves them with the workout as it saves the heart rate. Only the first setting's machine name, with no number,
   is no mark (085 sends no `level` for it either). A change made while the phone app was not running is not
-  heard, and has no mark.
-- **Issues:** [#420](https://github.com/idvorkin/exercise-analyzer/issues/420), ea-htv; [#426](https://github.com/idvorkin/exercise-analyzer/issues/426) the values ran into the line above sideways
+  heard, and has no mark, unless the Cockpit holds it (#425): a saved workout with no kept changes asks the Cockpit
+  once per launch for its span's settings (`level_backfill` in the log).
+- **Issues:** [#425](https://github.com/idvorkin/exercise-analyzer/issues/425) marks for workouts saved before this; [#420](https://github.com/idvorkin/exercise-analyzer/issues/420), ea-htv; [#426](https://github.com/idvorkin/exercise-analyzer/issues/426) the values ran into the line above sideways
 
 ---

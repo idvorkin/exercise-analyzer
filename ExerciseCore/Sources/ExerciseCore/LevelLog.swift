@@ -49,6 +49,13 @@ public struct LevelLog: Codable, Equatable, Sendable {
 
   public init() {}
 
+  /// A log built from changes read elsewhere (#425, the Cockpit's `level` events for a workout saved before 097).
+  public init(startedAt: Double?, changes: [LevelChange]) {
+    self.startedAt = startedAt
+    self.changes = changes.sorted { $0.at < $1.at }
+    current = self.changes.last?.machine
+  }
+
   /// Keeps the wire's machine when it changed; true when a change was kept. A wire from another workout starts
   /// the log again; a discarded workout keeps nothing; a message without a machine (an older watch) changes
   /// nothing.
