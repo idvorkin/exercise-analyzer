@@ -642,7 +642,7 @@ private struct WorkoutPageView: View {
     let marks = levelMarks(shown: zoomed ? windowStart...windowEnd : workout.start...workout.end)
     // The marks' values sit on top of their lines (097): headroom inside the plot for them, or they draw above it,
     // into the times and heart rate on the line above when sideways (096, #426).
-    let top = marks.isEmpty ? high : high + (high - low) * 0.14
+    let top = levelMarks(shown: workout.start...workout.end).isEmpty ? high : high + (high - low) * 0.14
     return Chart {
       ForEach(timeline.rows) { row in
         if row.byHand {
