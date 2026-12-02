@@ -1206,8 +1206,10 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Then:** it zooms and pans as upright; a tap on it opens nothing (there are no rows to open from here)
 
 - **Notes:** the iPad keeps its own layout (its chart is already pinned, with its full-screen button, #269, #357).
-  The log says `ui workout_sideways on=<bool>` each time the page turns.
-- **Issues:** [#418](https://github.com/idvorkin/exercise-analyzer/issues/418)
+  The log says `ui workout_sideways on=<bool>` each time the page turns. A page that never logs it never turned:
+  iOS's Portrait Orientation Lock (Control Center) keeps every app upright, and the app cannot override it (#426:
+  on 1070 Igor opened a saved workout twice, no `workout_sideways`, every touch inside portrait bounds).
+- **Issues:** [#418](https://github.com/idvorkin/exercise-analyzer/issues/418), [#426](https://github.com/idvorkin/exercise-analyzer/issues/426)
 
 ---
 
@@ -1219,7 +1221,10 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
   before End, incline and machine labels, a discard, the saved file read back) and the simulator (iPhone 17, a seeded
   20-minute elliptical with `SWING_LIVE_LEVELS=40:5,300:8,780:11`: marks 5, 8, 11 upright and sideways; ended with
   `SWING_WORKOUT_EVOLVE=1` and a 21 at 1201 s, the saved page marks 5 and 8 and not the 21, `workout_saved levels=3`);
-  on the phone, Igor's check of a real elliptical session pending
+  on the phone, Igor's check of a real elliptical session pending. The values kept inside the plot, clear of the line
+  above (#426), in [ad4fe74](https://github.com/idvorkin/exercise-analyzer/commit/ad4fe74) with the headroom
+  workout-wide while zoomed in [9f07d80](https://github.com/idvorkin/exercise-analyzer/commit/9f07d80); verified on
+  the simulator (screenshots upright and sideways); on the phone, pending
 - **Why:** Igor, 2026-12-01, via Larry: show the machine's changes on the heart-rate chart, live and afterwards,
   labelled with the new value, so heart rate can be read against each level. Yesterday's elliptical went from 5 to
   8 at +5 min, with a stray 21 two seconds before the end.
@@ -1248,6 +1253,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** its page opens, live or saved
 - **Then:** that change has no mark; changes before then keep theirs
 
+- **Scenario:** The values stay clear of the line above
+- **Given:** a page with marks, upright or sideways (096)
+- **When:** it draws
+- **Then:** each value sits inside the chart, over its mark, below the times and heart line, never across them
+
 - **Scenario:** A workout with no changes
 - **Given:** a strength workout, a cardio one never set on the wrist, or one saved before this
 - **When:** its page opens
@@ -1257,6 +1267,6 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
   saves them with the workout as it saves the heart rate. Only the first setting's machine name, with no number,
   is no mark (085 sends no `level` for it either). A change made while the phone app was not running is not
   heard, and has no mark.
-- **Issues:** [#420](https://github.com/idvorkin/exercise-analyzer/issues/420), ea-htv
+- **Issues:** [#420](https://github.com/idvorkin/exercise-analyzer/issues/420), ea-htv; [#426](https://github.com/idvorkin/exercise-analyzer/issues/426) the values ran into the line above sideways
 
 ---

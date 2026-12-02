@@ -639,6 +639,10 @@ private struct WorkoutPageView: View {
         $0.at >= windowStart.timeIntervalSince1970 - 60 && $0.at <= windowEnd.timeIntervalSince1970 + 60
       }
       : whole
+    let marks = levelMarks(shown: zoomed ? windowStart...windowEnd : workout.start...workout.end)
+    // The marks' values sit on top of their lines (097): headroom inside the plot for them, or they draw above it,
+    // into the times and heart rate on the line above when sideways (096, #426).
+    let top = levelMarks(shown: workout.start...workout.end).isEmpty ? high : high + (high - low) * 0.14
     return Chart {
       ForEach(timeline.rows) { row in
         if row.byHand {
@@ -660,7 +664,7 @@ private struct WorkoutPageView: View {
           .interpolationMethod(.monotone)
       }
       // Each incline or intensity change set on the wrist (097, #420): a thin dashed mark, the new value on top.
-      ForEach(levelMarks(shown: zoomed ? windowStart...windowEnd : workout.start...workout.end), id: \.at) { change in
+      ForEach(marks, id: \.at) { change in
         RuleMark(
           x: .value("Level", Date(timeIntervalSince1970: change.at)), yStart: .value("Low", low),
           yEnd: .value("High", high)
@@ -669,7 +673,7 @@ private struct WorkoutPageView: View {
         .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
         .annotation(
           position: .top, alignment: .center, spacing: 2,
-          overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
+          overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))
         ) {
           Text(change.label)
             .font(full ? .callout.weight(.semibold) : .caption2.weight(.semibold))
@@ -685,7 +689,7 @@ private struct WorkoutPageView: View {
       domain: windowStart == .distantPast
         ? workout.start...workout.start.addingTimeInterval(wholeSeconds) : windowStart...windowEnd
     )
-    .chartYScale(domain: low...high)
+    .chartYScale(domain: low...top)
     .chartYAxis {
       if !whole.isEmpty {
         if full { AxisMarks(position: .trailing, values: .stride(by: 10)) } else { AxisMarks(position: .trailing) }
