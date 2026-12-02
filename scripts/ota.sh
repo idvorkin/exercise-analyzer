@@ -123,8 +123,9 @@ ipa=$out/ExerciseAnalyzer.ipa
 [ -f "$ipa" ] || { echo "ota: the export left no $ipa" >&2; exit 1; }
 t2=$(date +%s)
 
-# Every bundle in the package carries the same build number, and it isn't the placeholder 1: iOS treats a build with
-# the installed build's number as already installed and does nothing (2026-12-01).
+# Every bundle in the package carries the same build number, and it isn't the placeholder 1. About shows the installed
+# build's number and the check prints and validates the packaged numbers, so a person can compare them (a package
+# stuck at "1.0 (1)" can't be told apart, 2026-12-01).
 "$repo/scripts/check-build-numbers.sh" "$ipa" || { echo "ota: $ipa's build numbers are wrong; nothing copied" >&2; exit 1; }
 # What the package holds, read back rather than assumed: the model compiled in, and the commit.
 "$repo/scripts/ipa-has-model.sh" "$ipa"
