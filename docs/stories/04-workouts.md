@@ -1206,8 +1206,10 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Then:** it zooms and pans as upright; a tap on it opens nothing (there are no rows to open from here)
 
 - **Notes:** the iPad keeps its own layout (its chart is already pinned, with its full-screen button, #269, #357).
-  The log says `ui workout_sideways on=<bool>` each time the page turns.
-- **Issues:** [#418](https://github.com/idvorkin/exercise-analyzer/issues/418)
+  The log says `ui workout_sideways on=<bool>` each time the page turns. A page that never logs it never turned:
+  iOS's Portrait Orientation Lock (Control Center) keeps every app upright, and the app cannot override it (#426:
+  on 1070 Igor opened a saved workout twice, no `workout_sideways`, every touch inside portrait bounds).
+- **Issues:** [#418](https://github.com/idvorkin/exercise-analyzer/issues/418), [#426](https://github.com/idvorkin/exercise-analyzer/issues/426)
 
 ---
 
@@ -1248,6 +1250,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** its page opens, live or saved
 - **Then:** that change has no mark; changes before then keep theirs
 
+- **Scenario:** The values stay clear of the line above
+- **Given:** a page with marks, upright or sideways (096)
+- **When:** it draws
+- **Then:** each value sits inside the chart, over its mark, below the times and heart line, never across them
+
 - **Scenario:** A workout with no changes
 - **Given:** a strength workout, a cardio one never set on the wrist, or one saved before this
 - **When:** its page opens
@@ -1257,6 +1264,6 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
   saves them with the workout as it saves the heart rate. Only the first setting's machine name, with no number,
   is no mark (085 sends no `level` for it either). A change made while the phone app was not running is not
   heard, and has no mark.
-- **Issues:** [#420](https://github.com/idvorkin/exercise-analyzer/issues/420), ea-htv
+- **Issues:** [#420](https://github.com/idvorkin/exercise-analyzer/issues/420), ea-htv; [#426](https://github.com/idvorkin/exercise-analyzer/issues/426) the values ran into the line above sideways
 
 ---
