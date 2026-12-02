@@ -1224,7 +1224,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
   on the phone, Igor's check of a real elliptical session pending. The values kept inside the plot, clear of the line
   above (#426), in [ad4fe74](https://github.com/idvorkin/exercise-analyzer/commit/ad4fe74) with the headroom
   workout-wide while zoomed in [9f07d80](https://github.com/idvorkin/exercise-analyzer/commit/9f07d80); verified on
-  the simulator (screenshots upright and sideways); on the phone, pending
+  the simulator (screenshots upright and sideways); on the phone, pending. Workouts saved before this get their
+  marks from the Cockpit (#425) in [a4fd950](https://github.com/idvorkin/exercise-analyzer/commit/a4fd950) and
+  [2e238a9](https://github.com/idvorkin/exercise-analyzer/commit/2e238a9) (only the part's own workout's settings;
+  never over a log written meanwhile); verified on the host (`LevelBackfillTests` on Nov 30's real sequence); on
+  the phone, pending
 - **Why:** Igor, 2026-12-01, via Larry: show the machine's changes on the heart-rate chart, live and afterwards,
   labelled with the new value, so heart rate can be read against each level. Yesterday's elliptical went from 5 to
   8 at +5 min, with a stray 21 two seconds before the end.

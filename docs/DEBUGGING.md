@@ -40,6 +40,10 @@ from the workout's start, so it logs no more often than before; saving switches 
 `workout_level` (097, #420) is one line per machine change heard from the wrist: `label` (what its chart mark reads:
 "8", "↗3", "8 ↗3" or a machine's name), `machine`, and `at` (the wrist's time of the change, seconds since 1970).
 `workout_saved` carries `levels`, how many changes were saved with the workout (`levels.json` in its folder).
+`level_backfill` (#425) is one line per saved part with no `levels.json` whose page asked the Cockpit, once per
+launch: `workout_id`, `status` (the HTTP status, -1 offline) and `changes` (how many were kept; 0 means none saved),
+or `error` when the file could not be written. No line means no Cockpit is set (a simulator without
+`SWING_COCKPIT_URL`).
 
 | Area | Events (key fields) |
 |---|---|
