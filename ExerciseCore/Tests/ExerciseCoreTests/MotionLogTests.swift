@@ -47,6 +47,16 @@ final class MotionLogTests: XCTestCase {
     XCTAssertFalse(read.truncated)
   }
 
+  func testAGapKeepsWhichStreamStopped() throws {
+    let gaps = [
+      MotionGap(startMicros: 1, endMicros: 2, reason: "no_samples", stream: .deviceMotion),
+      MotionGap(startMicros: 3, endMicros: 4, reason: "restarted"),
+    ]
+    let read = try MotionLog.read(file(gaps.map { try MotionLog.record($0) }))
+    XCTAssertEqual(read.gaps, gaps)
+    XCTAssertEqual(read.gaps.map(\.stream), [.deviceMotion, nil])
+  }
+
   func testExtremeValuesAndUnevenTimesReadBack() throws {
     let batch = MotionBatch(
       stream: .accelerometer, times: [5, 5, 4, 9_000_000_000_000_000],

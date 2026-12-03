@@ -1,13 +1,14 @@
 // Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
 
 //  Story 098 (ea-w8o): the file a whole workout's wrist motion is kept in. A header, then records appended one at a
-//  time, each with its own length and checksum, so a watch that stops mid-write loses at most the last record.
+//  time, each with its own length and checksum, so an app that stops mid-write loses at most the last record, and a
+//  watch that stops suddenly at most about the last 5 seconds.
 //  Values are integers, stored as differences and then compressed; nothing here reads a sensor.
 
 import Foundation
 
 /// What a record's samples are. The raw value is written to the file: never reuse one.
-public enum MotionStream: UInt8, CaseIterable, Sendable {
+public enum MotionStream: UInt8, CaseIterable, Codable, Sendable {
   /// Acceleration with gravity, in thousandths of a g.
   case accelerometer = 1
   /// User acceleration (thousandths of a g), rotation rate (thousandths of a rad/s), attitude quaternion x y z w
@@ -35,11 +36,14 @@ public struct MotionGap: Codable, Equatable, Sendable {
   public var startMicros: Int64
   public var endMicros: Int64
   public var reason: String
+  /// The stream with no samples; nil means all sensors.
+  public var stream: MotionStream?
 
-  public init(startMicros: Int64, endMicros: Int64, reason: String) {
+  public init(startMicros: Int64, endMicros: Int64, reason: String, stream: MotionStream? = nil) {
     self.startMicros = startMicros
     self.endMicros = endMicros
     self.reason = reason
+    self.stream = stream
   }
 }
 
@@ -122,18 +126,19 @@ public enum MotionLog {
         previous = value
       }
     }
-    return framed(kind: batch.stream.rawValue, raw: raw)
+    return try framed(kind: batch.stream.rawValue, raw: raw)
   }
 
   public static func record(_ gap: MotionGap) throws -> Data {
-    framed(kind: gapKind, raw: try JSONEncoder().encode(gap))
+    try framed(kind: gapKind, raw: JSONEncoder().encode(gap))
   }
 
-  private static func framed(kind: UInt8, raw: Data) -> Data {
+  private static func framed(kind: UInt8, raw: Data) throws -> Data {
     let (codec, payload) = packed(raw)
+    guard payload.count <= maxPayload else { throw MotionLogError.badBatch }
     var out = Data([kind, codec])
     append(UInt32(payload.count), to: &out)
-    append(crc32(Data([kind, codec]) + payload), to: &out)
+    append(crc32(payload, after: crc32([kind, codec])), to: &out)
     out.append(payload)
     return out
   }
@@ -164,51 +169,113 @@ public enum MotionLog {
   // MARK: - Reading
 
   public static func read(_ data: Data) throws -> MotionLogContents {
-    let bytes = [UInt8](data)
-    guard bytes.count >= 5, Array(bytes[0..<4]) == magic else { throw MotionLogError.notAMotionLog }
-    guard bytes[4] == version else { throw MotionLogError.unsupportedVersion(bytes[4]) }
-    guard let length = uint32(bytes, 5), length <= maxPayload, 9 + Int(length) + 4 <= bytes.count else {
+    var batches: [MotionBatch] = []
+    var gaps: [MotionGap] = []
+    var damaged = 0
+    let walked = try walk(data) { kind, codec, payload in
+      guard let payload, let raw = unpacked(codec: codec, payload) else {
+        damaged += 1
+        return
+      }
+      if kind == gapKind, let gap = try? JSONDecoder().decode(MotionGap.self, from: raw) {
+        gaps.append(gap)
+      } else if let stream = MotionStream(rawValue: kind), let batch = batch(stream, [UInt8](raw)) {
+        batches.append(batch)
+      } else {
+        damaged += 1
+      }
+    }
+    if walked.tail == .damaged { damaged += 1 }
+    return MotionLogContents(
+      header: walked.header, batches: batches, gaps: gaps, damaged: damaged, truncated: walked.tail == .halfWritten)
+  }
+
+  /// The header, where the whole records end, what follows them, and each stream's last sample time. Only the last
+  /// batch of each stream is decoded.
+  static func resume(_ data: Data) throws -> (walk: Walk, lastMicros: [MotionStream: Int64]) {
+    var latest: [MotionStream: (codec: UInt8, payload: Data)] = [:]
+    let walked = try walk(data) { kind, codec, payload in
+      if let payload, let stream = MotionStream(rawValue: kind) { latest[stream] = (codec, payload) }
+    }
+    var lastMicros: [MotionStream: Int64] = [:]
+    for (stream, record) in latest {
+      guard let raw = unpacked(codec: record.codec, record.payload) else { continue }
+      lastMicros[stream] = batch(stream, [UInt8](raw))?.times.last
+    }
+    return (walked, lastMicros)
+  }
+
+  /// What follows the last whole record.
+  enum Tail {
+    case none
+    /// One record the app stopped while writing: it can be cut.
+    case halfWritten
+    /// Damage with possibly good records after it: it must not be cut.
+    case damaged
+  }
+
+  struct Walk {
+    var header: MotionLogHeader
+    var end: Int
+    var tail: Tail
+  }
+
+  /// Visits each whole record in turn; a nil payload is one whose checksum is wrong.
+  private static func walk(_ data: Data, _ visit: (UInt8, UInt8, Data?) -> Void) throws -> Walk {
+    let data = data.startIndex == 0 ? data : Data(data)
+    let start = [UInt8](data.prefix(9))
+    guard start.count >= 5, Array(start[0..<4]) == magic else { throw MotionLogError.notAMotionLog }
+    guard start[4] == version else { throw MotionLogError.unsupportedVersion(start[4]) }
+    guard let length = uint32(start, 5), length <= maxPayload, 9 + Int(length) + 4 <= data.count else {
       throw MotionLogError.badHeader
     }
-    let json = Data(bytes[9..<9 + Int(length)])
-    guard uint32(bytes, 9 + Int(length)) == crc32(json),
+    var at = 9 + Int(length) + 4
+    let json = data[9..<at - 4]
+    guard uint32([UInt8](data[at - 4..<at]), 0) == crc32(json),
       let header = try? JSONDecoder().decode(MotionLogHeader.self, from: json)
     else { throw MotionLogError.badHeader }
 
-    var contents = MotionLogContents(header: header)
-    var at = 9 + Int(length) + 4
-    while at < bytes.count {
-      guard at + recordHead <= bytes.count, let size = uint32(bytes, at + 2), let sum = uint32(bytes, at + 6) else {
-        contents.truncated = true
-        break
+    // A record that failed its checksum may have the wrong length, so what follows it is not trusted to be a tail.
+    var aligned = true
+    while at < data.count {
+      let head = [UInt8](data[at..<min(at + recordHead, data.count)])
+      guard head.count == recordHead, let size = uint32(head, 2), let sum = uint32(head, 6), size <= maxPayload,
+        at + recordHead + Int(size) <= data.count
+      else {
+        return Walk(header: header, end: at, tail: aligned && isHalfWritten(data[at...]) ? .halfWritten : .damaged)
       }
-      // A length that cannot be true leaves no way to find the next record.
-      guard size <= maxPayload else {
-        contents.damaged += 1
-        break
-      }
-      let end = at + recordHead + Int(size)
-      guard end <= bytes.count else {
-        contents.truncated = true
-        break
-      }
-      let (kind, codec) = (bytes[at], bytes[at + 1])
-      let payload = Data(bytes[at + recordHead..<end])
-      at = end
-      guard sum == crc32(Data([kind, codec]) + payload), let raw = unpacked(codec: codec, payload) else {
-        contents.damaged += 1
-        continue
-      }
-      if kind == gapKind, let gap = try? JSONDecoder().decode(MotionGap.self, from: raw) {
-        contents.gaps.append(gap)
-      } else if let stream = MotionStream(rawValue: kind), let batch = batch(stream, [UInt8](raw)) {
-        contents.batches.append(batch)
-      } else {
-        contents.damaged += 1
-      }
+      let payload = data[at + recordHead..<at + recordHead + Int(size)]
+      aligned = sum == crc32(payload, after: crc32(head[0..<2]))
+      visit(head[0], head[1], aligned ? payload : nil)
+      at += recordHead + Int(size)
     }
-    return contents
+    return Walk(header: header, end: at, tail: .none)
   }
+
+  /// Whether a tail shorter than its stated length can only be one unfinished record: its head is possible, and no
+  /// whole record, with its stated length or another, can be found in it.
+  private static func isHalfWritten(_ tail: Data) -> Bool {
+    let head = [UInt8](tail.prefix(recordHead))
+    guard isKind(head[0]), head.count < 2 || head[1] <= 1, uint32(head, 2) ?? 0 <= maxPayload else { return false }
+    guard let sum = uint32(head, 6) else { return true }
+    let bytes = [UInt8](tail)
+    var running = crc32(bytes[0..<2])
+    for byte in bytes[recordHead...] {
+      running = crc32(CollectionOfOne(byte), after: running)
+      if running == sum { return false }
+    }
+    for at in bytes.indices where at > 0 && at + recordHead < bytes.count {
+      guard isKind(bytes[at]), bytes[at + 1] <= 1, let size = uint32(bytes, at + 2), size > 0, size <= maxPayload,
+        let sum = uint32(bytes, at + 6)
+      else { continue }
+      let payload = at + recordHead
+      let end = payload + Int(size)
+      if end <= bytes.count, crc32(bytes[payload..<end], after: crc32(bytes[at..<at + 2])) == sum { return false }
+    }
+    return true
+  }
+
+  private static func isKind(_ byte: UInt8) -> Bool { byte == gapKind || MotionStream(rawValue: byte) != nil }
 
   private static func batch(_ stream: MotionStream, _ raw: [UInt8]) -> MotionBatch? {
     var at = 0
@@ -279,8 +346,8 @@ public enum MotionLog {
   }
 
   /// The standard CRC-32 (zlib's, polynomial 0xEDB88320).
-  static func crc32(_ data: Data) -> UInt32 {
-    ~data.reduce(~UInt32(0)) { sum, byte in crcTable[Int((sum ^ UInt32(byte)) & 0xFF)] ^ (sum >> 8) }
+  static func crc32<Bytes: Sequence>(_ bytes: Bytes, after start: UInt32 = 0) -> UInt32 where Bytes.Element == UInt8 {
+    ~bytes.reduce(~start) { sum, byte in crcTable[Int((sum ^ UInt32(byte)) & 0xFF)] ^ (sum >> 8) }
   }
 
   private static let crcTable: [UInt32] = (0..<256).map { start in

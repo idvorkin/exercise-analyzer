@@ -19,9 +19,10 @@ final class MotionLogWriterTests: XCTestCase {
     try? FileManager.default.removeItem(at: folder)
   }
 
-  private func batch(_ second: Int64) -> MotionBatch {
+  private func batch(_ second: Int64, _ stream: MotionStream = .accelerometer) -> MotionBatch {
     let start = second * 1_000_000
-    return MotionBatch(stream: .accelerometer, times: [start, start + 999_000], values: [1, 2, 3, 4, 5, 6])
+    let values = (1...Int32(2 * stream.columns)).map { $0 }
+    return MotionBatch(stream: stream, times: [start, start + 999_000], values: values)
   }
 
   private func writer(now: Int64 = 0, free: @escaping () -> Int64? = { nil }) throws -> MotionLogWriter {
@@ -29,6 +30,26 @@ final class MotionLogWriterTests: XCTestCase {
   }
 
   private func contents() throws -> MotionLogContents { try MotionLog.read(Data(contentsOf: url)) }
+
+  private func part(_ number: Int) -> URL { folder.appendingPathComponent("motion/workout-1000000-\(number).eamotion") }
+
+  /// Writes these seconds, then overwrites the length of the record at `index`.
+  private func damageLength(_ length: [UInt8], ofRecord index: Int, seconds: ClosedRange<Int64>, in file: URL) throws
+    -> Data
+  {
+    let writer = try writer()
+    XCTAssertEqual(writer.url.lastPathComponent, file.lastPathComponent)
+    var ends = [writer.bytes]
+    for second in seconds {
+      writer.append(batch(second))
+      ends.append(writer.bytes)
+    }
+    writer.close()
+    var data = try Data(contentsOf: file)
+    data.replaceSubrange(ends[index] + 2..<ends[index] + 6, with: length)
+    try data.write(to: file)
+    return data
+  }
 
   func testSteadyBatchesAreKeptWithoutGaps() throws {
     let writer = try writer()
@@ -47,7 +68,11 @@ final class MotionLogWriterTests: XCTestCase {
     writer.append(batch(1005))
     writer.close()
     XCTAssertEqual(
-      try contents().gaps, [MotionGap(startMicros: 1_000_999_000, endMicros: 1_005_000_000, reason: "no_samples")])
+      try contents().gaps,
+      [
+        MotionGap(
+          startMicros: 1_000_999_000, endMicros: 1_005_000_000, reason: "no_samples", stream: .accelerometer)
+      ])
   }
 
   /// The app stopped halfway through a record, then took the workout up again: both parts read back.
@@ -67,6 +92,113 @@ final class MotionLogWriterTests: XCTestCase {
     XCTAssertEqual(read.gaps, [MotionGap(startMicros: 1_000_999_000, endMicros: 1_010_000_000, reason: "restarted")])
     XCTAssertFalse(read.truncated)
     XCTAssertEqual(read.damaged, 0)
+  }
+
+  /// Lengths that are impossible, past the end of the file, and too short, on the first, a middle and the last record.
+  func testAFileWithADamagedLengthIsLeftAloneAndTheWorkoutGoesOn() throws {
+    for length: [UInt8] in [[0xFF, 0xFF, 0xFF, 0xFF], [0, 0, 0x30, 0], [1, 0, 0, 0]] {
+      for index in [0, 2, 5] {
+        try? FileManager.default.removeItem(at: folder)
+        let name = "\(length) at \(index)"
+        let before = try damageLength(length, ofRecord: index, seconds: 1000...1005, in: url)
+        let again = try writer(now: 1_010_000_000)
+        XCTAssertEqual(again.url.lastPathComponent, "workout-1000000-2.eamotion", name)
+        again.append(batch(1010))
+        again.close()
+        XCTAssertEqual(try Data(contentsOf: url), before, name)
+        let rest = try MotionLog.read(Data(contentsOf: part(2)))
+        XCTAssertEqual(rest.header, header, name)
+        XCTAssertEqual(rest.batches, [batch(1010)], name)
+        XCTAssertEqual(rest.gaps.last?.reason, "restarted", name)
+        XCTAssertEqual(rest.gaps.last?.endMicros, 1_010_000_000, name)
+      }
+    }
+  }
+
+  func testAnUndamagedContinuationIsTakenUpAgainAndADamagedOneMovesOn() throws {
+    let first = try damageLength([0xFF, 0xFF, 0xFF, 0xFF], ofRecord: 0, seconds: 1000...1001, in: url)
+    let second = try damageLength([0, 0, 0x30, 0], ofRecord: 1, seconds: 1003...1006, in: part(2))
+    let third = try writer(now: 1_010_000_000)
+    third.append(batch(1010))
+    third.close()
+    let again = try writer(now: 1_012_000_000)
+    again.append(batch(1012))
+    again.close()
+    XCTAssertEqual(try Data(contentsOf: url), first)
+    XCTAssertEqual(try Data(contentsOf: part(2)), second)
+    XCTAssertEqual(try MotionLog.read(Data(contentsOf: part(3))).batches, [batch(1010), batch(1012)])
+    XCTAssertFalse(FileManager.default.fileExists(atPath: part(4).path))
+  }
+
+  func testAHalfWrittenRecordIsCutWhereverItStopped() throws {
+    let first = try writer()
+    first.append(batch(1000))
+    let kept = first.bytes
+    first.append(batch(1001))
+    first.close()
+    let whole = try Data(contentsOf: url)
+    for length in kept..<whole.count {
+      try whole.prefix(length).write(to: url)
+      let again = try writer(now: 1_001_500_000)
+      XCTAssertEqual(again.url, url, "cut at \(length)")
+      again.append(batch(1002))
+      again.close()
+      let read = try contents()
+      XCTAssertEqual(read.batches, [batch(1000), batch(1002)], "cut at \(length)")
+      XCTAssertEqual(read.damaged, 0, "cut at \(length)")
+    }
+  }
+
+  func testARestartBeforeAnySampleIsMarkedFromTheStart() throws {
+    try writer().close()
+    try writer(now: 1_010_000_000).close()
+    XCTAssertEqual(
+      try contents().gaps, [MotionGap(startMicros: 1_000_000_000, endMicros: 1_010_000_000, reason: "restarted")])
+  }
+
+  func testEachStreamsMissingTimeIsMarkedAcrossARestart() throws {
+    let first = try writer()
+    first.append(batch(1000))
+    for second in 1000..<1004 { first.append(batch(Int64(second), .deviceMotion)) }
+    first.close()
+    let again = try writer(now: 1_010_000_000)
+    again.append(batch(1030))
+    again.append(batch(1010, .deviceMotion))
+    again.close()
+    XCTAssertEqual(
+      try contents().gaps,
+      [
+        MotionGap(
+          startMicros: 1_000_999_000, endMicros: 1_003_999_000, reason: "no_samples", stream: .accelerometer),
+        MotionGap(startMicros: 1_003_999_000, endMicros: 1_010_000_000, reason: "restarted"),
+        MotionGap(
+          startMicros: 1_010_000_000, endMicros: 1_030_000_000, reason: "no_samples", stream: .accelerometer),
+      ])
+  }
+
+  func testALateFirstBatchIsMarked() throws {
+    let writer = try writer()
+    writer.append(batch(1030))
+    writer.close()
+    XCTAssertEqual(
+      try contents().gaps,
+      [
+        MotionGap(
+          startMicros: 1_000_000_000, endMicros: 1_030_000_000, reason: "no_samples", stream: .accelerometer)
+      ])
+  }
+
+  func testALongFileIsTakenUpAgain() throws {
+    let first = try writer()
+    for second in 1000..<4600 { first.append(batch(Int64(second))) }
+    first.close()
+    let again = try writer(now: 4_610_000_000)
+    again.append(batch(4610))
+    again.close()
+    let read = try contents()
+    XCTAssertEqual(read.batches, (1000..<4600).map { batch($0) } + [batch(4610)])
+    XCTAssertEqual(
+      read.gaps.last, MotionGap(startMicros: 4_599_999_000, endMicros: 4_610_000_000, reason: "restarted"))
   }
 
   func testAnotherWorkoutsFileIsLeftAlone() throws {

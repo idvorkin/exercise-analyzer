@@ -1375,6 +1375,21 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** it takes the same workout up again
 - **Then:** what was written is kept, recording goes on, and the time between is marked as a gap
 
+- **Scenario:** The file was damaged
+- **Given:** the watch app stopped and the motion file's end is damaged, not just a half-written record
+- **When:** it takes the same workout up again
+- **Then:** that file is left exactly as it is, and the rest of the workout goes in a second file beside it (then a third, if that one is damaged too)
+
+- **Scenario:** The app or the watch stops while writing
+- **Given:** motion is being recorded
+- **When:** the app stops, or the whole watch stops suddenly
+- **Then:** an app stop loses at most the last record, and a sudden watch stop at most about the last 5 seconds
+
+- **Scenario:** One sensor stops
+- **Given:** motion is being recorded
+- **When:** one sensor gives no samples for a while and the other goes on
+- **Then:** a gap says which sensor stopped
+
 - **Scenario:** Storage is low
 - **Given:** the watch is short of space
 - **When:** the limit is reached
@@ -1384,7 +1399,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** motion is recorded, sent or deleted
 - **Then:** the log has only sizes, times, rates and errors, never samples
 
-- **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Calls and walks started from Live heart rate record no motion (Larry, 2026-12-03; Igor may change it). Each workout's log has the watch's battery at start and end, its length, and whether motion was on. The recorder stays off until 099 and 100 are built. The watch without the fast sensors is not built: it has to share the one motion service 076 uses.
+- **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Calls and walks started from Live heart rate record no motion (Larry, 2026-12-03; Igor may change it). Each workout's log has the watch's battery at start and end, its length, and whether motion was on. The recorder stays off until 099 and 100 are built. The watch without the fast sensors is not built: it has to share the one motion service 076 uses. Keeping a damaged file and going on in a second, saving to disk every 5 seconds, and naming the stopped sensor in a gap: Larry (2026-12-03).
 
 - **Issues:** ea-w8o
 
@@ -1426,7 +1441,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** I delete the workout
 - **Then:** its motion file is deleted too
 
-- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion file.
+- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion file. A workout whose file was damaged has more than one (story 098): all of them are its own, and each is sent, confirmed and deleted like the first.
 
 - **Issues:** ea-w8o
 
