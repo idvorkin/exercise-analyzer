@@ -26,7 +26,8 @@ enum WorkoutMotionSender {
     for name in names where !underway.contains(name) {
       let url = root.appendingPathComponent(name)
       let size = Double((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
-      if let mark = marks[name], mark["size"] == size, let at = mark["at"], now.timeIntervalSince1970 - at < retryAfter {
+      if let mark = marks[name], mark["size"] == size, let at = mark["at"], now.timeIntervalSince1970 - at < retryAfter
+      {
         continue
       }
       session.transferFile(url, metadata: [WorkoutMotionReceipt.transferKey: name])
