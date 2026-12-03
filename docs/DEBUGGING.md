@@ -124,9 +124,11 @@ the numbers, then fix. Never ship a second guessed fix. Examples that paid off: 
    (`last_error` in `status.json`; reaching no device is not an error), `listener_ok` when it is back, so a dead or failing listener is not silence.
    It keeps the count of inbox lines it has read in `monitor-exercise-analyzer.lines` next to the inbox, so a
    re-arm first prints what was filed while no monitor ran; with no count yet it starts at the end.
-   It does not notice an inbox that was shortened or replaced (bug-kit bead bug-5mh): lines already in a shortened
-   inbox are skipped, and a monitor whose inbox file is replaced while it runs prints nothing more. After either,
-   stop the monitor, read the inbox by hand, delete `monitor-exercise-analyzer.lines` and re-arm.
+   It does not handle an inbox that was shortened or replaced (bug-kit bead bug-5mh). Shortened while no monitor
+   runs: the next re-arm skips the lines already in it. Shortened in place while a monitor runs: the monitor prints
+   the whole file again from the top. Both leave the saved count too high, so a later re-arm skips new lines.
+   Replaced by another file while a monitor runs: that monitor prints nothing more. After any of these, stop the
+   monitor, read the inbox by hand, delete `monitor-exercise-analyzer.lines` and re-arm.
 
    ```
    Monitor(command: "just bugs-monitor", description: "issues the bug-kit listener filed for this app", persistent: true)
