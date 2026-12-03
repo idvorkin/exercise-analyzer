@@ -1,0 +1,288 @@
+// Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+
+//  Story 098 (ea-w8o): the file a whole workout's wrist motion is kept in. A header, then records appended one at a
+//  time, each with its own length and checksum, so a watch that stops mid-write loses at most the last record.
+//  Values are integers, stored as differences and then compressed; nothing here reads a sensor.
+
+import Foundation
+
+/// What a record's samples are. The raw value is written to the file: never reuse one.
+public enum MotionStream: UInt8, CaseIterable, Sendable {
+  /// Acceleration with gravity, in thousandths of a g.
+  case accelerometer = 1
+  /// User acceleration (thousandths of a g), rotation rate (thousandths of a rad/s), attitude quaternion x y z w
+  /// (1/30000). Gravity follows from the attitude.
+  case deviceMotion = 2
+
+  public var columns: Int { self == .accelerometer ? 3 : 10 }
+}
+
+/// Samples of one stream: times in microseconds of wall clock, and `columns` values a sample.
+public struct MotionBatch: Equatable, Sendable {
+  public var stream: MotionStream
+  public var times: [Int64]
+  public var values: [Int32]
+
+  public init(stream: MotionStream, times: [Int64], values: [Int32]) {
+    self.stream = stream
+    self.times = times
+    self.values = values
+  }
+}
+
+/// A stretch with no samples, and why: the sensor stopped, storage ran low, the app restarted.
+public struct MotionGap: Codable, Equatable, Sendable {
+  public var startMicros: Int64
+  public var endMicros: Int64
+  public var reason: String
+
+  public init(startMicros: Int64, endMicros: Int64, reason: String) {
+    self.startMicros = startMicros
+    self.endMicros = endMicros
+    self.reason = reason
+  }
+}
+
+/// What the file says of itself: whose workout it is and how it was asked for.
+public struct MotionLogHeader: Codable, Equatable, Sendable {
+  /// The workout's start on the wrist, seconds since 1970: the key the phone matches its workout by.
+  public var workoutStart: Double
+  public var accelerometerHz: Int
+  public var deviceMotionHz: Int
+  /// "batched" or "standard": which of Apple's two sensor services gave the samples.
+  public var source: String
+
+  public init(workoutStart: Double, accelerometerHz: Int, deviceMotionHz: Int, source: String) {
+    self.workoutStart = workoutStart
+    self.accelerometerHz = accelerometerHz
+    self.deviceMotionHz = deviceMotionHz
+    self.source = source
+  }
+}
+
+public enum MotionLogError: Error, Equatable {
+  case notAMotionLog
+  case unsupportedVersion(UInt8)
+  case badHeader
+  case badBatch
+}
+
+/// Everything readable in a file, and whether any of it was damaged.
+public struct MotionLogContents: Equatable, Sendable {
+  public var header: MotionLogHeader
+  public var batches: [MotionBatch] = []
+  public var gaps: [MotionGap] = []
+  /// Records whose checksum or contents did not read back; the records after them were still read.
+  public var damaged = 0
+  /// The file ends inside a record: the watch stopped while writing it.
+  public var truncated = false
+}
+
+public enum MotionLog {
+  public static let version: UInt8 = 1
+  static let magic: [UInt8] = Array("EAMO".utf8)
+  static let gapKind: UInt8 = 0xF0
+  /// kind, codec, payload length, checksum.
+  static let recordHead = 10
+  /// One record is about a second of samples: a length past this is damage, not data.
+  static let maxPayload = 1 << 22
+
+  // MARK: - Writing
+
+  public static func headerBytes(_ header: MotionLogHeader) throws -> Data {
+    let json = try JSONEncoder().encode(header)
+    var out = Data(magic)
+    out.append(version)
+    append(UInt32(json.count), to: &out)
+    out.append(json)
+    append(crc32(json), to: &out)
+    return out
+  }
+
+  public static func record(_ batch: MotionBatch) throws -> Data {
+    let columns = batch.stream.columns
+    guard !batch.times.isEmpty, batch.values.count == batch.times.count * columns else {
+      throw MotionLogError.badBatch
+    }
+    var raw = Data()
+    varint(UInt64(batch.times.count), to: &raw)
+    var last: Int64 = 0
+    var lastStep: Int64 = 0
+    for time in batch.times {
+      let step = time &- last
+      signed(step &- lastStep, to: &raw)
+      (last, lastStep) = (time, step)
+    }
+    // Column by column: neighbours in time are close, neighbours in a row are not.
+    for column in 0..<columns {
+      var previous: Int64 = 0
+      for i in 0..<batch.times.count {
+        let value = Int64(batch.values[i * columns + column])
+        signed(value - previous, to: &raw)
+        previous = value
+      }
+    }
+    return framed(kind: batch.stream.rawValue, raw: raw)
+  }
+
+  public static func record(_ gap: MotionGap) throws -> Data {
+    framed(kind: gapKind, raw: try JSONEncoder().encode(gap))
+  }
+
+  private static func framed(kind: UInt8, raw: Data) -> Data {
+    let (codec, payload) = packed(raw)
+    var out = Data([kind, codec])
+    append(UInt32(payload.count), to: &out)
+    append(crc32(Data([kind, codec]) + payload), to: &out)
+    out.append(payload)
+    return out
+  }
+
+  /// Compressed where Apple's library is there and it helps; a reader is told which.
+  private static func packed(_ raw: Data) -> (UInt8, Data) {
+    #if canImport(Darwin)
+      if let small = try? (raw as NSData).compressed(using: .lzfse) as Data, small.count < raw.count {
+        return (1, small)
+      }
+    #endif
+    return (0, raw)
+  }
+
+  private static func unpacked(codec: UInt8, _ payload: Data) -> Data? {
+    switch codec {
+    case 0: return payload
+    case 1:
+      #if canImport(Darwin)
+        return try? (payload as NSData).decompressed(using: .lzfse) as Data
+      #else
+        return nil
+      #endif
+    default: return nil
+    }
+  }
+
+  // MARK: - Reading
+
+  public static func read(_ data: Data) throws -> MotionLogContents {
+    let bytes = [UInt8](data)
+    guard bytes.count >= 5, Array(bytes[0..<4]) == magic else { throw MotionLogError.notAMotionLog }
+    guard bytes[4] == version else { throw MotionLogError.unsupportedVersion(bytes[4]) }
+    guard let length = uint32(bytes, 5), length <= maxPayload, 9 + Int(length) + 4 <= bytes.count else {
+      throw MotionLogError.badHeader
+    }
+    let json = Data(bytes[9..<9 + Int(length)])
+    guard uint32(bytes, 9 + Int(length)) == crc32(json),
+      let header = try? JSONDecoder().decode(MotionLogHeader.self, from: json)
+    else { throw MotionLogError.badHeader }
+
+    var contents = MotionLogContents(header: header)
+    var at = 9 + Int(length) + 4
+    while at < bytes.count {
+      guard at + recordHead <= bytes.count, let size = uint32(bytes, at + 2), let sum = uint32(bytes, at + 6) else {
+        contents.truncated = true
+        break
+      }
+      // A length that cannot be true leaves no way to find the next record.
+      guard size <= maxPayload else {
+        contents.damaged += 1
+        break
+      }
+      let end = at + recordHead + Int(size)
+      guard end <= bytes.count else {
+        contents.truncated = true
+        break
+      }
+      let (kind, codec) = (bytes[at], bytes[at + 1])
+      let payload = Data(bytes[at + recordHead..<end])
+      at = end
+      guard sum == crc32(Data([kind, codec]) + payload), let raw = unpacked(codec: codec, payload) else {
+        contents.damaged += 1
+        continue
+      }
+      if kind == gapKind, let gap = try? JSONDecoder().decode(MotionGap.self, from: raw) {
+        contents.gaps.append(gap)
+      } else if let stream = MotionStream(rawValue: kind), let batch = batch(stream, [UInt8](raw)) {
+        contents.batches.append(batch)
+      } else {
+        contents.damaged += 1
+      }
+    }
+    return contents
+  }
+
+  private static func batch(_ stream: MotionStream, _ raw: [UInt8]) -> MotionBatch? {
+    var at = 0
+    // Every sample takes at least a byte a column and one for its time: a larger count is not believed.
+    guard let wide = readVarint(raw, &at), wide > 0, wide <= UInt64(raw.count / (stream.columns + 1)) else { return nil }
+    let count = Int(wide)
+    var times = [Int64](repeating: 0, count: count)
+    var last: Int64 = 0
+    var step: Int64 = 0
+    for i in 0..<count {
+      guard let change = readSigned(raw, &at) else { return nil }
+      step = step &+ change
+      last = last &+ step
+      times[i] = last
+    }
+    var values = [Int32](repeating: 0, count: count * stream.columns)
+    for column in 0..<stream.columns {
+      var previous: Int64 = 0
+      for i in 0..<count {
+        guard let change = readSigned(raw, &at) else { return nil }
+        previous = previous &+ change
+        guard let value = Int32(exactly: previous) else { return nil }
+        values[i * stream.columns + column] = value
+      }
+    }
+    return at == raw.count ? MotionBatch(stream: stream, times: times, values: values) : nil
+  }
+
+  // MARK: - Bytes
+
+  private static func append(_ value: UInt32, to out: inout Data) {
+    for shift in stride(from: 0, to: 32, by: 8) { out.append(UInt8(truncatingIfNeeded: value >> UInt32(shift))) }
+  }
+
+  private static func uint32(_ bytes: [UInt8], _ at: Int) -> UInt32? {
+    guard at + 4 <= bytes.count else { return nil }
+    return (0..<4).reduce(0) { $0 | UInt32(bytes[at + $1]) << UInt32(8 * $1) }
+  }
+
+  private static func varint(_ value: UInt64, to out: inout Data) {
+    var rest = value
+    while rest >= 0x80 {
+      out.append(UInt8(truncatingIfNeeded: rest) | 0x80)
+      rest >>= 7
+    }
+    out.append(UInt8(rest))
+  }
+
+  private static func signed(_ value: Int64, to out: inout Data) {
+    varint(UInt64(bitPattern: (value << 1) ^ (value >> 63)), to: &out)
+  }
+
+  private static func readVarint(_ bytes: [UInt8], _ at: inout Int) -> UInt64? {
+    var value: UInt64 = 0
+    for shift in stride(from: UInt64(0), to: 64, by: 7) {
+      guard at < bytes.count else { return nil }
+      let byte = bytes[at]
+      at += 1
+      value |= UInt64(byte & 0x7F) << shift
+      if byte & 0x80 == 0 { return value }
+    }
+    return nil
+  }
+
+  private static func readSigned(_ bytes: [UInt8], _ at: inout Int) -> Int64? {
+    readVarint(bytes, &at).map { Int64(bitPattern: $0 >> 1) ^ -Int64(bitPattern: $0 & 1) }
+  }
+
+  /// The standard CRC-32 (zlib's, polynomial 0xEDB88320).
+  static func crc32(_ data: Data) -> UInt32 {
+    ~data.reduce(~UInt32(0)) { sum, byte in crcTable[Int((sum ^ UInt32(byte)) & 0xFF)] ^ (sum >> 8) }
+  }
+
+  private static let crcTable: [UInt32] = (0..<256).map { start in
+    (0..<8).reduce(UInt32(start)) { value, _ in value & 1 == 1 ? 0xEDB8_8320 ^ (value >> 1) : value >> 1 }
+  }
+}
