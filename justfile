@@ -23,12 +23,8 @@ test:
     # The skipped suites only print. ZoomPreviewReport is a by-hand tool: it runs, and checks the picture it draws,
     # only given ZOOM_PREVIEW_IMAGE, ZOOM_PREVIEW_CROP and ZOOM_PREVIEW_OUT (docs/TESTING.md, #98).
     set -uo pipefail
-    # The script checks first (well under a second): ota's model check (ea-cvy).
-    bash scripts/test-ipa-has-model.sh || exit 1
-    # ota's App Store Connect key loading under macOS's /bin/bash 3.2 (story 089, "On a locked Mac").
-    /bin/bash scripts/test-asc-key.sh || exit 1
-    # Build-number stamping and the bundle check (story 089, "Every build says which build it is").
-    /bin/bash scripts/test-build-numbers.sh || exit 1
+    # The release scripts (ota, the App Store Connect key, the build-number stamp and check) are BugKit's since 0.3.22
+    # (bug-kit #160, story 089); their tests run in bug-kit's CI.
     cd ExerciseCore && swift test --skip TuningReports --skip DetectionReport --skip SwingThresholdSweep --skip ZoomPreviewReport 2>&1 \
       | grep -E "Test Suite|passed|failed|error" | tail -20
 
@@ -131,27 +127,33 @@ run-device: build-device
       echo "over the air: publishing the build to /builds in the background"; fi
     xcrun devicectl device process launch --device {{device}} {{bundle}}
 
-# Story 089: for the iPhone and the iPad to install over the air (--dry-run, --force; scripts/ota.sh).
-# This checkout's commit, Release and development-signed, on the Cockpit's /builds page as ea-<sha8>.ipa.
-# Unlike build-device it takes build.lock and xcode-signing.lock itself: never wrap it in them (lockf would wait forever).
-ota *args:
-    bash scripts/ota.sh {{args}}
+# Story 089: for the iPhone and the iPad to install over the air. This checkout's commit, Release and
+# development-signed with the App Store Connect key (scripts/asc-key.local), on the Cockpit's /builds page as
+# ea-<sha8>.ipa, through BugKit's shared ota-build.sh (bug-kit #160): it resolves the packages, archives, exports,
+# checks every bundle's build number and the package's commit, and copies within a time limit (75: the Cockpit or the
+# lane was unavailable; 78: a signing credential needs a person). It takes build.lock and xcode-signing.lock itself:
+# never wrap it in them (lockf would wait forever). The pose model is gitignored, so it is checked first (66).
+ota:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    kit=$(scripts/bugkit-path.sh) || exit 2
+    "$kit/scripts/ota-build.sh" --project ExerciseAnalyzer.xcodeproj --scheme ExerciseAnalyzer --name ea \
+      --key-file scripts/asc-key.local --derived Build/ota \
+      --before 'test -d ExerciseAnalyzer/yolo26n-pose.mlpackage || { echo "ota: no ExerciseAnalyzer/yolo26n-pose.mlpackage: run just model first (it is gitignored, and a slot has none)" >&2; exit 66; }'
 
-# Copy the app's session logs (JSON Lines) from the connected iPhone to ~/tmp/agent/swing-logs.
+# Session logs, bug reports and crashes from every reachable iPhone and iPad, through BugKit's pull-reports.sh
+# (bug-kit #159): ~/tmp/agent/swing-logs/phone/{logs,bugs.jsonl,bugs,crashes} (ipad/ for the iPad), plus the watch
+# files waiting in the phone's inbox.
 pull-logs:
-    mkdir -p ~/tmp/agent/swing-logs
-    xcrun devicectl device copy from --device {{device}} --domain-type appDataContainer \
-      --domain-identifier {{bundle}} --source Documents/logs --destination ~/tmp/agent/swing-logs
-    xcrun devicectl device copy from --device {{device}} --domain-type appDataContainer \
-      --domain-identifier {{bundle}} --source Documents/bugs.jsonl --destination ~/tmp/agent/swing-logs/bugs.jsonl || true
-    xcrun devicectl device copy from --device {{device}} --domain-type appDataContainer \
-      --domain-identifier {{bundle}} --source Documents/bugs --destination ~/tmp/agent/swing-logs/bugs || true
-    xcrun devicectl device copy from --device {{device}} --domain-type appDataContainer \
-      --domain-identifier {{bundle}} --source Documents/crashes --destination ~/tmp/agent/swing-logs/crashes || true
-    ls -t ~/tmp/agent/swing-logs/logs | head -5
-    @ls -t ~/tmp/agent/swing-logs/crashes 2>/dev/null | head -3 | sed 's/^/crash report: /' || true
-    @echo "--- bug reports (newest last); each names its log file:"
-    @tail -5 ~/tmp/agent/swing-logs/bugs.jsonl 2>/dev/null | jq -c '{reported_at, screen, note, log, clip: (.context.clip // .clip), exercise: (.context.exercise // .exercise), playhead: (.context.playhead // .playhead)}' || true
+    #!/usr/bin/env bash
+    set -uo pipefail
+    kit=$(scripts/bugkit-path.sh) || exit 2
+    "$kit/scripts/pull-reports.sh" --roles --dest ~/tmp/agent/swing-logs exercise-analyzer
+    d=~/tmp/agent/swing-logs/phone
+    ls -t "$d/logs" 2>/dev/null | head -5
+    ls -t "$d/crashes" 2>/dev/null | head -3 | sed 's/^/crash report: /' || true
+    echo "--- bug reports (newest last); each names its log file:"
+    tail -5 "$d/bugs.jsonl" 2>/dev/null | jq -c '{reported_at, screen, note, log, clip: (.context.clip // .clip), exercise: (.context.exercise // .exercise), playhead: (.context.playhead // .playhead)}' || true
 
 # MetricKit reports (Documents/crashes, pulled by pull-logs) do not need this.
 # The phone's own crash reports (.ips) via libimobiledevice; needs the phone on USB and paired (`idevicepair pair`).
@@ -213,6 +215,12 @@ pull-tracks:
 
 # Cross-check that the bug-kit listener is keeping up: reports on any paired iPhone or iPad with no issue yet, through
 # BugKit's pull-reports.sh --check (exit 1 when there are any, 2 when the issue lookup failed). Not the trigger to
-# file: the listener files, and scripts/bugs-monitor.sh tails its inbox while Igor tests.
+# file: the listener files, and `just bugs-monitor` tails its inbox while Igor tests.
 bugs-check:
     scripts/bugs-check.sh
+
+# The issues the bug-kit listener files for this app, one line each as they land, for a persistent Monitor (BugKit's
+# inbox-monitor.sh, bug-kit #159): `filed …` per issue, `listener_stale` / `listener_missing` / `listener_error` when
+# the listener isn't keeping up (a phone that is just away is not an error), and a re-arm replays what it missed.
+bugs-monitor:
+    @kit=$(scripts/bugkit-path.sh) && exec "$kit/scripts/inbox-monitor.sh" exercise-analyzer

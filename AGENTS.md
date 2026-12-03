@@ -65,8 +65,8 @@ carry only what was decided.
 - **The bug-kit listener files every report and crash** (Igor, 2026-10-11): it is always on in a Herdr pane
   (bug-kit's `listener/bug-listener`, every five minutes, every paired iPhone and iPad), pulls each new report,
   opens the issue and appends a line to `~/tmp/agent/bugs/inbox.jsonl`. Never file reports yourself: `just file-bugs`
-  next to it files them twice. While Igor is on the phone, arm a `Monitor` on `scripts/bugs-monitor.sh`
-  (persistent): it tails that inbox for this app and prints one line per filed issue, plus `listener_stale` when
+  next to it files them twice. While Igor is on the phone, arm a `Monitor` on `just bugs-monitor`
+  (persistent; BugKit's `inbox-monitor.sh`): it tails that inbox for this app and prints one line per filed issue, plus `listener_stale` when
   the listener has stopped polling. On an event: read the issue, `just pull-logs` for its log, then for every
   report find or write the story in `docs/stories/` that covers it before fixing anything (a request becomes a
   story, a bug gets an `Issues:` line, no story means the spec has a hole). Evidence and analysis go on the issue as
