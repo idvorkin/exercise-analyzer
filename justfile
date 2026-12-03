@@ -136,10 +136,10 @@ run-device: build-device
 ota:
     #!/usr/bin/env bash
     set -uo pipefail
+    test -d ExerciseAnalyzer/yolo26n-pose.mlpackage || { echo "ota: no ExerciseAnalyzer/yolo26n-pose.mlpackage: run just model first (it is gitignored, and a slot has none)" >&2; exit 66; }
     kit=$(scripts/bugkit-path.sh) || exit 2
     "$kit/scripts/ota-build.sh" --project ExerciseAnalyzer.xcodeproj --scheme ExerciseAnalyzer --name ea \
-      --key-file scripts/asc-key.local --derived Build/ota \
-      --before 'test -d ExerciseAnalyzer/yolo26n-pose.mlpackage || { echo "ota: no ExerciseAnalyzer/yolo26n-pose.mlpackage: run just model first (it is gitignored, and a slot has none)" >&2; exit 66; }'
+      --key-file scripts/asc-key.local --derived Build/ota
 
 # Session logs, bug reports and crashes from every reachable iPhone and iPad, through BugKit's pull-reports.sh
 # (bug-kit #159): ~/tmp/agent/swing-logs/phone/{logs,bugs.jsonl,bugs,crashes} (ipad/ for the iPad), plus the watch
@@ -148,7 +148,7 @@ pull-logs:
     #!/usr/bin/env bash
     set -uo pipefail
     kit=$(scripts/bugkit-path.sh) || exit 2
-    "$kit/scripts/pull-reports.sh" --roles --dest ~/tmp/agent/swing-logs exercise-analyzer
+    "$kit/scripts/pull-reports.sh" --roles --dest ~/tmp/agent/swing-logs exercise-analyzer || exit $?
     d=~/tmp/agent/swing-logs/phone
     ls -t "$d/logs" 2>/dev/null | head -5
     ls -t "$d/crashes" 2>/dev/null | head -3 | sed 's/^/crash report: /' || true
