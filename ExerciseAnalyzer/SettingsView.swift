@@ -13,9 +13,8 @@ struct SettingsView: View {
   private var sender: CockpitWorkoutSender { CockpitWorkoutSender.shared }
   /// A stand-in Cockpit for a test (`SWING_COCKPIT_URL`); without one, Updates reads `BugKitCockpitURL` from the
   /// Info.plist (story 095, bug-kit #156).
-  private static let updatesStandIn = ProcessInfo.processInfo.environment["SWING_COCKPIT_URL"].flatMap {
-    $0.isEmpty ? nil : URL(string: $0)
-  }
+  private static let updatesStandIn = WorkoutEventWire.cockpitOverride(
+    environment: ProcessInfo.processInfo.environment)
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
