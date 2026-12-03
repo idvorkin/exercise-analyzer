@@ -285,6 +285,11 @@ public struct StoredWorkout: Codable, Hashable, Identifiable, Sendable {
   public var untrimmedEnd: Date? = nil
   /// Its motion files (story 099); nil for a workout that recorded none.
   public var motionID: String? = nil
+  /// The motion of parts Trim end dropped from its line (099): kept, and this workout's to delete.
+  public var trimmedMotionIDs: [String]? = nil
+
+  /// Every motion id that goes when this workout is deleted.
+  public var ownedMotionIDs: [String] { (motionID.map { [$0] } ?? []) + (trimmedMotionIDs ?? []) }
 
   public var changedAt: Date { modifiedAt ?? end }
 
@@ -437,7 +442,15 @@ public struct WorkoutIndex: Codable, Equatable, Sendable {
       workouts[i].modifiedAt = now
       trimmed.append(workouts[i])
     }
-    keepUntrimmedEnd(original, in: parts.filter { !gone.contains($0.id) }.map(\.id), now: now)
+    let left = Set(parts.map(\.id)).subtracting(gone)
+    let kept = workouts.indices.filter { left.contains(workouts[$0].id) }
+    // The dropped parts' motion stays, and goes with the part that now ends the line (099).
+    let motion = removed.filter { $0.device == nil }.flatMap(\.ownedMotionIDs)
+    if !motion.isEmpty, let last = kept.max(by: { workouts[$0].end < workouts[$1].end }) {
+      workouts[last].trimmedMotionIDs = (workouts[last].trimmedMotionIDs ?? []) + motion
+      workouts[last].modifiedAt = now
+    }
+    keepUntrimmedEnd(original, in: kept.map { workouts[$0].id }, now: now)
     return (trimmed, removed)
   }
 
@@ -479,7 +492,7 @@ public struct WorkoutIndex: Codable, Equatable, Sendable {
 
   /// The motion (099) of this device's own workouts among `ids`: what goes when another device deleted them.
   public func ownMotionIDs(of ids: [String]) -> [String] {
-    workouts.filter { $0.device == nil && ids.contains($0.id) }.compactMap(\.motionID)
+    workouts.filter { $0.device == nil && ids.contains($0.id) }.flatMap(\.ownedMotionIDs)
   }
 
   /// Deletes a line (065): every workout inside it, since a merged line cannot be half deleted. Returns them.

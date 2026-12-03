@@ -329,7 +329,7 @@ final class WorkoutMirror: NSObject {
           part.id, isDirectory: true))
     }
     // Each part's own motion file (099), never another workout's.
-    for part in parts where part.device == nil { forgetMotion(part.motionID) }
+    for id in before.ownMotionIDs(of: parts.map(\.id)) { forgetMotion(id) }
     do {
       try index.save(root: root)
     } catch {
@@ -916,6 +916,7 @@ final class WorkoutMirror: NSObject {
     if live.discarded {
       forgetMotion(live.motionID)
       if let id, let old {
+        for motion in index.ownMotionIDs(of: [id]) { forgetMotion(motion) }
         // The Cockpit may hold it from its live events: it goes there marked discarded (ea-a6d).
         onRemoved?([old], index.workouts, keptHeartRate(of: [old], before: index), false)
         index.workouts.removeAll { $0.id == id }
@@ -938,7 +939,8 @@ final class WorkoutMirror: NSObject {
       heartRateMax: kept?.peak(from: live.startDate, to: date) ?? live.heartRateMax,
       sets: live.sets, reps: live.reps)
     workout.kind = live.kind
-    workout.motionID = live.motionID
+    workout.motionID = live.motionID ?? old?.motionID
+    workout.trimmedMotionIDs = old?.trimmedMotionIDs
     if let id {
       // A row deleted here in the meantime stays deleted.
       guard let i = index.workouts.firstIndex(where: { $0.id == id }) else { return nil }

@@ -41,6 +41,35 @@ final class WorkoutMotionOwnershipTests: XCTestCase {
     XCTAssertEqual(motion(index), ["c": "mc"])
   }
 
+  /// Trim end drops a whole later part: its file stays and counts, through an undo, a second trim and a save, until
+  /// the workout that is left is deleted.
+  func testATrimmedAwayPartsMotionGoesWithTheWorkoutThatIsLeft() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let ids = (0..<4).map { _ in WorkoutMotionID.make() }
+    for id in ids { try Data(count: 10).write(to: root.appendingPathComponent(WorkoutMotionID.fileName(id))) }
+    var index = WorkoutIndex(workouts: [
+      workout("a", 0, 30, motion: ids[0]), workout("b", 31, 60, motion: ids[1]), workout("c", 61, 90, motion: ids[2]),
+      workout("other", 600, 660, motion: ids[3]),
+    ])
+    func line() throws -> StoredWorkout { try XCTUnwrap(index.sessions().first { $0.contains(at(5)) }) }
+    index.trimEnd(try line(), to: at(60.5), now: at(700))
+    XCTAssertEqual(index.workouts.map(\.id), ["a", "b", "other"])
+    index.trimEnd(try line(), to: at(20), now: at(701))
+    XCTAssertEqual(index.workouts.map(\.id), ["a", "other"])
+    index.extendEnd(try line(), to: at(90), now: at(702))
+    index = try JSONDecoder().decode(WorkoutIndex.self, from: JSONEncoder().encode(index))
+    XCTAssertEqual(WorkoutMotionStore.totalBytes(root: root), 40, "trimmed motion is kept and counted")
+
+    let before = index
+    let gone = index.removeSession(try line())
+    let owned = before.ownMotionIDs(of: gone.map(\.id))
+    XCTAssertEqual(Set(owned), Set(ids[0...2]))
+    for id in owned { try WorkoutMotionStore.remove(id: id, root: root) }
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [WorkoutMotionID.fileName(ids[3])])
+  }
+
   func testTheIDSurvivesTheFileAndAnOlderRowHasNone() throws {
     let saved = try JSONEncoder().encode(workout("a", 0, 60, motion: "ma"))
     XCTAssertEqual(try JSONDecoder().decode(StoredWorkout.self, from: saved).motionID, "ma")
