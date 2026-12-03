@@ -597,6 +597,28 @@ extension PhoneLink: WCSessionDelegate {
       if self.screenshot == nil, state == .activated {
         let resent = MotionCapture.resendLeftovers()
         if resent > 0 { self.logEvent("motion_resent", ["count": resent]) }
+        self.sendWorkoutMotion()
+      }
+    }
+  }
+
+  /// A workout's motion still here goes to the phone (story 099), never while a workout runs.
+  private func sendWorkoutMotion() {
+    guard !workout.running else { return }
+    let sent = WorkoutMotionSender.sendWaiting()
+    if sent > 0 { logEvent("workout_motion_sending", ["files": sent]) }
+  }
+
+  /// The phone's receipt for a workout's motion (story 099): the only thing that lets the watch's copy go.
+  nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+    guard let receipt = WorkoutMotionReceipt(userInfo: userInfo) else { return }
+    Task { @MainActor in
+      guard !self.workout.running else { return }
+      do {
+        let gone = try WorkoutMotionSender.confirmed(receipt)
+        self.logEvent("workout_motion_confirmed", ["name": receipt.name, "deleted": gone])
+      } catch {
+        self.logEvent("workout_motion_failed", ["where": "confirmed", "message": "\(error)"])
       }
     }
   }
@@ -611,6 +633,7 @@ extension PhoneLink: WCSessionDelegate {
       guard reachable, self.inFront, self.screenshot == nil else { return }
       self.sendScene(true)
       self.send(.status)
+      self.sendWorkoutMotion()
     }
   }
 

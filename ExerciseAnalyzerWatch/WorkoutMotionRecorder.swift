@@ -110,7 +110,20 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
           "device_motion": writer.samples[.deviceMotion] ?? 0, "state": state,
         ])
       self.writer = nil
+      let sent = WorkoutMotionSender.sendWaiting()
+      if sent > 0 { log("workout_motion_sending", ["files": sent]) }
     }
+  }
+
+  /// Which watch this is and whether it has the fast sensors: logged with every workout.
+  static var support: [String: Any] {
+    var system = utsname()
+    uname(&system)
+    let model = withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    return [
+      "watch": model, "fast_accelerometer": CMBatchedSensorManager.isAccelerometerSupported,
+      "fast_motion": CMBatchedSensorManager.isDeviceMotionSupported,
+    ]
   }
 
   private func write(_ batch: MotionBatch, run mine: Int) {

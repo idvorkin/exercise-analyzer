@@ -328,6 +328,15 @@ final class WorkoutMirror: NSObject {
         at: root.appendingPathComponent("workouts", isDirectory: true).appendingPathComponent(
           part.id, isDirectory: true))
     }
+    // Each part's own motion file (099), never another workout's.
+    for part in parts where part.device == nil {
+      do {
+        try WorkoutMotionStore.remove(
+          workoutStart: part.start.timeIntervalSince1970, root: WatchBridge.workoutMotionRoot)
+      } catch {
+        onEvent?("error", ["where": "workout_motion_delete", "id": part.id, "message": "\(error)"])
+      }
+    }
     do {
       try index.save(root: root)
     } catch {

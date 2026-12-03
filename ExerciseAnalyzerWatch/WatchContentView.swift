@@ -361,6 +361,8 @@ struct WatchContentView: View {
       .disabled(workout.phase == .starting)
       // The option (#332; Igor: "3 as well as an option"): the gym is wherever Start is tapped.
       Toggle("End when I leave", isOn: Bindable(workout).endWhenLeaving).font(.caption)
+      // Story 100: off until the overlap check has run on a real watch.
+      Toggle("Record motion", isOn: Bindable(workout).recordMotion).font(.caption)
     }
   }
 

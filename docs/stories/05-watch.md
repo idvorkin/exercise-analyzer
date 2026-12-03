@@ -1399,6 +1399,15 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** motion is recorded, sent or deleted
 - **Then:** the log has only sizes, times, rates and errors, never samples
 
+- **Scenario:** What a workout costs the battery
+- **When:** a workout ends
+- **Then:** the log has the watch's battery at its start and end, its length, the watch model, whether it has the fast sensors, and whether motion was on
+
+- **Scenario:** The overlap check (not built)
+- **Given:** a workout runs, motion recording is off, and no set is being recorded
+- **When:** I start the check
+- **Then:** for 10 s each it runs the normal motion sensor alone, the fast ones alone, then both, keeps no samples, and logs the rate each delivered; a set that starts stops the check first, and only then starts its own recording
+
 - **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Calls and walks started from Live heart rate record no motion (Larry, 2026-12-03; Igor may change it). Each workout's log has the watch's battery at start and end, its length, and whether motion was on. The recorder stays off until 099 and 100 are built. The watch without the fast sensors is not built: it has to share the one motion service 076 uses. Keeping a damaged file and going on in a second, saving to disk every 5 seconds, and naming the stopped sensor in a gap: Larry (2026-12-03).
 
 - **Issues:** ea-w8o
@@ -1408,7 +1417,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** not implemented (ea-w8o)
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; Discard, and a file that arrives after its workout was deleted, not built; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files
@@ -1450,7 +1459,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 100:
 
 - **Summary:** I can turn motion recording off
-- **Status:** not implemented (ea-w8o)
+- **Status:** the switch on the watch and the total size in Settings are written and build (ea-w8o), not run; off at first until the overlap check has run on a real watch
 
 #### Use Case:
 - **As a** lifter watching the battery
@@ -1467,6 +1476,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Given:** a workout is recording motion
 - **When:** I turn it off
 - **Then:** recording stops at once and the file so far is kept
+
+- **Scenario:** How much space motion takes
+- **Given:** the phone has motion files
+- **When:** I open Settings on the phone
+- **Then:** it shows their total size
 
 - **Notes:** Phase 2 is a plan, not a story yet: count swings and mark get-up start and end from these files, judged against the camera's counts and the sets Igor confirmed (076's labels), fixture first.
 

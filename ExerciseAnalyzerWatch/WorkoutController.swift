@@ -121,9 +121,23 @@ final class WorkoutController: NSObject {
   }
   @ObservationIgnored private var motionOn = false
 
+  /// Record motion (story 100): the next workout's, and off at once in a running one; kept files stay.
+  var recordMotion = WorkoutMotionRecorder.enabled {
+    didSet {
+      UserDefaults.standard.set(recordMotion, forKey: WorkoutMotionRecorder.enabledKey)
+      log("workout_motion_option", ["on": recordMotion])
+      if !recordMotion, motionOn {
+        motionOn = false
+        workoutMotion.stop()
+      }
+    }
+  }
+
   private func startWorkoutMotion(at start: Date) {
     motionOn = WorkoutMotionRecorder.enabled && !light
-    log("workout_battery_start", WatchBattery.fields(motion: motionOn))
+    var fields = WatchBattery.fields(motion: motionOn)
+    fields.merge(WorkoutMotionRecorder.support) { $1 }
+    log("workout_battery_start", fields)
     if motionOn { workoutMotion.start(workoutStart: start) }
   }
 
