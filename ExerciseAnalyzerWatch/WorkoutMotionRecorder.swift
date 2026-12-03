@@ -10,9 +10,15 @@ import Foundation
 import WatchKit
 
 final class WorkoutMotionRecorder: @unchecked Sendable {
-  /// Off until the files reach the phone by themselves (099) and a switch exists (100).
   static let enabledKey = "recordWorkoutMotion"
-  static var enabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) }
+  /// Only a debug build can record, whatever was once switched on, until the overlap check passes on a real watch.
+  static var enabled: Bool {
+    #if DEBUG
+      return UserDefaults.standard.bool(forKey: enabledKey)
+    #else
+      return false
+    #endif
+  }
 
   private let manager = CMBatchedSensorManager()
   /// The writer is touched only here.
@@ -95,11 +101,23 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
     }
   }
 
-  func stop() {
+  /// `discarding`: the workout was discarded, which the wrist confirmed: its own motion goes with it (099).
+  func stop(discarding start: Date? = nil) {
     manager.stopAccelerometerUpdates()
     manager.stopDeviceMotionUpdates()
     queue.async { [self] in
       run += 1
+      if let start {
+        writer?.close()
+        writer = nil
+        do {
+          let gone = try WorkoutMotionStore.remove(workoutStart: start.timeIntervalSince1970, root: Self.folder)
+          log("workout_motion_discarded", ["deleted": gone])
+        } catch {
+          log("workout_motion_failed", ["where": "discard", "message": "\(error)"])
+        }
+        return
+      }
       guard let writer else { return }
       let state = "\(writer.state)"
       writer.close()

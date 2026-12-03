@@ -365,12 +365,26 @@ extension WatchBridge: WCSessionDelegate {
       .appendingPathComponent("workout-motion", isDirectory: true)
   }
 
+  private nonisolated static let motionDeletedKey = "workoutMotionDeleted"
+
+  private nonisolated static var motionDeleted: WorkoutMotionStore.Deleted {
+    WorkoutMotionStore.Deleted(starts: UserDefaults.standard.array(forKey: motionDeletedKey) as? [Double] ?? [])
+  }
+
+  /// The workout that started then was deleted or discarded on this phone.
+  nonisolated static func markMotionDeleted(start: Double) {
+    var deleted = motionDeleted
+    deleted.add(start)
+    UserDefaults.standard.set(deleted.starts, forKey: motionDeletedKey)
+  }
+
   /// Stores a whole file and tells the watch which bytes the phone holds; the watch keeps its copy until then. A file
   /// that is cut, damaged or older than the one held is not confirmed.
   nonisolated private func takeWorkoutMotion(_ file: URL, name: String, session: WCSession) {
     let event: (String, [String: Any])
     do {
-      let receipt = try WorkoutMotionStore.take(file, name: name, root: Self.workoutMotionRoot)
+      let receipt = try WorkoutMotionStore.take(
+        file, name: name, root: Self.workoutMotionRoot, deleted: Self.motionDeleted)
       if session.activationState == .activated { session.transferUserInfo(receipt.userInfo) }
       event = ("workout_motion_received", ["name": name, "bytes": receipt.bytes])
     } catch {

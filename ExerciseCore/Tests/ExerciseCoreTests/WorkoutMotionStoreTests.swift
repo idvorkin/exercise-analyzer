@@ -87,6 +87,33 @@ final class WorkoutMotionStoreTests: XCTestCase {
     XCTAssertThrowsError(try WorkoutMotionStore.take(sent(data), name: name(2000), root: root))
   }
 
+  /// The watch must be told to let go, and the phone must not bring a deleted workout's motion back.
+  func testALateFileOfADeletedWorkoutIsConfirmedAndNotKept() throws {
+    var deleted = WorkoutMotionStore.Deleted()
+    deleted.add(1000)
+    let data = try motion(1000, seconds: 2)
+    let receipt = try WorkoutMotionStore.take(sent(data), name: name(1000), root: root, deleted: deleted)
+    XCTAssertTrue(receipt.covers(data, name: name(1000)))
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [])
+  }
+
+  /// A workout the phone simply has not heard of yet is not a deleted one.
+  func testAnUnknownWorkoutsFileIsKept() throws {
+    var deleted = WorkoutMotionStore.Deleted()
+    deleted.add(1000)
+    _ = try WorkoutMotionStore.take(sent(motion(2000, seconds: 2)), name: name(2000), root: root, deleted: deleted)
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(2000)])
+  }
+
+  func testASecondFileGoesWithItsWorkout() throws {
+    let second = name(1000).replacingOccurrences(of: ".eamotion", with: "-2.eamotion")
+    _ = try WorkoutMotionStore.take(sent(motion(1000, seconds: 1)), name: name(1000), root: root)
+    _ = try WorkoutMotionStore.take(sent(motion(1000, seconds: 2)), name: second, root: root)
+    XCTAssertEqual(WorkoutMotionStore.names(root: root).count, 2)
+    XCTAssertTrue(try WorkoutMotionStore.remove(workoutStart: 1000, root: root))
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [])
+  }
+
   func testDeletingAWorkoutDeletesOnlyItsOwnMotion() throws {
     for start in [1000.0, 1000.5, 2000] {
       _ = try WorkoutMotionStore.take(sent(motion(start, seconds: 1)), name: name(start), root: root)

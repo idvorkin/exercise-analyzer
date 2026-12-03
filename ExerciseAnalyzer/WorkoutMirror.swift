@@ -329,14 +329,7 @@ final class WorkoutMirror: NSObject {
           part.id, isDirectory: true))
     }
     // Each part's own motion file (099), never another workout's.
-    for part in parts where part.device == nil {
-      do {
-        try WorkoutMotionStore.remove(
-          workoutStart: part.start.timeIntervalSince1970, root: WatchBridge.workoutMotionRoot)
-      } catch {
-        onEvent?("error", ["where": "workout_motion_delete", "id": part.id, "message": "\(error)"])
-      }
-    }
+    for part in parts where part.device == nil { forgetMotion(of: part.start) }
     do {
       try index.save(root: root)
     } catch {
@@ -384,6 +377,16 @@ final class WorkoutMirror: NSObject {
       "workout_deleted",
       ["id": session.id, "rows": deletion.rows, "health": deletion.healthRecords, "message": deletion.failure ?? ""])
     return deletion
+  }
+
+  /// A workout deleted or discarded here: its own motion goes, and a file of it still on its way is not kept (099).
+  private func forgetMotion(of start: Date) {
+    WatchBridge.markMotionDeleted(start: start.timeIntervalSince1970)
+    do {
+      try WorkoutMotionStore.remove(workoutStart: start.timeIntervalSince1970, root: WatchBridge.workoutMotionRoot)
+    } catch {
+      onEvent?("error", ["where": "workout_motion_delete", "message": "\(error)"])
+    }
   }
 
   /// The heart rate each removed row's last copy keeps (ea-a6d), read before its folder goes, as a whole
@@ -908,6 +911,7 @@ final class WorkoutMirror: NSObject {
     let old = id.flatMap { id in index.workouts.first { $0.id == id } }
     let stamp = max(Date(), (old?.changedAt ?? .distantPast).addingTimeInterval(0.001))
     if live.discarded {
+      forgetMotion(of: live.startDate)
       if let id, let old {
         // The Cockpit may hold it from its live events: it goes there marked discarded (ea-a6d).
         onRemoved?([old], index.workouts, keptHeartRate(of: [old], before: index), false)

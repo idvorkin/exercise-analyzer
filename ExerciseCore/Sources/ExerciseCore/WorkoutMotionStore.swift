@@ -50,16 +50,44 @@ public enum WorkoutMotionStore {
 
   public static func isName(_ name: String) -> Bool {
     guard name.hasPrefix("workout-"), name.hasSuffix(".eamotion") else { return false }
-    let digits = name.dropFirst("workout-".count).dropLast(".eamotion".count)
-    return !digits.isEmpty && digits.count <= 16 && digits.allSatisfy { $0.isASCII && $0.isNumber }
+    // "workout-<ms>", and "-2" and so on when an earlier file was damaged and left alone.
+    let parts = name.dropFirst("workout-".count).dropLast(".eamotion".count)
+      .split(separator: "-", omittingEmptySubsequences: false)
+    return (1...2).contains(parts.count)
+      && parts.allSatisfy { !$0.isEmpty && $0.count <= 16 && $0.allSatisfy { $0.isASCII && $0.isNumber } }
   }
 
-  /// Takes a received file in, once: the same bytes again change nothing and are confirmed again.
-  public static func take(_ file: URL, name: String, root: URL) throws -> WorkoutMotionReceipt {
+  /// Is this one of the files of the workout that started at `workoutStart`?
+  static func belongs(_ name: String, to workoutStart: Double) -> Bool {
+    let stem = MotionLog.fileName(workoutStart: workoutStart).dropLast(".eamotion".count)
+    return isName(name) && (name.hasPrefix(stem + ".") || name.hasPrefix(stem + "-"))
+  }
+
+  /// Workouts deleted or discarded on this phone, by their start, so a file still on its way is not taken in. Only an
+  /// actual delete is listed: a workout the phone has not heard of yet is not one.
+  public struct Deleted: Equatable, Sendable {
+    public static let keep = 200
+    public private(set) var starts: [Double]
+
+    public init(starts: [Double] = []) { self.starts = starts }
+
+    public mutating func add(_ start: Double) {
+      starts = Array((starts.filter { abs($0 - start) >= 0.0005 } + [start]).suffix(Self.keep))
+    }
+
+    public func covers(_ name: String) -> Bool { starts.contains { WorkoutMotionStore.belongs(name, to: $0) } }
+  }
+
+  /// Takes a received file in, once: the same bytes again change nothing and are confirmed again. A deleted workout's
+  /// file is confirmed without being kept, so the watch lets go of it.
+  public static func take(
+    _ file: URL, name: String, root: URL, deleted: Deleted = Deleted()
+  ) throws -> WorkoutMotionReceipt {
     guard isName(name) else { throw Refused.badName }
     let data = try Data(contentsOf: file)
+    if deleted.covers(name) { return WorkoutMotionReceipt(name: name, data: data) }
     let read = try MotionLog.read(data)
-    guard read.damaged == 0, !read.truncated, MotionLog.fileName(workoutStart: read.header.workoutStart) == name else {
+    guard read.damaged == 0, !read.truncated, belongs(name, to: read.header.workoutStart) else {
       throw Refused.damaged
     }
     let dest = root.appendingPathComponent(name)
@@ -74,13 +102,12 @@ public enum WorkoutMotionStore {
     return WorkoutMotionReceipt(name: name, data: try Data(contentsOf: dest))
   }
 
-  /// Deletes the motion file of the workout that started at `workoutStart`, and only that one. True when there was one.
+  /// Deletes the motion of the workout that started at `workoutStart`, and no other's. True when there was any.
   @discardableResult
   public static func remove(workoutStart: Double, root: URL) throws -> Bool {
-    let url = root.appendingPathComponent(MotionLog.fileName(workoutStart: workoutStart))
-    guard FileManager.default.fileExists(atPath: url.path) else { return false }
-    try FileManager.default.removeItem(at: url)
-    return true
+    let own = names(root: root).filter { belongs($0, to: workoutStart) }
+    for name in own { try FileManager.default.removeItem(at: root.appendingPathComponent(name)) }
+    return !own.isEmpty
   }
 
   public static func names(root: URL) -> [String] {

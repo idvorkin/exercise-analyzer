@@ -121,17 +121,31 @@ final class WorkoutController: NSObject {
   }
   @ObservationIgnored private var motionOn = false
 
-  /// Record motion (story 100): the next workout's, and off at once in a running one; kept files stay.
-  var recordMotion = WorkoutMotionRecorder.enabled {
-    didSet {
-      UserDefaults.standard.set(recordMotion, forKey: WorkoutMotionRecorder.enabledKey)
-      log("workout_motion_option", ["on": recordMotion])
-      if !recordMotion, motionOn {
-        motionOn = false
-        workoutMotion.stop()
+  #if DEBUG
+    /// Record motion (story 100): the next workout's, and off at once in a running one; kept files stay.
+    var recordMotion = WorkoutMotionRecorder.enabled {
+      didSet {
+        UserDefaults.standard.set(recordMotion, forKey: WorkoutMotionRecorder.enabledKey)
+        log("workout_motion_option", ["on": recordMotion])
+        if !recordMotion, motionOn {
+          motionOn = false
+          workoutMotion.stop()
+        }
       }
     }
-  }
+
+    @ObservationIgnored private lazy var overlap = MotionOverlapCheck(manager: motion.manager) {
+      [weak self] type, fields in self?.log(type, fields)
+    }
+
+    /// The overlap check (098) runs only in a gym workout, with no set and no motion being recorded.
+    var canCheckOverlap: Bool { phase == .running && !light && !activityOpen && !motionRunning && !motionOn }
+
+    func checkOverlap() {
+      guard canCheckOverlap, !fixed else { return }
+      overlap.start()
+    }
+  #endif
 
   private func startWorkoutMotion(at start: Date) {
     motionOn = WorkoutMotionRecorder.enabled && !light
@@ -142,10 +156,17 @@ final class WorkoutController: NSObject {
   }
 
   private func stopWorkoutMotion() {
+    #if DEBUG
+      overlap.cancel()
+    #endif
     var fields = WatchBattery.fields(motion: motionOn)
     fields["seconds"] = startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
     log("workout_battery_end", fields)
-    if motionOn { workoutMotion.stop() }
+    if discarding, let startedAt, WorkoutMotionRecorder.enabled {
+      workoutMotion.stop(discarding: startedAt)
+    } else if motionOn {
+      workoutMotion.stop()
+    }
     motionOn = false
   }
 
@@ -716,6 +737,9 @@ final class WorkoutController: NSObject {
     session.beginNewActivity(configuration: configuration, date: Date(), metadata: metadata)
     activityOpen = true
     log("workout_activity", ["begin": true, "exercise": exercise])
+    #if DEBUG
+      overlap.cancel()  // before the set's own recording, never with it
+    #endif
     motionRunning = motion.start(exercise: exercise)
     if !motionRunning { log("motion_unavailable", [:]) }
   }
