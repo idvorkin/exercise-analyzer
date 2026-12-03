@@ -35,6 +35,8 @@ public struct WorkoutWire: Codable, Equatable, Sendable {
   /// (ea-o4q): not the wrist's word on anything, so the Cockpit's `started` waits for that message. The wrist
   /// never sets it, and nil is not encoded, so its messages are as before.
   public var standIn: Bool? = nil
+  /// The workout's motion files on the watch (story 099); nil, and not encoded, when it recorded none.
+  public var motionID: String? = nil
 
   public init(
     startedAt: Double, heartRate: Int? = nil, heartRateAverage: Int? = nil, heartRateMax: Int? = nil, sets: Int = 0,
@@ -281,6 +283,8 @@ public struct StoredWorkout: Codable, Hashable, Identifiable, Sendable {
   /// The line's end before Trim end (#346), kept on the part that ends the line now so Undo trim can give it
   /// back; after two trims, the first one's.
   public var untrimmedEnd: Date? = nil
+  /// Its motion files (story 099); nil for a workout that recorded none.
+  public var motionID: String? = nil
 
   public var changedAt: Date { modifiedAt ?? end }
 
@@ -471,6 +475,11 @@ public struct WorkoutIndex: Codable, Equatable, Sendable {
       workouts[i].untrimmedEnd = value
       workouts[i].modifiedAt = now
     }
+  }
+
+  /// The motion (099) of this device's own workouts among `ids`: what goes when another device deleted them.
+  public func ownMotionIDs(of ids: [String]) -> [String] {
+    workouts.filter { $0.device == nil && ids.contains($0.id) }.compactMap(\.motionID)
   }
 
   /// Deletes a line (065): every workout inside it, since a merged line cannot be half deleted. Returns them.

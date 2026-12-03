@@ -328,6 +328,8 @@ final class WorkoutMirror: NSObject {
         at: root.appendingPathComponent("workouts", isDirectory: true).appendingPathComponent(
           part.id, isDirectory: true))
     }
+    // Each part's own motion file (099), never another workout's.
+    for part in parts where part.device == nil { forgetMotion(part.motionID) }
     do {
       try index.save(root: root)
     } catch {
@@ -375,6 +377,17 @@ final class WorkoutMirror: NSObject {
       "workout_deleted",
       ["id": session.id, "rows": deletion.rows, "health": deletion.healthRecords, "message": deletion.failure ?? ""])
     return deletion
+  }
+
+  /// A workout deleted or discarded here: its own motion goes, and a file of it still on its way is not kept (099).
+  private func forgetMotion(_ id: String?) {
+    guard let id else { return }
+    WatchBridge.markMotionDeleted(id)
+    do {
+      try WorkoutMotionStore.remove(id: id, root: WatchBridge.workoutMotionRoot)
+    } catch {
+      onEvent?("error", ["where": "workout_motion_delete", "message": "\(error)"])
+    }
   }
 
   /// The heart rate each removed row's last copy keeps (ea-a6d), read before its folder goes, as a whole
@@ -715,6 +728,8 @@ final class WorkoutMirror: NSObject {
     if !removed.isEmpty { onRemoved?(removed, before.workouts, kept, false) }
     index = merged
     try? index.save(root: root)
+    // Their motion files too (099): deleted on the other device, whose Delete asked.
+    for id in before.ownMotionIDs(of: result.removedIDs) { forgetMotion(id) }
     #if !targetEnvironment(simulator)
       if !removed.isEmpty, HKHealthStore.isHealthDataAvailable(),
         store.authorizationStatus(for: .workoutType()) != .notDetermined
@@ -899,6 +914,7 @@ final class WorkoutMirror: NSObject {
     let old = id.flatMap { id in index.workouts.first { $0.id == id } }
     let stamp = max(Date(), (old?.changedAt ?? .distantPast).addingTimeInterval(0.001))
     if live.discarded {
+      forgetMotion(live.motionID)
       if let id, let old {
         // The Cockpit may hold it from its live events: it goes there marked discarded (ea-a6d).
         onRemoved?([old], index.workouts, keptHeartRate(of: [old], before: index), false)
@@ -922,6 +938,7 @@ final class WorkoutMirror: NSObject {
       heartRateMax: kept?.peak(from: live.startDate, to: date) ?? live.heartRateMax,
       sets: live.sets, reps: live.reps)
     workout.kind = live.kind
+    workout.motionID = live.motionID
     if let id {
       // A row deleted here in the meantime stays deleted.
       guard let i = index.workouts.firstIndex(where: { $0.id == id }) else { return nil }

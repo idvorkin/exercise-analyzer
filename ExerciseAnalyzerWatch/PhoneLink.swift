@@ -204,6 +204,7 @@ final class PhoneLink: NSObject {
       guard let self, let last = self.status.lastSet else { return }
       self.workout.setAnalyzed(last)
     }
+    workout.onMotionReady = { [weak self] in self?.sendWorkoutMotion() }
     if let state = WatchScreenshotState.launch {
       screenshot = state
       let fixed = state.fixed
@@ -597,6 +598,28 @@ extension PhoneLink: WCSessionDelegate {
       if self.screenshot == nil, state == .activated {
         let resent = MotionCapture.resendLeftovers()
         if resent > 0 { self.logEvent("motion_resent", ["count": resent]) }
+        self.sendWorkoutMotion()
+      }
+    }
+  }
+
+  /// A workout's motion still here goes to the phone (story 099), never while a workout runs or may be taken up again.
+  fileprivate func sendWorkoutMotion() {
+    guard workout.motionSettled else { return }
+    let sent = WorkoutMotionSender.sendWaiting()
+    if sent > 0 { logEvent("workout_motion_sending", ["files": sent]) }
+  }
+
+  /// The phone's receipt for a workout's motion (story 099): the only thing that lets the watch's copy go.
+  nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+    guard let receipt = WorkoutMotionReceipt(userInfo: userInfo) else { return }
+    Task { @MainActor in
+      guard !self.workout.writesMotion(receipt.name) else { return }
+      do {
+        let gone = try WorkoutMotionSender.confirmed(receipt)
+        self.logEvent("workout_motion_confirmed", ["name": receipt.name, "deleted": gone])
+      } catch {
+        self.logEvent("workout_motion_failed", ["where": "confirmed", "message": "\(error)"])
       }
     }
   }
@@ -611,6 +634,7 @@ extension PhoneLink: WCSessionDelegate {
       guard reachable, self.inFront, self.screenshot == nil else { return }
       self.sendScene(true)
       self.send(.status)
+      self.sendWorkoutMotion()
     }
   }
 
@@ -642,6 +666,15 @@ extension PhoneLink: WCSessionDelegate {
   /// is logged, and the file stays for the next look.
   nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
     let file = fileTransfer.file
+    if let name = file.metadata?[WorkoutMotionReceipt.transferKey] as? String {
+      guard let error else { return }
+      let message = "\(error)"
+      Task { @MainActor in
+        WorkoutMotionSender.failed(name: name)
+        self.logEvent("workout_motion_failed", ["where": "transfer", "name": name, "message": message])
+      }
+      return
+    }
     guard let id = file.metadata?[MotionTrack.transferKey] as? String else { return }
     if error == nil { MotionCapture.sent(file) }
     let message = error.map { "\($0)" } ?? ""

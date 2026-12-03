@@ -8,7 +8,7 @@ import XCTest
 
 final class MotionLogTests: XCTestCase {
   private let header = MotionLogHeader(
-    workoutStart: 1_700_000_000, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
+    workoutID: "a", workoutStart: 1_700_000_000, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
 
   /// A second of samples that move like a swing with sensor noise, from a fixed seed.
   private func second(_ stream: MotionStream, hz: Int, at index: Int = 0) -> MotionBatch {

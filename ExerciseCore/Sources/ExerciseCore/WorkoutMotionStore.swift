@@ -1,0 +1,135 @@
+// Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+
+//  Story 099 (ea-w8o): the phone's folder of workout motion files, and the receipt that lets the watch let go of its
+//  copy. A workout's files are named by the id the watch gave it, never by a time. A receipt names the exact bytes the
+//  phone holds.
+
+import Foundation
+
+/// "The phone has these exact bytes", sent to the watch as user info.
+public struct WorkoutMotionReceipt: Equatable, Sendable {
+  public static let key = "workout_motion_receipt"
+  /// The `transferFile` metadata key that marks a workout motion file, its value the file's name.
+  public static let transferKey = "workout_motion"
+
+  public var name: String
+  public var bytes: Int
+  public var checksum: UInt32
+
+  public init(name: String, data: Data) {
+    self.name = name
+    bytes = data.count
+    checksum = MotionLog.crc32(data)
+  }
+
+  public var userInfo: [String: Any] {
+    [Self.key: name, "bytes": bytes, "checksum": Int(checksum)]
+  }
+
+  public init?(userInfo: [String: Any]) {
+    guard let name = userInfo[Self.key] as? String, let bytes = userInfo["bytes"] as? Int,
+      let sum = userInfo["checksum"] as? Int, let checksum = UInt32(exactly: sum)
+    else { return nil }
+    self.name = name
+    self.bytes = bytes
+    self.checksum = checksum
+  }
+
+  /// The watch's copy may go only when the phone holds these same bytes.
+  public func covers(_ data: Data, name: String) -> Bool {
+    self == WorkoutMotionReceipt(name: name, data: data)
+  }
+}
+
+/// The running workout's motion id on the watch: made once at Start, kept through an app restart, dropped at the end.
+/// Nothing about it is a time, so a start time that reads back differently changes nothing.
+public struct WorkoutMotionID: Sendable {
+  public static func make() -> String { UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "") }
+
+  public static func isID(_ id: String) -> Bool {
+    id.count == 32 && id.allSatisfy { $0.isASCII && $0.isHexDigit && !$0.isUppercase }
+  }
+
+  public static func fileName(_ id: String) -> String { "workout-\(id).eamotion" }
+
+  /// The id for a workout taken up after a restart: the one kept at its start, or a new one if none was.
+  public static func recovered(kept: String?) -> String { kept.flatMap { isID($0) ? $0 : nil } ?? make() }
+}
+
+public enum WorkoutMotionStore {
+  public enum Refused: Error, Equatable {
+    case badName
+  }
+
+  public struct Taken: Equatable, Sendable {
+    public var receipt: WorkoutMotionReceipt
+    /// The file could not be read whole. It is kept as it came.
+    public var damaged: Bool
+  }
+
+  private static let suffix = ".eamotion"
+
+  /// "workout-<id>", or "workout-<id>-<mark>": a second file after a damaged one, or a copy that differed.
+  public static func isName(_ name: String) -> Bool { id(of: name) != nil }
+
+  static func id(of name: String) -> String? {
+    guard name.hasPrefix("workout-"), name.hasSuffix(suffix) else { return nil }
+    let parts = name.dropFirst("workout-".count).dropLast(suffix.count)
+      .split(separator: "-", omittingEmptySubsequences: false)
+    guard (1...3).contains(parts.count), WorkoutMotionID.isID(String(parts[0])) else { return nil }
+    let marks = parts.dropFirst()
+    guard
+      marks.allSatisfy({ !$0.isEmpty && $0.count <= 12 && $0.allSatisfy { $0.isASCII && $0.isLetter || $0.isNumber } })
+    else { return nil }
+    return String(parts[0])
+  }
+
+  /// Takes a received file in, once, and keeps every byte it is given: a damaged file as it came, and a file that
+  /// differs from the one held beside it under its own name. A longer file that begins with the one held replaces it.
+  /// A deleted workout's file (`deleted`, its ids) is confirmed without being kept, so the watch lets go of it.
+  public static func take(_ file: URL, name: String, root: URL, deleted: Set<String> = []) throws -> Taken {
+    guard let id = id(of: name) else { throw Refused.badName }
+    let data = try Data(contentsOf: file)
+    let receipt = WorkoutMotionReceipt(name: name, data: data)
+    let damaged = isDamaged(data, id: id)
+    if deleted.contains(id) { return Taken(receipt: receipt, damaged: damaged) }
+
+    var dest = root.appendingPathComponent(name)
+    if let held = try? Data(contentsOf: dest) {
+      if held.starts(with: data) { return Taken(receipt: receipt, damaged: damaged) }
+      if !data.starts(with: held) {
+        let mark = String(receipt.checksum, radix: 16)
+        dest = root.appendingPathComponent(String(name.dropLast(suffix.count)) + "-c\(mark)" + suffix)
+      }
+    }
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    try data.write(to: dest, options: .atomic)
+    // What is confirmed is what is on disk, read back.
+    return Taken(receipt: WorkoutMotionReceipt(name: name, data: try Data(contentsOf: dest)), damaged: damaged)
+  }
+
+  /// Not a motion file, another workout's, cut short, or with a part that does not read back.
+  static func isDamaged(_ data: Data, id: String) -> Bool {
+    guard let read = try? MotionLog.read(data) else { return true }
+    return read.damaged > 0 || read.truncated || read.header.workoutID != id
+  }
+
+  /// Deletes the motion of the workout with this id, and no other's. True when there was any.
+  @discardableResult
+  public static func remove(id: String, root: URL) throws -> Bool {
+    let own = names(root: root).filter { Self.id(of: $0) == id }
+    for name in own { try FileManager.default.removeItem(at: root.appendingPathComponent(name)) }
+    return !own.isEmpty
+  }
+
+  public static func names(root: URL) -> [String] {
+    ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []).filter(isName).sorted()
+  }
+
+  public static func totalBytes(root: URL) -> Int {
+    names(root: root).reduce(0) { total, name in
+      let values = try? root.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey])
+      return total + (values?.fileSize ?? 0)
+    }
+  }
+}

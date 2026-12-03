@@ -49,14 +49,17 @@ public struct MotionGap: Codable, Equatable, Sendable {
 
 /// What the file says of itself: whose workout it is and how it was asked for.
 public struct MotionLogHeader: Codable, Equatable, Sendable {
-  /// The workout's start on the wrist, seconds since 1970: the key the phone matches its workout by.
+  /// The id the watch gave the workout (`WorkoutMotionID`): what ties a file to its workout.
+  public var workoutID: String
+  /// The workout's start on the wrist, seconds since 1970: for reading, never for matching.
   public var workoutStart: Double
   public var accelerometerHz: Int
   public var deviceMotionHz: Int
   /// "batched" or "standard": which of Apple's two sensor services gave the samples.
   public var source: String
 
-  public init(workoutStart: Double, accelerometerHz: Int, deviceMotionHz: Int, source: String) {
+  public init(workoutID: String, workoutStart: Double, accelerometerHz: Int, deviceMotionHz: Int, source: String) {
+    self.workoutID = workoutID
     self.workoutStart = workoutStart
     self.accelerometerHz = accelerometerHz
     self.deviceMotionHz = deviceMotionHz
@@ -94,7 +97,9 @@ public enum MotionLog {
   // MARK: - Writing
 
   public static func headerBytes(_ header: MotionLogHeader) throws -> Data {
-    let json = try JSONEncoder().encode(header)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys  // the same header is always the same bytes
+    let json = try encoder.encode(header)
     var out = Data(magic)
     out.append(version)
     append(UInt32(json.count), to: &out)
@@ -191,12 +196,18 @@ public enum MotionLog {
   }
 
   /// The header, where the whole records end, what follows them, and each stream's last sample time. Only the last
-  /// batch of each stream is decoded.
+  /// batch of each stream is decoded. A bad checksum anywhere makes the tail `.damaged`: the file must not be changed.
   static func resume(_ data: Data) throws -> (walk: Walk, lastMicros: [MotionStream: Int64]) {
     var latest: [MotionStream: (codec: UInt8, payload: Data)] = [:]
-    let walked = try walk(data) { kind, codec, payload in
-      if let payload, let stream = MotionStream(rawValue: kind) { latest[stream] = (codec, payload) }
+    var damaged = false
+    var walked = try walk(data) { kind, codec, payload in
+      guard let payload else {
+        damaged = true
+        return
+      }
+      if let stream = MotionStream(rawValue: kind) { latest[stream] = (codec, payload) }
     }
+    if damaged { walked.tail = .damaged }
     var lastMicros: [MotionStream: Int64] = [:]
     for (stream, record) in latest {
       guard let raw = unpacked(codec: record.codec, record.payload) else { continue }

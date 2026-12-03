@@ -361,6 +361,10 @@ struct WatchContentView: View {
       .disabled(workout.phase == .starting)
       // The option (#332; Igor: "3 as well as an option"): the gym is wherever Start is tapped.
       Toggle("End when I leave", isOn: Bindable(workout).endWhenLeaving).font(.caption)
+      #if DEBUG
+        // Story 100: debug builds only, until the overlap check has passed on a real watch.
+        Toggle("Record motion", isOn: Bindable(workout).recordMotion).font(.caption)
+      #endif
     }
   }
 
@@ -438,6 +442,11 @@ struct WatchContentView: View {
         Label("End workout", systemImage: "checkmark").frame(maxWidth: .infinity)
       }
       .tint(.green)
+      #if DEBUG
+        Toggle("Record motion", isOn: Bindable(workout).recordMotion).font(.caption)
+        Button("Check motion sensors") { workout.checkOverlap() }.disabled(!workout.canCheckOverlap)
+        if let result = workout.overlapResult { Text(result).font(.caption).multilineTextAlignment(.center) }
+      #endif
       Button(role: .destructive) {
         confirmDiscard = true
       } label: {

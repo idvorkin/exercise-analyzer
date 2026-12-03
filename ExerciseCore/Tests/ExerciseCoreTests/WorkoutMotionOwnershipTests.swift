@@ -1,0 +1,118 @@
+// Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+
+//  Stories 098 and 099 (ea-w8o): a workout keeps its motion id through a trim, its undo, a merge and a sync; a delete
+//  takes its own and no other's. And what the overlap check calls a pass.
+
+import XCTest
+
+@testable import ExerciseCore
+
+final class WorkoutMotionOwnershipTests: XCTestCase {
+  private func at(_ minutes: Double) -> Date { Date(timeIntervalSince1970: 1_000_000 + minutes * 60) }
+
+  private func workout(
+    _ id: String, _ from: Double, _ to: Double, motion: String?, device: String? = nil
+  ) -> StoredWorkout {
+    var workout = StoredWorkout(id: id, start: at(from), end: at(to), device: device)
+    workout.motionID = motion
+    return workout
+  }
+
+  private func motion(_ index: WorkoutIndex) -> [String: String?] {
+    Dictionary(uniqueKeysWithValues: index.workouts.map { ($0.id, $0.motionID) })
+  }
+
+  func testTrimAndUndoTrimKeepTheID() throws {
+    var index = WorkoutIndex(workouts: [workout("a", 0, 60, motion: "ma")])
+    index.trimEnd(index.workouts[0], to: at(40), now: at(90))
+    XCTAssertEqual(motion(index), ["a": "ma"])
+    index.extendEnd(index.workouts[0], to: at(60), now: at(91))
+    XCTAssertEqual(motion(index), ["a": "ma"])
+  }
+
+  /// Two workouts shown as one line: each keeps its own id, and deleting the line takes both and nobody else's.
+  func testDeletingAMergedLineTakesItsPartsAndNoOther() throws {
+    var index = WorkoutIndex(workouts: [
+      workout("a", 0, 30, motion: "ma"), workout("b", 31, 60, motion: "mb"), workout("c", 600, 660, motion: "mc"),
+    ])
+    let line = try XCTUnwrap(index.sessions().first { $0.contains(at(10)) })
+    XCTAssertTrue(line.contains(at(45)), "the two are one line")
+    XCTAssertEqual(Set(index.removeSession(line).compactMap(\.motionID)), ["ma", "mb"])
+    XCTAssertEqual(motion(index), ["c": "mc"])
+  }
+
+  func testTheIDSurvivesTheFileAndAnOlderRowHasNone() throws {
+    let saved = try JSONEncoder().encode(workout("a", 0, 60, motion: "ma"))
+    XCTAssertEqual(try JSONDecoder().decode(StoredWorkout.self, from: saved).motionID, "ma")
+    let older = try JSONEncoder().encode(workout("a", 0, 60, motion: nil))
+    XCTAssertFalse(String(decoding: older, as: UTF8.self).contains("motionID"))
+    XCTAssertNil(try JSONDecoder().decode(StoredWorkout.self, from: older).motionID)
+  }
+
+  func testTheIDTravelsOnTheWire() throws {
+    var wire = WorkoutWire(startedAt: 1000)
+    XCTAssertFalse(String(decoding: try JSONEncoder().encode(wire), as: UTF8.self).contains("motionID"))
+    wire.motionID = "ma"
+    XCTAssertEqual(try JSONDecoder().decode(WorkoutWire.self, from: JSONEncoder().encode(wire)).motionID, "ma")
+  }
+
+  /// Another device's rows come and go; this phone's own keep their ids.
+  func testASyncKeepsThisDevicesIDs() {
+    var index = WorkoutIndex(workouts: [workout("a", 0, 60, motion: "ma")])
+    _ = index.merge(
+      remote: [
+        workout("b", 100, 160, motion: "mb", device: "ipad"), workout("a", 0, 60, motion: nil, device: "phone"),
+      ],
+      tombstones: [:], me: "phone")
+    XCTAssertEqual(motion(index), ["a": "ma", "b": "mb"])
+  }
+
+  /// Deleted on another device: this phone's own motion goes; one from another device is not this phone's to take.
+  func testADeleteFromAnotherDeviceNamesOnlyThisPhonesMotion() {
+    let before = WorkoutIndex(workouts: [
+      workout("a", 0, 60, motion: "ma"), workout("b", 100, 160, motion: "mb", device: "ipad"),
+      workout("c", 200, 260, motion: "mc"), workout("d", 300, 360, motion: nil),
+    ])
+    var after = before
+    let result = after.merge(
+      remote: [], tombstones: ["a": at(900), "b": at(900), "d": at(900)], me: "phone")
+    XCTAssertEqual(before.ownMotionIDs(of: result.removedIDs), ["ma"])
+    XCTAssertEqual(motion(after), ["c": "mc"])
+  }
+
+  // MARK: - The overlap check
+
+  private typealias Turn = MotionOverlapVerdict.Turn
+
+  private func verdict(
+    normal: Turn = Turn(normal: 50), fast: Turn = Turn(accelerometer: 800, deviceMotion: 200),
+    both: Turn = Turn(normal: 50, accelerometer: 800, deviceMotion: 200), again: Turn = Turn(normal: 50),
+    accelerometerHz: Double = 800, motionHz: Double = 200
+  ) -> MotionOverlapVerdict {
+    .of(
+      normal: normal, fast: fast, both: both, again: again, normalHz: 50, accelerometerHz: accelerometerHz,
+      motionHz: motionHz)
+  }
+
+  func testSteadySensorsPass() {
+    XCTAssertEqual(verdict().line, "Done: pass")
+    XCTAssertTrue(verdict(normal: Turn(normal: 46), again: Turn(normal: 45)).pass)
+  }
+
+  func testASlowedNormalSensorFails() {
+    XCTAssertEqual(
+      verdict(both: Turn(normal: 30, accelerometer: 800, deviceMotion: 200)).line,
+      "Done: fail (normal slowed by fast)")
+    XCTAssertFalse(verdict(again: Turn(normal: 0)).pass)
+  }
+
+  func testASlowedOrMissingFastSensorFails() {
+    XCTAssertFalse(verdict(both: Turn(normal: 50, accelerometer: 400, deviceMotion: 200)).pass)
+    XCTAssertFalse(verdict(fast: Turn()).pass)
+    XCTAssertEqual(verdict(accelerometerHz: 0, motionHz: 0).reason, "no fast sensors")
+  }
+
+  func testAnErrorInAnyTurnFails() {
+    XCTAssertFalse(verdict(again: Turn(normal: 50, failed: true)).pass)
+  }
+}

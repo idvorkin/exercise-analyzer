@@ -340,6 +340,10 @@ extension WatchBridge: WCSessionDelegate {
   /// A set's wrist motion (story 076). WatchConnectivity deletes the file when this returns, so it is moved in
   /// here, before hopping to the main actor.
   nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
+    if let name = file.metadata?[WorkoutMotionReceipt.transferKey] as? String {
+      takeWorkoutMotion(file.fileURL, name: name, session: session)
+      return
+    }
     guard let id = file.metadata?[MotionTrack.transferKey] as? String else {
       let name = file.fileURL.lastPathComponent
       Task { @MainActor in self.onEvent?("watch_file_unknown", ["name": name]) }
@@ -351,6 +355,42 @@ extension WatchBridge: WCSessionDelegate {
       event = ("motion_received", ["id": id, "bytes": bytes])
     } catch {
       event = ("error", ["where": "motion_received", "id": id, "message": "\(error)"])
+    }
+    Task { @MainActor in self.onEvent?(event.0, event.1) }
+  }
+
+  /// Documents/workout-motion/: a whole workout's wrist motion (story 099, ea-w8o).
+  nonisolated static var workoutMotionRoot: URL {
+    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("workout-motion", isDirectory: true)
+  }
+
+  private nonisolated static let motionDeletedKey = "workoutMotionDeleted"
+
+  private nonisolated static var motionDeleted: [String] {
+    UserDefaults.standard.stringArray(forKey: motionDeletedKey) ?? []
+  }
+
+  /// The workout with this motion id was deleted or discarded on this phone; the newest 500 are kept. Only an actual
+  /// delete is listed: a workout the phone has not heard of yet is not one.
+  nonisolated static func markMotionDeleted(_ id: String) {
+    let ids = Array((motionDeleted.filter { $0 != id } + [id]).suffix(500))
+    UserDefaults.standard.set(ids, forKey: motionDeletedKey)
+  }
+
+  /// Stores a file, damaged or not, and tells the watch which bytes the phone holds; the watch keeps its copy until
+  /// then.
+  nonisolated private func takeWorkoutMotion(_ file: URL, name: String, session: WCSession) {
+    let event: (String, [String: Any])
+    do {
+      let taken = try WorkoutMotionStore.take(
+        file, name: name, root: Self.workoutMotionRoot, deleted: Set(Self.motionDeleted))
+      if session.activationState == .activated { session.transferUserInfo(taken.receipt.userInfo) }
+      event = (
+        "workout_motion_received", ["name": name, "bytes": taken.receipt.bytes, "damaged": taken.damaged]
+      )
+    } catch {
+      event = ("error", ["where": "workout_motion_received", "name": name, "message": "\(error)"])
     }
     Task { @MainActor in self.onEvent?(event.0, event.1) }
   }

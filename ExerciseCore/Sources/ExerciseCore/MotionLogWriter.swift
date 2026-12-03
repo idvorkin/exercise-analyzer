@@ -33,8 +33,8 @@ public final class MotionLogWriter {
   private var syncedMicros: Int64?
 
   /// A new file, or the same workout's file taken up again after a restart: a half-written last record is cut off,
-  /// and the time since each stream's last sample becomes a gap. A file with a damaged tail is left as it is and the
-  /// workout goes on in the next part beside it. A file that is another workout's, or unreadable, is refused.
+  /// and the time since each stream's last sample becomes a gap. A file with any damage is left as it is and the
+  /// workout goes on in the next part beside it. A file that is another workout's, or that the system cannot read, is refused.
   public init(
     url: URL, header: MotionLogHeader, freeBytes: @escaping () -> Int64?, nowMicros: Int64
   ) throws {
@@ -47,8 +47,18 @@ public final class MotionLogWriter {
     var whole: Int?
     var old: [MotionStream: Int64] = [:]
     while whole == nil, fm.fileExists(atPath: target.path) {
-      let (walk, last) = try MotionLog.resume(Data(contentsOf: target, options: .mappedIfSafe))
-      guard abs(walk.header.workoutStart - header.workoutStart) < 2 else { throw MotionLogError.badHeader }
+      let data = try Data(contentsOf: target, options: .mappedIfSafe)
+      let walk: MotionLog.Walk
+      let last: [MotionStream: Int64]
+      do {
+        (walk, last) = try MotionLog.resume(data)
+      } catch is MotionLogError {
+        // The header is damaged.
+        part += 1
+        target = MotionLog.part(part, of: url)
+        continue
+      }
+      guard walk.header.workoutID == header.workoutID else { throw MotionLogError.badHeader }
       header.workoutStart = walk.header.workoutStart
       old.merge(last, uniquingKeysWith: max)
       if walk.tail == .damaged {
@@ -146,11 +156,7 @@ public final class MotionLogWriter {
 }
 
 extension MotionLog {
-  public static func fileName(workoutStart: Double) -> String {
-    "workout-\(Int((workoutStart * 1000).rounded())).eamotion"
-  }
-
-  /// `workout-<ms>.eamotion` continues in `workout-<ms>-2.eamotion`, then `-3` and so on.
+  /// `workout-<id>.eamotion` continues in `workout-<id>-2.eamotion`, then `-3` and so on.
   static func part(_ number: Int, of url: URL) -> URL {
     let name = url.deletingPathExtension().lastPathComponent
     return url.deletingLastPathComponent().appendingPathComponent("\(name)-\(number).\(url.pathExtension)")

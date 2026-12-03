@@ -115,6 +115,92 @@ final class WorkoutController: NSObject {
   }
   private static let motionPendingKey = "motionPending"
 
+  /// The whole workout's wrist motion (story 098): gym and machine workouts, never a call or a walk from Live.
+  @ObservationIgnored private lazy var workoutMotion = WorkoutMotionRecorder { [weak self] type, fields in
+    Task { @MainActor in self?.log(type, fields) }
+  }
+  /// Its motion is being recorded now, whatever the switch says.
+  private var motionOn = false
+
+  #if DEBUG
+    /// Record motion (story 100): the next workout's, and off at once in a running one; kept files stay.
+    var recordMotion = WorkoutMotionRecorder.enabled {
+      didSet {
+        UserDefaults.standard.set(recordMotion, forKey: WorkoutMotionRecorder.enabledKey)
+        log("workout_motion_option", ["on": recordMotion])
+        if !recordMotion, motionOn {
+          motionOn = false
+          workoutMotion.halt()
+        }
+      }
+    }
+
+    /// The overlap check's line under its button.
+    private(set) var overlapResult: String?
+
+    @ObservationIgnored private lazy var overlap = MotionOverlapCheck(
+      manager: motion.manager, shown: { [weak self] in self?.overlapResult = $0 },
+      log: { [weak self] type, fields in self?.log(type, fields) })
+
+    /// The overlap check (098) runs only in a gym workout, with no set and no motion being recorded.
+    var canCheckOverlap: Bool { phase == .running && !light && !activityOpen && !motionRunning && !motionOn }
+
+    func checkOverlap() {
+      guard canCheckOverlap, !fixed else { return }
+      overlap.start()
+    }
+  #endif
+
+  /// This workout's motion id, once any of its motion was recorded: on every message to the phone (099).
+  @ObservationIgnored private var motionID: String?
+
+  /// `recovered`: taken up after a restart, so the id kept at its start goes on.
+  private func startWorkoutMotion(at start: Date, recovered: Bool = false) {
+    motionOn = false
+    motionID = recovered ? WorkoutMotionRecorder.keptID : nil
+    var fields = WatchBattery.fields(motion: false)
+    fields.merge(WorkoutMotionRecorder.support) { $1 }
+    fields["recovered"] = recovered
+    let startFields = fields
+    if !light {
+      let id = WorkoutMotionID.recovered(kept: motionID)
+      motionOn = workoutMotion.start(id: id, workoutStart: start) { [weak self] report in
+        self?.motionReport(report, id: id, startFields: startFields)
+      }
+      if motionOn { motionID = id }
+    }
+    WorkoutMotionRecorder.keptID = motionID
+    if !motionOn { log("workout_battery_start", startFields) }
+  }
+
+  private func motionReport(_ report: WorkoutMotionRecorder.Report, id: String, startFields: [String: Any]) {
+    if report != .stopped {
+      log("workout_battery_start", startFields.merging(["motion": report == .opened]) { $1 })
+    }
+    guard report != .opened, id == motionID else { return }
+    motionOn = false
+    if !WorkoutMotionRecorder.hasFile(id: id) {
+      motionID = nil
+      WorkoutMotionRecorder.keptID = nil
+    }
+  }
+
+  private func stopWorkoutMotion() {
+    #if DEBUG
+      overlap.cancel()
+    #endif
+    var fields = WatchBattery.fields(motion: motionID.map { WorkoutMotionRecorder.hasFile(id: $0) } ?? false)
+    fields["motion_to_end"] = motionOn
+    fields["seconds"] = startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
+    log("workout_battery_end", fields)
+    if let motionID {
+      workoutMotion.stop(discarding: discarding ? motionID : nil) { [weak self] in self?.onMotionReady?() }
+    }
+    motionOn = false
+    motionID = nil
+    WorkoutMotionRecorder.keptID = nil
+  }
+
   private let store = HKHealthStore()
   private var session: HKWorkoutSession?
   private var builder: HKLiveWorkoutBuilder?
@@ -128,6 +214,16 @@ final class WorkoutController: NSObject {
   var onPhoneData: ((Data) -> Void)?
   /// A running workout was taken up again after a restart (#190): the link tells it the phone's last set again.
   var onRecovered: (() -> Void)?
+  /// Motion files may be sent: a workout's was closed, or the launch's recovery ask was answered (099).
+  var onMotionReady: (() -> Void)?
+  /// No workout runs, and none from before this launch can still be taken up and go on writing its file (099).
+  var motionSettled: Bool { recoveryAnswered && !running }
+
+  /// This file may still grow: the running workout's, or the one a recovery would go on with.
+  func writesMotion(_ name: String) -> Bool {
+    guard !motionSettled, let id = WorkoutMotionRecorder.keptID else { return false }
+    return name.hasPrefix("workout-\(id)")
+  }
   /// Screenshot rung: the state is fixed and HealthKit is never touched.
   private let fixed: Bool
 
@@ -289,6 +385,8 @@ final class WorkoutController: NSObject {
   @ObservationIgnored private var heldLaunch: (choice: LiveLaunch.Choice, starting: () -> Void)?
   /// `recover()` has answered, or had nothing to ask, since this app launched.
   @ObservationIgnored private var recoverySettled = false
+  /// As `recoverySettled`, but never by the held start's timeout: the answer may still bring a workout back (099).
+  @ObservationIgnored private var recoveryAnswered = false
   /// How long a held start waits for that answer before it goes anyway; the phase still guards a running session.
   static let launchWait: TimeInterval = 5
 
@@ -321,6 +419,10 @@ final class WorkoutController: NSObject {
   }
 
   private func settleRecovery(why: String) {
+    if why != "timeout", !recoveryAnswered {
+      recoveryAnswered = true
+      onMotionReady?()
+    }
     guard !recoverySettled else { return }
     recoverySettled = true
     guard let held = heldLaunch else { return }
@@ -413,6 +515,8 @@ final class WorkoutController: NSObject {
         startFields["sets"] = carried.sets
       }
       log("workout_start", startFields)
+      // Before the first message, which carries the motion id.
+      startWorkoutMotion(at: start)
       sendWire()
     } catch {
       phase = .none
@@ -499,6 +603,7 @@ final class WorkoutController: NSObject {
             "state": session.state.rawValue, "seconds": Int(Date().timeIntervalSince(start)), "sets": tally.sets,
             "reps": tally.reps, "kind": self.kind.rawValue, "light": self.light,
           ])
+        self.startWorkoutMotion(at: start, recovered: true)
         self.onRecovered?()
         self.sendWire()
       }
@@ -640,6 +745,10 @@ final class WorkoutController: NSObject {
     doneOffer = nil
     leave?.stop()
     route?.stop()  // no more location from the tap on; the route so far waits for Health's workout (094)
+    #if DEBUG
+      overlap.cancel()
+    #endif
+    if motionOn { workoutMotion.halt() }  // nor motion (098); the file is closed or discarded in `reset`
     phase = .ending
     var fields = summaryFields
     if let endAt { fields["end_s_ago"] = Int(Date().timeIntervalSince(endAt)) }
@@ -680,6 +789,9 @@ final class WorkoutController: NSObject {
     session.beginNewActivity(configuration: configuration, date: Date(), metadata: metadata)
     activityOpen = true
     log("workout_activity", ["begin": true, "exercise": exercise])
+    #if DEBUG
+      overlap.cancel()  // before the set's own recording, never with it
+    #endif
     motionRunning = motion.start(exercise: exercise)
     if !motionRunning { log("motion_unavailable", [:]) }
   }
@@ -808,6 +920,7 @@ final class WorkoutController: NSObject {
       heartRateMax: heartRateMax, sets: sets, reps: reps)
     // Strength stays nil on the wire, as before #333.
     if kind != .strength { wire.kind = kind }
+    wire.motionID = motionID
     wire.machine = machine
     wire.machineAt = machineAt?.timeIntervalSince1970
     return wire
@@ -935,6 +1048,7 @@ final class WorkoutController: NSObject {
   }
 
   private func reset() {
+    if session != nil { stopWorkoutMotion() }
     session = nil
     builder = nil
     phase = .none

@@ -8,8 +8,9 @@ import XCTest
 
 final class MotionLogWriterTests: XCTestCase {
   private var folder: URL!
-  private var url: URL { folder.appendingPathComponent("motion/\(MotionLog.fileName(workoutStart: 1000))") }
-  private let header = MotionLogHeader(workoutStart: 1000, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
+  private var url: URL { folder.appendingPathComponent("motion/workout.eamotion") }
+  private let header = MotionLogHeader(
+    workoutID: "a", workoutStart: 1000, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
 
   override func setUp() {
     folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -31,7 +32,7 @@ final class MotionLogWriterTests: XCTestCase {
 
   private func contents() throws -> MotionLogContents { try MotionLog.read(Data(contentsOf: url)) }
 
-  private func part(_ number: Int) -> URL { folder.appendingPathComponent("motion/workout-1000000-\(number).eamotion") }
+  private func part(_ number: Int) -> URL { folder.appendingPathComponent("motion/workout-\(number).eamotion") }
 
   /// Writes these seconds, then overwrites the length of the record at `index`.
   private func damageLength(
@@ -102,7 +103,7 @@ final class MotionLogWriterTests: XCTestCase {
         let name = "\(length) at \(index)"
         let before = try damageLength(length, ofRecord: index, seconds: 1000...1005, in: url)
         let again = try writer(now: 1_010_000_000)
-        XCTAssertEqual(again.url.lastPathComponent, "workout-1000000-2.eamotion", name)
+        XCTAssertEqual(again.url.lastPathComponent, "workout-2.eamotion", name)
         again.append(batch(1010))
         again.close()
         XCTAssertEqual(try Data(contentsOf: url), before, name)
@@ -112,6 +113,63 @@ final class MotionLogWriterTests: XCTestCase {
         XCTAssertEqual(rest.gaps.last?.reason, "restarted", name)
         XCTAssertEqual(rest.gaps.last?.endMicros, 1_010_000_000, name)
       }
+    }
+  }
+
+  /// A record of the right length whose contents changed, on the first, a middle and the last record, with the file
+  /// whole or cut inside its last record.
+  func testAFileWithADamagedRecordIsLeftAloneAndTheWorkoutGoesOn() throws {
+    for index in [0, 2, 5] {
+      for cut in [0, 3] where index < 5 || cut == 0 {
+        try? FileManager.default.removeItem(at: folder)
+        let name = "record \(index), cut \(cut)"
+        let first = try writer()
+        var ends = [first.bytes]
+        for second in 1000...1005 {
+          first.append(batch(Int64(second)))
+          ends.append(first.bytes)
+        }
+        first.close()
+        var before = try Data(contentsOf: url)
+        before[ends[index + 1] - 4] ^= 0xFF
+        before.removeLast(cut)
+        try before.write(to: url)
+        let again = try writer(now: 1_010_000_000)
+        XCTAssertEqual(again.url.lastPathComponent, "workout-2.eamotion", name)
+        again.append(batch(1010))
+        again.close()
+        XCTAssertEqual(try Data(contentsOf: url), before, name)
+        XCTAssertEqual(try MotionLog.read(Data(contentsOf: part(2))).batches, [batch(1010)], name)
+      }
+    }
+  }
+
+  /// One changed byte (the magic, the version, the length, the JSON), an empty file, and a file cut inside its header.
+  func testAFileWithADamagedHeaderIsLeftAloneAndTheWorkoutGoesOn() throws {
+    let damages: [(String, (inout Data) -> Void)] = [
+      ("magic", { $0[0] ^= 0xFF }), ("version", { $0[4] ^= 0xFF }), ("length", { $0[5] ^= 0xFF }),
+      ("json", { $0[12] ^= 0xFF }), ("empty", { $0 = Data() }), ("cut", { $0 = $0.prefix(30) }),
+    ]
+    for (name, damage) in damages {
+      try? FileManager.default.removeItem(at: folder)
+      let first = try writer()
+      first.append(batch(1000))
+      first.close()
+      var before = try Data(contentsOf: url)
+      damage(&before)
+      try before.write(to: url)
+      for second: Int64 in [1010, 1012] {
+        let again = try writer(now: second * 1_000_000)
+        XCTAssertEqual(again.url.lastPathComponent, "workout-2.eamotion", name)
+        again.append(batch(second))
+        again.close()
+      }
+      XCTAssertEqual(try Data(contentsOf: url), before, name)
+      let rest = try MotionLog.read(Data(contentsOf: part(2)))
+      XCTAssertEqual(rest.header, header, name)
+      XCTAssertEqual(rest.batches, [batch(1010), batch(1012)], name)
+      XCTAssertEqual(
+        rest.gaps.first, MotionGap(startMicros: 1_000_000_000, endMicros: 1_010_000_000, reason: "restarted"), name)
     }
   }
 
@@ -204,7 +262,8 @@ final class MotionLogWriterTests: XCTestCase {
   func testAnotherWorkoutsFileIsLeftAlone() throws {
     try writer().close()
     let before = try Data(contentsOf: url)
-    let other = MotionLogHeader(workoutStart: 5000, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
+    let other = MotionLogHeader(
+      workoutID: "b", workoutStart: 1000, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
     XCTAssertThrowsError(try MotionLogWriter(url: url, header: other, freeBytes: { nil }, nowMicros: 0))
     XCTAssertEqual(try Data(contentsOf: url), before)
   }

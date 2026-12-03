@@ -15,7 +15,8 @@ import WatchConnectivity
 final class MotionCapture: @unchecked Sendable {
   static let hz = 50.0
 
-  private let manager = CMMotionManager()
+  /// The app's one normal motion service; the debug overlap check (098) borrows it outside a set.
+  let manager = CMMotionManager()
   /// CoreMotion's handler and `stop` both run here, one at a time: the builder is touched only on this queue.
   private let queue: OperationQueue = {
     let queue = OperationQueue()
