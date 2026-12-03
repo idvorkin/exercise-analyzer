@@ -28,7 +28,8 @@ jq -c 'select(.type=="watch_heartbeat" and .gap_ms > 2500)' <file>   # every hol
 ```
 
 `pull-logs` copies with `devicectl`; "No provider was found" lines are noise, and "socket was closed unexpectedly"
-means the phone was busy or locked, so run it again. The current session's file is copied as it stands.
+means the phone was busy or locked, so run it again. An unreachable device is named but is not a failure: the log
+list printed below it is then from an earlier pull. The current session's file is copied as it stands.
 
 ## Event catalogue
 
@@ -132,7 +133,7 @@ the numbers, then fix. Never ship a second guessed fix. Examples that paid off: 
    `just bugs-check` (BugKit's `pull-reports.sh --check exercise-analyzer`: one stable line per report on a device
    that has no issue yet, exit 1 when there are any, 0 when clean, 2 when the issue lookup failed) is the manual
    cross-check that the listener is keeping up, not the trigger to file. For the report's session log:
-   `just pull-logs` (`DEVICE=<iPad udid> just pull-logs` for the iPad), or read the copy under the listener's
+   `just pull-logs` (one pull covers the iPhone and the iPad), or read the copy under the listener's
    `dir`.
 4. **Before fixing**: find or write the story in [stories/](stories/README.md) that the report belongs to (a bug gets an
    `Issues:` line, a request becomes a story). Then open the report's log at its `session_t_ms` and read what the

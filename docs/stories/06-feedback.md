@@ -209,7 +209,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** On a locked Mac
 - **Given:** the App Store Connect team key is set (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH` in the environment, or in the gitignored `scripts/asc-key.local`, which a worktree reads from the main checkout) and the Mac's screen is locked
 - **When:** I run `just ota`
-- **Then:** the archive and the export authenticate with the key instead of Xcode's Apple ID, BugKit's signing guard lets them start at once, and the build reaches /builds; without a usable key `just ota` stops at once and says the key is missing (exit 78), never printing the key's values
+- **Then:** the archive and the export authenticate with the key instead of Xcode's Apple ID, BugKit's signing guard lets them start at once, and the build reaches /builds; without a usable key `just ota` stops before it archives and says the key is missing (exit 78), never printing the key's values
 
 - **Notes:** The Cockpit writes the install manifest from the ipa's own Info.plist; only the ipa goes. `just ota`'s build is Release, the copy after `run-device` is the Debug bundle the phone got. Archiving needed the What's new build phase to find BugKit's script from an archive's deeper build folder.
 
