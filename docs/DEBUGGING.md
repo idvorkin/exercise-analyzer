@@ -29,7 +29,8 @@ jq -c 'select(.type=="watch_heartbeat" and .gap_ms > 2500)' <file>   # every hol
 
 `pull-logs` copies with `devicectl`; "No provider was found" lines are noise, and "socket was closed unexpectedly"
 means the phone was busy or locked, so run it again. An unreachable device is named but is not a failure: the log
-list printed below it is then from an earlier pull. The current session's file is copied as it stands.
+list printed below it is then from an earlier pull. The current session's file is copied as it stands. A device with no bug
+report yet still gives its logs and crash files (BugKit 0.3.23, bug-kit #167).
 
 ## Event catalogue
 
