@@ -1343,6 +1343,122 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 ---
 
+### User Story 098:
+
+- **Summary:** The watch records all my wrist's motion for the whole workout
+- **Status:** not implemented (ea-w8o); the file format alone is in `2c90ff9`, verified on the host
+- **Why:** Igor, 2026-12-03 (via Larry): "Yeah, let's record all the motion sensors on the watch."
+
+#### Use Case:
+- **As a** lifter who wants the wrist to count reps one day
+- **I want to** keep every bit of wrist motion from each workout
+- **so that** counting can be tried later on workouts I have already done
+
+#### Acceptance Criteria:
+- **Scenario:** A watch with the fast sensors
+- **Given:** a workout runs on a watch that says it supports Apple's batched sensors
+- **When:** the workout ends
+- **Then:** the watch has one compressed motion file for it, with acceleration and device motion at the rates the watch reported (Apple says 800 and 200 a second)
+
+- **Scenario:** A watch without them
+- **Given:** a workout runs on a watch that does not support the batched sensors
+- **When:** the workout ends
+- **Then:** its motion file has device motion at 100 a second, and says so
+
+- **Scenario:** Motion never holds up the workout
+- **Given:** the motion sensors or the file fail
+- **When:** I start, pause or end a workout
+- **Then:** the workout runs and saves as if motion were off, and the log says what failed
+
+- **Scenario:** The app stops mid-workout
+- **Given:** the watch app stops while recording
+- **When:** it takes the same workout up again
+- **Then:** what was written is kept, recording goes on, and the time between is marked as a gap
+
+- **Scenario:** Storage is low
+- **Given:** the watch is short of space
+- **When:** the limit is reached
+- **Then:** motion recording stops, a gap says why, and the workout goes on
+
+- **Scenario:** Nothing personal goes in the log
+- **When:** motion is recorded, sent or deleted
+- **Then:** the log has only sizes, times, rates and errors, never samples
+
+- **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Not decided: whether calls and walks started from Live heart rate record motion (proposed: no, as 076).
+
+- **Issues:** ea-w8o
+
+---
+
+### User Story 099:
+
+- **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
+- **Status:** not implemented (ea-w8o)
+
+#### Use Case:
+- **As a** lifter who forgets about files
+- **I want to** have each workout's motion move to the phone by itself
+- **so that** the watch does not fill up and nothing is lost
+
+#### Acceptance Criteria:
+- **Scenario:** The phone has it
+- **Given:** a workout with a motion file ended
+- **When:** the phone says it has stored and checked the whole file
+- **Then:** the watch deletes its copy, and not before
+
+- **Scenario:** The phone is away
+- **Given:** the phone cannot be reached, or a transfer failed
+- **When:** the link comes back
+- **Then:** the file is sent again
+
+- **Scenario:** The same file comes twice
+- **Given:** the phone already has a workout's motion file
+- **When:** the same file arrives again
+- **Then:** the phone keeps one copy and confirms it again
+
+- **Scenario:** I discard the workout
+- **Given:** motion was recorded
+- **When:** I tap Discard
+- **Then:** its motion file is deleted on the watch, and on the phone if it got there
+
+- **Scenario:** I delete a workout on the phone
+- **Given:** its motion file is on the phone
+- **When:** I delete the workout
+- **Then:** its motion file is deleted too
+
+- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. Not decided: how long the phone keeps files (proposed: until the workout is deleted, with the total size shown).
+
+- **Issues:** ea-w8o
+
+---
+
+### User Story 100:
+
+- **Summary:** I can turn motion recording off
+- **Status:** not implemented (ea-w8o)
+
+#### Use Case:
+- **As a** lifter watching the battery
+- **I want to** turn motion recording off
+- **so that** a long day's battery is mine to spend
+
+#### Acceptance Criteria:
+- **Scenario:** Off
+- **Given:** motion recording is on, as it is at first
+- **When:** I turn it off
+- **Then:** the next workout records no motion, and files already kept stay
+
+- **Scenario:** Off during a workout
+- **Given:** a workout is recording motion
+- **When:** I turn it off
+- **Then:** recording stops at once and the file so far is kept
+
+- **Notes:** Phase 2 is a plan, not a story yet: count swings and mark get-up start and end from these files, judged against the camera's counts and the sets Igor confirmed (076's labels), fixture first.
+
+- **Issues:** ea-w8o
+
+---
+
 ### What a workout session costs
 
 Heart rate during a set, surviving wrist-down (#32) and launching the watch app from the phone all need an
