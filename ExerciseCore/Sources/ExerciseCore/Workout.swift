@@ -477,6 +477,11 @@ public struct WorkoutIndex: Codable, Equatable, Sendable {
     }
   }
 
+  /// The motion (099) of this device's own workouts among `ids`: what goes when another device deleted them.
+  public func ownMotionIDs(of ids: [String]) -> [String] {
+    workouts.filter { $0.device == nil && ids.contains($0.id) }.compactMap(\.motionID)
+  }
+
   /// Deletes a line (065): every workout inside it, since a merged line cannot be half deleted. Returns them.
   @discardableResult public mutating func removeSession(_ session: StoredWorkout) -> [StoredWorkout] {
     let gone = parts(of: session)

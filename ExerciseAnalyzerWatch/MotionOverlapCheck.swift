@@ -6,7 +6,9 @@
 
 #if DEBUG
   import CoreMotion
+  import ExerciseCore
   import Foundation
+  import WatchKit
 
   @MainActor
   final class MotionOverlapCheck {
@@ -40,19 +42,26 @@
     private let counter = Counter()
     private let queue = OperationQueue()
     private let log: (String, [String: Any]) -> Void
+    private let shown: (String) -> Void
     private var task: Task<Void, Never>?
     var running: Bool { task != nil }
 
     /// `manager`: the app's one normal motion service, the set recording's own.
-    init(manager: CMMotionManager, log: @escaping (String, [String: Any]) -> Void) {
+    /// `shown`: the line on the watch: "Checking…", then "Done: pass" or "Done: fail (why)".
+    init(
+      manager: CMMotionManager, shown: @escaping (String) -> Void, log: @escaping (String, [String: Any]) -> Void
+    ) {
       self.manager = manager
+      self.shown = shown
       self.log = log
     }
 
     func start() {
       guard task == nil else { return }
       log("motion_overlap_start", WorkoutMotionRecorder.support)
+      shown("Checking…")
       task = Task { [weak self] in
+        var turns: [Phase: MotionOverlapVerdict.Turn] = [:]
         for phase in Phase.allCases {
           guard let self, !Task.isCancelled else { return }
           self.begin(phase)
@@ -60,14 +69,30 @@
           guard !Task.isCancelled else { return }
           self.stopSensors()
           let (counts, failure) = self.counter.take()
-          var fields: [String: Any] = ["phase": phase.rawValue, "error": failure]
-          for name in ["normal", "accelerometer", "device_motion"] {
-            fields[name + "_hz"] = (Double(counts[name] ?? 0) / Self.seconds * 10).rounded() / 10
-          }
-          self.log("motion_overlap", fields)
+          func rate(_ name: String) -> Double { Double(counts[name] ?? 0) / Self.seconds }
+          let turn = MotionOverlapVerdict.Turn(
+            normal: rate("normal"), accelerometer: rate("accelerometer"), deviceMotion: rate("device_motion"),
+            failed: !failure.isEmpty)
+          turns[phase] = turn
+          self.log(
+            "motion_overlap",
+            [
+              "phase": phase.rawValue, "error": failure, "normal_hz": turn.normal,
+              "accelerometer_hz": turn.accelerometer, "device_motion_hz": turn.deviceMotion,
+            ])
         }
-        self?.task = nil
-        self?.log("motion_overlap_end", [:])
+        guard let self, let normal = turns[.normal], let fast = turns[.fast], let both = turns[.both],
+          let again = turns[.normalAgain]
+        else { return }
+        self.task = nil
+        let verdict = MotionOverlapVerdict.of(
+          normal: normal, fast: fast, both: both, again: again, normalHz: MotionCapture.hz,
+          accelerometerHz: CMBatchedSensorManager.isAccelerometerSupported
+            ? Double(self.batched.accelerometerDataFrequency) : 0,
+          motionHz: CMBatchedSensorManager.isDeviceMotionSupported ? Double(self.batched.deviceMotionDataFrequency) : 0)
+        self.log("motion_overlap_end", ["pass": verdict.pass, "reason": verdict.reason])
+        self.shown(verdict.line)
+        WKInterfaceDevice.current().play(verdict.pass ? .success : .failure)
       }
     }
 
@@ -78,6 +103,7 @@
       self.task = nil
       stopSensors()
       _ = counter.take()
+      shown("Stopped before it finished")
       log("motion_overlap_cancelled", [:])
     }
 

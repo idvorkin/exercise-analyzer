@@ -134,9 +134,12 @@ final class WorkoutController: NSObject {
       }
     }
 
-    @ObservationIgnored private lazy var overlap = MotionOverlapCheck(manager: motion.manager) {
-      [weak self] type, fields in self?.log(type, fields)
-    }
+    /// The overlap check's line under its button.
+    private(set) var overlapResult: String?
+
+    @ObservationIgnored private lazy var overlap = MotionOverlapCheck(
+      manager: motion.manager, shown: { [weak self] in self?.overlapResult = $0 },
+      log: { [weak self] type, fields in self?.log(type, fields) })
 
     /// The overlap check (098) runs only in a gym workout, with no set and no motion being recorded.
     var canCheckOverlap: Bool { phase == .running && !light && !activityOpen && !motionRunning && !motionOn }

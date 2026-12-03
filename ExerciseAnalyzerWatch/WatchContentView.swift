@@ -444,6 +444,7 @@ struct WatchContentView: View {
       .tint(.green)
       #if DEBUG
         Button("Check motion sensors") { workout.checkOverlap() }.disabled(!workout.canCheckOverlap)
+        if let result = workout.overlapResult { Text(result).font(.caption).multilineTextAlignment(.center) }
       #endif
       Button(role: .destructive) {
         confirmDiscard = true

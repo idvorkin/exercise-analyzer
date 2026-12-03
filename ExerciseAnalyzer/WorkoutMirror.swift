@@ -728,6 +728,8 @@ final class WorkoutMirror: NSObject {
     if !removed.isEmpty { onRemoved?(removed, before.workouts, kept, false) }
     index = merged
     try? index.save(root: root)
+    // Their motion files too (099): deleted on the other device, whose Delete asked.
+    for id in before.ownMotionIDs(of: result.removedIDs) { forgetMotion(id) }
     #if !targetEnvironment(simulator)
       if !removed.isEmpty, HKHealthStore.isHealthDataAvailable(),
         store.authorizationStatus(for: .workoutType()) != .notDetermined
