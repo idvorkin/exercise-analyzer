@@ -115,6 +115,26 @@ final class WorkoutController: NSObject {
   }
   private static let motionPendingKey = "motionPending"
 
+  /// The whole workout's wrist motion (story 098): gym and machine workouts, never a call or a walk from Live.
+  @ObservationIgnored private lazy var workoutMotion = WorkoutMotionRecorder { [weak self] type, fields in
+    Task { @MainActor in self?.log(type, fields) }
+  }
+  @ObservationIgnored private var motionOn = false
+
+  private func startWorkoutMotion(at start: Date) {
+    motionOn = WorkoutMotionRecorder.enabled && !light
+    log("workout_battery_start", WatchBattery.fields(motion: motionOn))
+    if motionOn { workoutMotion.start(workoutStart: start) }
+  }
+
+  private func stopWorkoutMotion() {
+    var fields = WatchBattery.fields(motion: motionOn)
+    fields["seconds"] = startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
+    log("workout_battery_end", fields)
+    if motionOn { workoutMotion.stop() }
+    motionOn = false
+  }
+
   private let store = HKHealthStore()
   private var session: HKWorkoutSession?
   private var builder: HKLiveWorkoutBuilder?
@@ -414,6 +434,7 @@ final class WorkoutController: NSObject {
       }
       log("workout_start", startFields)
       sendWire()
+      startWorkoutMotion(at: start)
     } catch {
       phase = .none
       session = nil
@@ -501,6 +522,7 @@ final class WorkoutController: NSObject {
           ])
         self.onRecovered?()
         self.sendWire()
+        self.startWorkoutMotion(at: start)
       }
     }
   }
@@ -935,6 +957,7 @@ final class WorkoutController: NSObject {
   }
 
   private func reset() {
+    if session != nil { stopWorkoutMotion() }
     session = nil
     builder = nil
     phase = .none
