@@ -22,6 +22,9 @@
 	<!-- The repository the About / version screen links the commit into (BugKit 0.3.3, bug-kit #45). -->
 	<key>BugKitRepositoryURL</key>
 	<string>https://github.com/idvorkin/exercise-analyzer</string>
+	<!-- Story 095: the Cockpit whose /builds Settings › Updates reads (BugKit 0.3.22, bug-kit #156). -->
+	<key>BugKitCockpitURL</key>
+	<string>https://c-5004.squeaker-teeth.ts.net</string>
 	<!-- Story 069: exerciseanalyzer:// brings the app forward from another app (Grabber Native's home screen). -->
 	<key>CFBundleURLTypes</key>
 	<array>

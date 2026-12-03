@@ -330,8 +330,12 @@ public enum WorkoutEventWire {
   /// A simulator without a stand-in sends nowhere (ea-d8k): its fake workout reached the live Cockpit on
   /// 2026-11-25 as BF2CB74A, the archive's first file, with an empty set list.
   public static func cockpit(environment: [String: String], simulator: Bool) -> URL? {
-    if let named = environment["SWING_COCKPIT_URL"], !named.isEmpty, let url = URL(string: named) { return url }
-    return simulator ? nil : liveCockpit
+    cockpitOverride(environment: environment) ?? (simulator ? nil : liveCockpit)
+  }
+
+  public static func cockpitOverride(environment: [String: String]) -> URL? {
+    guard let named = environment["SWING_COCKPIT_URL"], !named.isEmpty else { return nil }
+    return URL(string: named)
   }
 
   /// ISO 8601 in UTC: `2026-11-24T13:56:00Z`.

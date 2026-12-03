@@ -11,8 +11,10 @@ import SwiftUI
 struct SettingsView: View {
   let session: VideoPoseSession
   private var sender: CockpitWorkoutSender { CockpitWorkoutSender.shared }
-  private static let updatesCockpit = WorkoutEventWire.cockpit(
-    environment: ProcessInfo.processInfo.environment, simulator: false)
+  /// A stand-in Cockpit for a test (`SWING_COCKPIT_URL`); without one, Updates reads `BugKitCockpitURL` from the
+  /// Info.plist (story 095, bug-kit #156).
+  private static let updatesStandIn = WorkoutEventWire.cockpitOverride(
+    environment: ProcessInfo.processInfo.environment)
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -64,7 +66,11 @@ struct SettingsView: View {
         // Story 095: this build against the Cockpit's over-the-air builds (BugKit 0.3.20, bug-kit #151). Reading the
         // list sends nothing, so a simulator reads the live Cockpit too unless SWING_COCKPIT_URL names a stand-in.
         Section {
-          BugKitUpdatesLink(cockpit: Self.updatesCockpit, logger: session.bugLogger)
+          if let standIn = Self.updatesStandIn {
+            BugKitUpdatesLink(cockpit: standIn, logger: session.bugLogger)
+          } else {
+            BugKitUpdatesLink(logger: session.bugLogger)
+          }
         }
       }
       .navigationTitle("Settings")
