@@ -116,6 +116,34 @@ final class MotionLogWriterTests: XCTestCase {
     }
   }
 
+  /// A record of the right length whose contents changed, on the first, a middle and the last record, with the file
+  /// whole or cut inside its last record.
+  func testAFileWithADamagedRecordIsLeftAloneAndTheWorkoutGoesOn() throws {
+    for index in [0, 2, 5] {
+      for cut in [0, 3] where index < 5 || cut == 0 {
+        try? FileManager.default.removeItem(at: folder)
+        let name = "record \(index), cut \(cut)"
+        let first = try writer()
+        var ends = [first.bytes]
+        for second in 1000...1005 {
+          first.append(batch(Int64(second)))
+          ends.append(first.bytes)
+        }
+        first.close()
+        var before = try Data(contentsOf: url)
+        before[ends[index + 1] - 4] ^= 0xFF
+        before.removeLast(cut)
+        try before.write(to: url)
+        let again = try writer(now: 1_010_000_000)
+        XCTAssertEqual(again.url.lastPathComponent, "workout-2.eamotion", name)
+        again.append(batch(1010))
+        again.close()
+        XCTAssertEqual(try Data(contentsOf: url), before, name)
+        XCTAssertEqual(try MotionLog.read(Data(contentsOf: part(2))).batches, [batch(1010)], name)
+      }
+    }
+  }
+
   func testAnUndamagedContinuationIsTakenUpAgainAndADamagedOneMovesOn() throws {
     let first = try damageLength([0xFF, 0xFF, 0xFF, 0xFF], ofRecord: 0, seconds: 1000...1001, in: url)
     let second = try damageLength([0, 0, 0x30, 0], ofRecord: 1, seconds: 1003...1006, in: part(2))

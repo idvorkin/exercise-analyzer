@@ -33,7 +33,7 @@ public final class MotionLogWriter {
   private var syncedMicros: Int64?
 
   /// A new file, or the same workout's file taken up again after a restart: a half-written last record is cut off,
-  /// and the time since each stream's last sample becomes a gap. A file with a damaged tail is left as it is and the
+  /// and the time since each stream's last sample becomes a gap. A file with any damage is left as it is and the
   /// workout goes on in the next part beside it. A file that is another workout's, or unreadable, is refused.
   public init(
     url: URL, header: MotionLogHeader, freeBytes: @escaping () -> Int64?, nowMicros: Int64
