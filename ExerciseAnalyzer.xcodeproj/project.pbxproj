@@ -186,6 +186,7 @@
 				5A1A0000000000000000003B /* Embed Watch Content */,
 				5C1A00000000000000000052 /* Embed Foundation Extensions */,
 				5D1A00000000000000000080 /* Stamp the build number */,
+				5D1A00000000000000000090 /* Check the pose model */,
 			);
 			buildRules = (
 			);
@@ -459,6 +460,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Every build carries the commit count as its build number (CFBundleVersion), so About and the build check tell builds apart, and the app, watch app and extensions always agree. BugKit's stamp (bug-kit #160), from the package checkout this build resolved.\nd=\"$BUILD_DIR\"; while [ \"$d\" != / ] && [ ! -x \"$d/SourcePackages/checkouts/bug-kit/scripts/stamp-build-number.sh\" ]; do d=$(dirname \"$d\"); done\n[ \"$d\" != / ] || { echo \"error: no bug-kit package checkout above $BUILD_DIR (resolve packages)\"; exit 1; }\n\"$d/SourcePackages/checkouts/bug-kit/scripts/stamp-build-number.sh\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\" \"$SRCROOT\"\n";
+		};
+		5D1A00000000000000000090 /* Check the pose model */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Check the pose model";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/check-pose-model.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
