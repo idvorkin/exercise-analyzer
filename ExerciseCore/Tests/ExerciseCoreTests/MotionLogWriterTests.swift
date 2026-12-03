@@ -34,9 +34,9 @@ final class MotionLogWriterTests: XCTestCase {
   private func part(_ number: Int) -> URL { folder.appendingPathComponent("motion/workout-1000000-\(number).eamotion") }
 
   /// Writes these seconds, then overwrites the length of the record at `index`.
-  private func damageLength(_ length: [UInt8], ofRecord index: Int, seconds: ClosedRange<Int64>, in file: URL) throws
-    -> Data
-  {
+  private func damageLength(
+    _ length: [UInt8], ofRecord index: Int, seconds: ClosedRange<Int64>, in file: URL
+  ) throws -> Data {
     let writer = try writer()
     XCTAssertEqual(writer.url.lastPathComponent, file.lastPathComponent)
     var ends = [writer.bytes]
