@@ -1,6 +1,7 @@
 // Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
 
-//  Story 099 (ea-w8o): a motion file is kept once, confirmed by its exact bytes, and deleted only with its own workout.
+//  Story 099 (ea-w8o): a motion file is kept once, whole or damaged, confirmed by its exact bytes, found by its
+//  workout's id through a restart, and deleted only with its own workout.
 
 import XCTest
 
@@ -9,6 +10,8 @@ import XCTest
 final class WorkoutMotionStoreTests: XCTestCase {
   private var folder: URL!
   private var root: URL { folder.appendingPathComponent("phone") }
+  private let a = String(repeating: "a", count: 32)
+  private let b = String(repeating: "b", count: 32)
 
   override func setUpWithError() throws {
     folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -19,107 +22,146 @@ final class WorkoutMotionStoreTests: XCTestCase {
     try? FileManager.default.removeItem(at: folder)
   }
 
-  private func name(_ start: Double) -> String { MotionLog.fileName(workoutStart: start) }
+  private func name(_ id: String) -> String { WorkoutMotionID.fileName(id) }
 
-  private func motion(_ start: Double, seconds: Int) throws -> Data {
-    let header = MotionLogHeader(workoutStart: start, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
-    return try (0..<seconds).reduce(try MotionLog.headerBytes(header)) { data, second in
-      let time = Int64(start * 1_000_000) + Int64(second) * 1_000_000
-      return data + (try MotionLog.record(MotionBatch(stream: .accelerometer, times: [time], values: [1, 2, 3])))
-    }
+  private func header(_ id: String, start: Double = 1000) -> MotionLogHeader {
+    MotionLogHeader(
+      workoutID: id, workoutStart: start, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
   }
 
-  private func sent(_ data: Data) throws -> URL {
+  private func batch(_ second: Int) -> MotionBatch {
+    MotionBatch(stream: .accelerometer, times: [Int64(second) * 1_000_000], values: [1, 2, Int32(second)])
+  }
+
+  private func motion(_ id: String, seconds: Int) throws -> Data {
+    try (0..<seconds).reduce(try MotionLog.headerBytes(header(id))) { try $0 + MotionLog.record(batch(1000 + $1)) }
+  }
+
+  private func take(_ data: Data, as name: String, deleted: Set<String> = []) throws -> WorkoutMotionStore.Taken {
     let url = folder.appendingPathComponent(UUID().uuidString)
     try data.write(to: url)
-    return url
+    return try WorkoutMotionStore.take(url, name: name, root: root, deleted: deleted)
   }
 
+  private func held(_ name: String) throws -> Data { try Data(contentsOf: root.appendingPathComponent(name)) }
+
   func testAWholeFileIsKeptAndConfirmed() throws {
-    let data = try motion(1000, seconds: 3)
-    let receipt = try WorkoutMotionStore.take(sent(data), name: name(1000), root: root)
-    XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(name(1000))), data)
-    XCTAssertTrue(receipt.covers(data, name: name(1000)))
-    XCTAssertEqual(WorkoutMotionReceipt(userInfo: receipt.userInfo), receipt)
+    let data = try motion(a, seconds: 3)
+    let taken = try take(data, as: name(a))
+    XCTAssertEqual(try held(name(a)), data)
+    XCTAssertFalse(taken.damaged)
+    XCTAssertTrue(taken.receipt.covers(data, name: name(a)))
+    XCTAssertEqual(WorkoutMotionReceipt(userInfo: taken.receipt.userInfo), taken.receipt)
     XCTAssertEqual(WorkoutMotionStore.totalBytes(root: root), data.count)
   }
 
   func testTheSameFileTwiceIsOneCopyConfirmedAgain() throws {
-    let data = try motion(1000, seconds: 3)
-    let first = try WorkoutMotionStore.take(sent(data), name: name(1000), root: root)
-    let second = try WorkoutMotionStore.take(sent(data), name: name(1000), root: root)
-    XCTAssertEqual(first, second)
-    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(1000)])
+    let data = try motion(a, seconds: 3)
+    XCTAssertEqual(try take(data, as: name(a)), try take(data, as: name(a)))
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(a)])
   }
 
-  func testACutOrDamagedFileIsNotTakenNorConfirmed() throws {
-    let data = try motion(1000, seconds: 3)
-    XCTAssertThrowsError(try WorkoutMotionStore.take(sent(data.dropLast(2)), name: name(1000), root: root))
-    var bent = data
+  /// Refused, a damaged file would stay on the watch and be sent again for ever.
+  func testADamagedFileIsKeptAsItCameAndConfirmed() throws {
+    let whole = try motion(a, seconds: 3)
+    var bent = whole
     bent[bent.count - 1] ^= 0xFF
-    XCTAssertThrowsError(try WorkoutMotionStore.take(sent(bent), name: name(1000), root: root))
-    XCTAssertEqual(WorkoutMotionStore.names(root: root), [])
+    for (index, data) in [whole.dropLast(2), bent, Data("not motion".utf8), Data()].map({ Data($0) }).enumerated() {
+      let id = String(repeating: "\(index)", count: 32)
+      let taken = try take(data, as: name(id))
+      XCTAssertTrue(taken.damaged)
+      XCTAssertEqual(try held(name(id)), data)
+      XCTAssertTrue(taken.receipt.covers(data, name: name(id)))
+      XCTAssertTrue(WorkoutMotionStore.isDamaged(name: name(id), root: root))
+    }
   }
 
-  func testALongerFileReplacesAShorterOneAndNeverTheOtherWay() throws {
-    let short = try motion(1000, seconds: 2)
-    let long = try motion(1000, seconds: 5)
-    _ = try WorkoutMotionStore.take(sent(short), name: name(1000), root: root)
-    _ = try WorkoutMotionStore.take(sent(long), name: name(1000), root: root)
-    XCTAssertThrowsError(try WorkoutMotionStore.take(sent(short), name: name(1000), root: root)) {
-      XCTAssertEqual($0 as? WorkoutMotionStore.Refused, .older)
-    }
-    XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(name(1000))), long)
+  func testALongerFileReplacesItsOwnBeginningAndNeverTheOtherWay() throws {
+    let short = try motion(a, seconds: 2)
+    let long = try motion(a, seconds: 5)
+    _ = try take(short, as: name(a))
+    _ = try take(long, as: name(a))
+    let again = try take(short, as: name(a))
+    XCTAssertEqual(try held(name(a)), long)
+    XCTAssertTrue(again.receipt.covers(short, name: name(a)))
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(a)])
+  }
+
+  /// Neither copy begins with the other, so neither may be lost.
+  func testACopyThatDiffersIsKeptBesideTheFirst() throws {
+    let first = try motion(a, seconds: 3)
+    var other = try motion(a, seconds: 5)
+    other[first.count - 1] ^= 0xFF
+    _ = try take(first, as: name(a))
+    let taken = try take(other, as: name(a))
+    _ = try take(other, as: name(a))
+    XCTAssertEqual(try held(name(a)), first)
+    XCTAssertTrue(taken.receipt.covers(other, name: name(a)))
+    let names = WorkoutMotionStore.names(root: root)
+    XCTAssertEqual(names.count, 2)
+    XCTAssertEqual(Set(try names.map { try held($0) }), [first, other])
   }
 
   /// The watch wrote more after the phone confirmed: that confirmation is not for the longer file.
   func testAReceiptCoversOnlyTheBytesItNames() throws {
-    let receipt = WorkoutMotionReceipt(name: name(1000), data: try motion(1000, seconds: 2))
-    XCTAssertFalse(receipt.covers(try motion(1000, seconds: 3), name: name(1000)))
-    XCTAssertFalse(receipt.covers(try motion(1000, seconds: 2), name: name(2000)))
+    let receipt = WorkoutMotionReceipt(name: name(a), data: try motion(a, seconds: 2))
+    XCTAssertFalse(receipt.covers(try motion(a, seconds: 3), name: name(a)))
+    XCTAssertFalse(receipt.covers(try motion(a, seconds: 2), name: name(b)))
   }
 
-  func testANameThatIsNotAMotionFileOrNotItsOwnIsRefused() throws {
-    let data = try motion(1000, seconds: 1)
-    for bad in ["../workout-1.eamotion", "workout-.eamotion", "workout-1/2.eamotion", "motion-1.json", ""] {
-      XCTAssertThrowsError(try WorkoutMotionStore.take(sent(data), name: bad, root: root), bad)
+  func testANameThatIsNotAMotionFileIsRefused() throws {
+    let data = try motion(a, seconds: 1)
+    for bad in [
+      "../\(name(a))", "workout-.eamotion", "workout-1.eamotion", "workout-\(a)/2.eamotion", "motion-1.json", "",
+    ] {
+      XCTAssertThrowsError(try take(data, as: bad), bad)
     }
-    XCTAssertThrowsError(try WorkoutMotionStore.take(sent(data), name: name(2000), root: root))
   }
 
   /// The watch must be told to let go, and the phone must not bring a deleted workout's motion back.
   func testALateFileOfADeletedWorkoutIsConfirmedAndNotKept() throws {
-    var deleted = WorkoutMotionStore.Deleted()
-    deleted.add(1000)
-    let data = try motion(1000, seconds: 2)
-    let receipt = try WorkoutMotionStore.take(sent(data), name: name(1000), root: root, deleted: deleted)
-    XCTAssertTrue(receipt.covers(data, name: name(1000)))
+    let data = try motion(a, seconds: 2)
+    let taken = try take(data, as: name(a), deleted: [a])
+    XCTAssertTrue(taken.receipt.covers(data, name: name(a)))
     XCTAssertEqual(WorkoutMotionStore.names(root: root), [])
   }
 
   /// A workout the phone simply has not heard of yet is not a deleted one.
   func testAnUnknownWorkoutsFileIsKept() throws {
-    var deleted = WorkoutMotionStore.Deleted()
-    deleted.add(1000)
-    _ = try WorkoutMotionStore.take(sent(motion(2000, seconds: 2)), name: name(2000), root: root, deleted: deleted)
-    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(2000)])
+    _ = try take(motion(b, seconds: 2), as: name(b), deleted: [a])
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(b)])
   }
 
-  func testASecondFileGoesWithItsWorkout() throws {
-    let second = name(1000).replacingOccurrences(of: ".eamotion", with: "-2.eamotion")
-    _ = try WorkoutMotionStore.take(sent(motion(1000, seconds: 1)), name: name(1000), root: root)
-    _ = try WorkoutMotionStore.take(sent(motion(1000, seconds: 2)), name: second, root: root)
-    XCTAssertEqual(WorkoutMotionStore.names(root: root).count, 2)
-    XCTAssertTrue(try WorkoutMotionStore.remove(workoutStart: 1000, root: root))
-    XCTAssertEqual(WorkoutMotionStore.names(root: root), [])
+  func testDeletingAWorkoutDeletesAllItsMotionAndNoOthers() throws {
+    let second = name(a).replacingOccurrences(of: ".eamotion", with: "-2.eamotion")
+    for file in [name(a), second, name(b)] { _ = try take(motion(a, seconds: 1), as: file) }
+    XCTAssertTrue(try WorkoutMotionStore.remove(id: a, root: root))
+    XCTAssertFalse(try WorkoutMotionStore.remove(id: a, root: root))
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(b)])
   }
 
-  func testDeletingAWorkoutDeletesOnlyItsOwnMotion() throws {
-    for start in [1000.0, 1000.5, 2000] {
-      _ = try WorkoutMotionStore.take(sent(motion(start, seconds: 1)), name: name(start), root: root)
-    }
-    XCTAssertTrue(try WorkoutMotionStore.remove(workoutStart: 1000, root: root))
-    XCTAssertFalse(try WorkoutMotionStore.remove(workoutStart: 1000, root: root))
-    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(1000.5), name(2000)])
+  // MARK: - A restart
+
+  func testARestartKeepsTheIDAndABadOneIsReplaced() {
+    let id = WorkoutMotionID.make()
+    XCTAssertTrue(WorkoutMotionID.isID(id))
+    XCTAssertEqual(WorkoutMotionID.recovered(kept: id), id)
+    XCTAssertNotEqual(WorkoutMotionID.recovered(kept: id), WorkoutMotionID.recovered(kept: nil))
+    XCTAssertTrue(WorkoutMotionID.isID(WorkoutMotionID.recovered(kept: "../x")))
+  }
+
+  /// Health can give a restarted app a different start time: the same id still means the same file.
+  func testARestartWithADifferentStartTimeGoesOnInTheSameFile() throws {
+    let url = folder.appendingPathComponent(name(a))
+    let first = try MotionLogWriter(url: url, header: header(a, start: 1000), freeBytes: { nil }, nowMicros: 0)
+    first.append(batch(1000))
+    first.close()
+    let again = try MotionLogWriter(
+      url: url, header: header(a, start: 1042), freeBytes: { nil }, nowMicros: 1_010_000_000)
+    again.append(batch(1010))
+    again.close()
+    XCTAssertEqual(try MotionLog.read(Data(contentsOf: url)).batches, [batch(1000), batch(1010)])
+    _ = try take(Data(contentsOf: url), as: name(a))
+    XCTAssertTrue(try WorkoutMotionStore.remove(id: a, root: root))
   }
 }

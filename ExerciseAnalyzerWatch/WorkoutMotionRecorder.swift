@@ -38,8 +38,15 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
       .appendingPathComponent("workout-motion", isDirectory: true)
   }
 
-  /// The workout started, or was taken up again after a restart (the same start: the same file goes on).
-  func start(workoutStart: Date) {
+  private static let idKey = "workoutMotionID"
+  /// The running workout's motion id, kept on disk so a restarted app goes on in the same file.
+  static var keptID: String? {
+    get { UserDefaults.standard.string(forKey: idKey) }
+    set { UserDefaults.standard.set(newValue, forKey: idKey) }
+  }
+
+  /// The workout started, or was taken up again after a restart (the same id: the same file goes on).
+  func start(id: String, workoutStart: Date) {
     guard Self.enabled else { return }
     let accelerometer = CMBatchedSensorManager.isAccelerometerSupported
     let motion = CMBatchedSensorManager.isDeviceMotionSupported
@@ -47,9 +54,9 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
       log("workout_motion_unavailable", [:])
       return
     }
-    let start = workoutStart.timeIntervalSince1970
     let header = MotionLogHeader(
-      workoutStart: start, accelerometerHz: accelerometer ? manager.accelerometerDataFrequency : 0,
+      workoutID: id, workoutStart: workoutStart.timeIntervalSince1970,
+      accelerometerHz: accelerometer ? manager.accelerometerDataFrequency : 0,
       deviceMotionHz: motion ? manager.deviceMotionDataFrequency : 0, source: "batched")
     // CoreMotion's times are seconds since boot.
     let bootToWall = Date().timeIntervalSince1970 - ProcessInfo.processInfo.systemUptime
@@ -59,7 +66,7 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
       let mine = run
       do {
         writer = try MotionLogWriter(
-          url: Self.folder.appendingPathComponent(MotionLog.fileName(workoutStart: start)), header: header,
+          url: Self.folder.appendingPathComponent(WorkoutMotionID.fileName(id)), header: header,
           freeBytes: Self.freeBytes, nowMicros: Int64(Date().timeIntervalSince1970 * 1_000_000))
       } catch {
         log("workout_motion_failed", ["where": "open", "message": "\(error)"])
@@ -102,16 +109,16 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
   }
 
   /// `discarding`: the workout was discarded, which the wrist confirmed: its own motion goes with it (099).
-  func stop(discarding start: Date? = nil) {
+  func stop(discarding id: String? = nil) {
     manager.stopAccelerometerUpdates()
     manager.stopDeviceMotionUpdates()
     queue.async { [self] in
       run += 1
-      if let start {
+      if let id {
         writer?.close()
         writer = nil
         do {
-          let gone = try WorkoutMotionStore.remove(workoutStart: start.timeIntervalSince1970, root: Self.folder)
+          let gone = try WorkoutMotionStore.remove(id: id, root: Self.folder)
           log("workout_motion_discarded", ["deleted": gone])
         } catch {
           log("workout_motion_failed", ["where": "discard", "message": "\(error)"])

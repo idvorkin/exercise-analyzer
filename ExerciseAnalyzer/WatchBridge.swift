@@ -367,26 +367,28 @@ extension WatchBridge: WCSessionDelegate {
 
   private nonisolated static let motionDeletedKey = "workoutMotionDeleted"
 
-  private nonisolated static var motionDeleted: WorkoutMotionStore.Deleted {
-    WorkoutMotionStore.Deleted(starts: UserDefaults.standard.array(forKey: motionDeletedKey) as? [Double] ?? [])
+  private nonisolated static var motionDeleted: [String] {
+    UserDefaults.standard.stringArray(forKey: motionDeletedKey) ?? []
   }
 
-  /// The workout that started then was deleted or discarded on this phone.
-  nonisolated static func markMotionDeleted(start: Double) {
-    var deleted = motionDeleted
-    deleted.add(start)
-    UserDefaults.standard.set(deleted.starts, forKey: motionDeletedKey)
+  /// The workout with this motion id was deleted or discarded on this phone; the newest 500 are kept. Only an actual
+  /// delete is listed: a workout the phone has not heard of yet is not one.
+  nonisolated static func markMotionDeleted(_ id: String) {
+    let ids = Array((motionDeleted.filter { $0 != id } + [id]).suffix(500))
+    UserDefaults.standard.set(ids, forKey: motionDeletedKey)
   }
 
-  /// Stores a whole file and tells the watch which bytes the phone holds; the watch keeps its copy until then. A file
-  /// that is cut, damaged or older than the one held is not confirmed.
+  /// Stores a file, damaged or not, and tells the watch which bytes the phone holds; the watch keeps its copy until
+  /// then.
   nonisolated private func takeWorkoutMotion(_ file: URL, name: String, session: WCSession) {
     let event: (String, [String: Any])
     do {
-      let receipt = try WorkoutMotionStore.take(
-        file, name: name, root: Self.workoutMotionRoot, deleted: Self.motionDeleted)
-      if session.activationState == .activated { session.transferUserInfo(receipt.userInfo) }
-      event = ("workout_motion_received", ["name": name, "bytes": receipt.bytes])
+      let taken = try WorkoutMotionStore.take(
+        file, name: name, root: Self.workoutMotionRoot, deleted: Set(Self.motionDeleted))
+      if session.activationState == .activated { session.transferUserInfo(taken.receipt.userInfo) }
+      event = (
+        "workout_motion_received", ["name": name, "bytes": taken.receipt.bytes, "damaged": taken.damaged]
+      )
     } catch {
       event = ("error", ["where": "workout_motion_received", "name": name, "message": "\(error)"])
     }

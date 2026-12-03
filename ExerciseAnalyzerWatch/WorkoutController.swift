@@ -147,12 +147,25 @@ final class WorkoutController: NSObject {
     }
   #endif
 
-  private func startWorkoutMotion(at start: Date) {
+  /// This workout's motion id, once any of its motion was recorded: on every message to the phone (099).
+  @ObservationIgnored private var motionID: String?
+
+  /// `recovered`: taken up after a restart, so the id kept at its start goes on.
+  private func startWorkoutMotion(at start: Date, recovered: Bool = false) {
     motionOn = WorkoutMotionRecorder.enabled && !light
+    motionID = recovered ? WorkoutMotionRecorder.keptID : nil
     var fields = WatchBattery.fields(motion: motionOn)
     fields.merge(WorkoutMotionRecorder.support) { $1 }
+    fields["recovered"] = recovered
     log("workout_battery_start", fields)
-    if motionOn { workoutMotion.start(workoutStart: start) }
+    if motionOn {
+      let id = WorkoutMotionID.recovered(kept: motionID)
+      motionID = id
+      WorkoutMotionRecorder.keptID = id
+      workoutMotion.start(id: id, workoutStart: start)
+    } else if !recovered {
+      WorkoutMotionRecorder.keptID = nil
+    }
   }
 
   private func stopWorkoutMotion() {
@@ -162,12 +175,14 @@ final class WorkoutController: NSObject {
     var fields = WatchBattery.fields(motion: motionOn)
     fields["seconds"] = startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
     log("workout_battery_end", fields)
-    if discarding, let startedAt, WorkoutMotionRecorder.enabled {
-      workoutMotion.stop(discarding: startedAt)
+    if discarding, let motionID {
+      workoutMotion.stop(discarding: motionID)
     } else if motionOn {
       workoutMotion.stop()
     }
     motionOn = false
+    motionID = nil
+    WorkoutMotionRecorder.keptID = nil
   }
 
   private let store = HKHealthStore()
@@ -468,8 +483,9 @@ final class WorkoutController: NSObject {
         startFields["sets"] = carried.sets
       }
       log("workout_start", startFields)
-      sendWire()
+      // Before the first message, which carries the motion id.
       startWorkoutMotion(at: start)
+      sendWire()
     } catch {
       phase = .none
       session = nil
@@ -555,9 +571,9 @@ final class WorkoutController: NSObject {
             "state": session.state.rawValue, "seconds": Int(Date().timeIntervalSince(start)), "sets": tally.sets,
             "reps": tally.reps, "kind": self.kind.rawValue, "light": self.light,
           ])
+        self.startWorkoutMotion(at: start, recovered: true)
         self.onRecovered?()
         self.sendWire()
-        self.startWorkoutMotion(at: start)
       }
     }
   }
@@ -868,6 +884,7 @@ final class WorkoutController: NSObject {
       heartRateMax: heartRateMax, sets: sets, reps: reps)
     // Strength stays nil on the wire, as before #333.
     if kind != .strength { wire.kind = kind }
+    wire.motionID = motionID
     wire.machine = machine
     wire.machineAt = machineAt?.timeIntervalSince1970
     return wire

@@ -48,7 +48,7 @@ public final class MotionLogWriter {
     var old: [MotionStream: Int64] = [:]
     while whole == nil, fm.fileExists(atPath: target.path) {
       let (walk, last) = try MotionLog.resume(Data(contentsOf: target, options: .mappedIfSafe))
-      guard abs(walk.header.workoutStart - header.workoutStart) < 2 else { throw MotionLogError.badHeader }
+      guard walk.header.workoutID == header.workoutID else { throw MotionLogError.badHeader }
       header.workoutStart = walk.header.workoutStart
       old.merge(last, uniquingKeysWith: max)
       if walk.tail == .damaged {
@@ -146,11 +146,7 @@ public final class MotionLogWriter {
 }
 
 extension MotionLog {
-  public static func fileName(workoutStart: Double) -> String {
-    "workout-\(Int((workoutStart * 1000).rounded())).eamotion"
-  }
-
-  /// `workout-<ms>.eamotion` continues in `workout-<ms>-2.eamotion`, then `-3` and so on.
+  /// `workout-<id>.eamotion` continues in `workout-<id>-2.eamotion`, then `-3` and so on.
   static func part(_ number: Int, of url: URL) -> URL {
     let name = url.deletingPathExtension().lastPathComponent
     return url.deletingLastPathComponent().appendingPathComponent("\(name)-\(number).\(url.pathExtension)")

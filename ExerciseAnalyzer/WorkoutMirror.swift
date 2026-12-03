@@ -329,7 +329,7 @@ final class WorkoutMirror: NSObject {
           part.id, isDirectory: true))
     }
     // Each part's own motion file (099), never another workout's.
-    for part in parts where part.device == nil { forgetMotion(of: part.start) }
+    for part in parts where part.device == nil { forgetMotion(part.motionID) }
     do {
       try index.save(root: root)
     } catch {
@@ -380,10 +380,11 @@ final class WorkoutMirror: NSObject {
   }
 
   /// A workout deleted or discarded here: its own motion goes, and a file of it still on its way is not kept (099).
-  private func forgetMotion(of start: Date) {
-    WatchBridge.markMotionDeleted(start: start.timeIntervalSince1970)
+  private func forgetMotion(_ id: String?) {
+    guard let id else { return }
+    WatchBridge.markMotionDeleted(id)
     do {
-      try WorkoutMotionStore.remove(workoutStart: start.timeIntervalSince1970, root: WatchBridge.workoutMotionRoot)
+      try WorkoutMotionStore.remove(id: id, root: WatchBridge.workoutMotionRoot)
     } catch {
       onEvent?("error", ["where": "workout_motion_delete", "message": "\(error)"])
     }
@@ -911,7 +912,7 @@ final class WorkoutMirror: NSObject {
     let old = id.flatMap { id in index.workouts.first { $0.id == id } }
     let stamp = max(Date(), (old?.changedAt ?? .distantPast).addingTimeInterval(0.001))
     if live.discarded {
-      forgetMotion(of: live.startDate)
+      forgetMotion(live.motionID)
       if let id, let old {
         // The Cockpit may hold it from its live events: it goes there marked discarded (ea-a6d).
         onRemoved?([old], index.workouts, keptHeartRate(of: [old], before: index), false)
@@ -935,6 +936,7 @@ final class WorkoutMirror: NSObject {
       heartRateMax: kept?.peak(from: live.startDate, to: date) ?? live.heartRateMax,
       sets: live.sets, reps: live.reps)
     workout.kind = live.kind
+    workout.motionID = live.motionID
     if let id {
       // A row deleted here in the meantime stays deleted.
       guard let i = index.workouts.firstIndex(where: { $0.id == id }) else { return nil }

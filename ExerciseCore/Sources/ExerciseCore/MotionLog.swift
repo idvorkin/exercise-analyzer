@@ -49,14 +49,17 @@ public struct MotionGap: Codable, Equatable, Sendable {
 
 /// What the file says of itself: whose workout it is and how it was asked for.
 public struct MotionLogHeader: Codable, Equatable, Sendable {
-  /// The workout's start on the wrist, seconds since 1970: the key the phone matches its workout by.
+  /// The id the watch gave the workout (`WorkoutMotionID`): what ties a file to its workout.
+  public var workoutID: String
+  /// The workout's start on the wrist, seconds since 1970: for reading, never for matching.
   public var workoutStart: Double
   public var accelerometerHz: Int
   public var deviceMotionHz: Int
   /// "batched" or "standard": which of Apple's two sensor services gave the samples.
   public var source: String
 
-  public init(workoutStart: Double, accelerometerHz: Int, deviceMotionHz: Int, source: String) {
+  public init(workoutID: String, workoutStart: Double, accelerometerHz: Int, deviceMotionHz: Int, source: String) {
+    self.workoutID = workoutID
     self.workoutStart = workoutStart
     self.accelerometerHz = accelerometerHz
     self.deviceMotionHz = deviceMotionHz
@@ -94,7 +97,9 @@ public enum MotionLog {
   // MARK: - Writing
 
   public static func headerBytes(_ header: MotionLogHeader) throws -> Data {
-    let json = try JSONEncoder().encode(header)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys  // the same header is always the same bytes
+    let json = try encoder.encode(header)
     var out = Data(magic)
     out.append(version)
     append(UInt32(json.count), to: &out)
