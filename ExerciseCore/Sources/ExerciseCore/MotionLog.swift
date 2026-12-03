@@ -243,7 +243,7 @@ public enum MotionLog {
     for shift in stride(from: 0, to: 32, by: 8) { out.append(UInt8(truncatingIfNeeded: value >> UInt32(shift))) }
   }
 
-  private static func uint32(_ bytes: [UInt8], _ at: Int) -> UInt32? {
+  static func uint32(_ bytes: [UInt8], _ at: Int) -> UInt32? {
     guard at + 4 <= bytes.count else { return nil }
     return (0..<4).reduce(0) { $0 | UInt32(bytes[at + $1]) << UInt32(8 * $1) }
   }
