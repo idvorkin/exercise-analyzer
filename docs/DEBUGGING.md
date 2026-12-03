@@ -18,7 +18,7 @@ phone to a closed issue. The test rungs are in [TESTING.md](TESTING.md); the ana
   even when zero (#72).
 
 ```bash
-just pull-logs                  # phone → ~/tmp/agent/swing-logs/ (logs/, bugs.jsonl, bugs/<stamp>/ images)
+just pull-logs                  # every reachable phone and iPad → ~/tmp/agent/swing-logs/phone/ (ipad/): logs/, bugs.jsonl, bugs/<stamp>/ images, crashes/
 just pull-logs-sim              # simulator → ~/tmp/agent/swing-logs/sim/
 just log-summary <file.jsonl>   # everything except per-frame events, plus the frame count
 jq -c 'select(.type!="frame")' <file>                         # the same, raw
@@ -28,7 +28,8 @@ jq -c 'select(.type=="watch_heartbeat" and .gap_ms > 2500)' <file>   # every hol
 ```
 
 `pull-logs` copies with `devicectl`; "No provider was found" lines are noise, and "socket was closed unexpectedly"
-means the phone was busy or locked, so run it again. The current session's file is copied as it stands.
+means the phone was busy or locked, so run it again. An unreachable device is named but is not a failure: the log
+list printed below it is then from an earlier pull. The current session's file is copied as it stands.
 
 ## Event catalogue
 
@@ -116,23 +117,23 @@ the numbers, then fix. Never ship a second guessed fix. Examples that paid off: 
    `bug_delivery_queued`, `bug_delivery_uploading`, `bug_delivery_uploaded`, `bug_delivery_retry` (with the
    backoff), `bug_delivery_pending` (evidence missing or oversized, left to the device pull) and
    `bug_delivery_stopped` (a permanent error; needs attention).
-3. **Monitor while Igor tests**: arm `scripts/bugs-monitor.sh` as a persistent `Monitor`. It tails the inbox and
+3. **Monitor while Igor tests**: arm `just bugs-monitor` (BugKit's `inbox-monitor.sh`, bug-kit #159) as a persistent `Monitor`. It tails the inbox and
    prints one line per issue the listener filed for this app (`filed <kind> <device> <issue url> <note>`), and it
    watches the listener itself: `listener_stale <age>` when `status.json` shows no poll started or completed for
    three intervals, `listener_missing` when there is no status at all, `listener_error <text>` when its last poll failed
-   (`last_error` in `status.json`), `listener_ok` when it is back, so a dead or failing listener is not silence.
+   (`last_error` in `status.json`; reaching no device is not an error), `listener_ok` when it is back, so a dead or failing listener is not silence.
    It keeps the count of inbox lines it has read in `monitor-exercise-analyzer.lines` next to the inbox, so a
    re-arm first prints what was filed while no monitor ran; with no count yet it starts at the end, and an inbox
    shorter than the count is read from the top.
 
    ```
-   Monitor(command: "scripts/bugs-monitor.sh", description: "issues the bug-kit listener filed for this app", persistent: true)
+   Monitor(command: "just bugs-monitor", description: "issues the bug-kit listener filed for this app", persistent: true)
    ```
 
    `just bugs-check` (BugKit's `pull-reports.sh --check exercise-analyzer`: one stable line per report on a device
    that has no issue yet, exit 1 when there are any, 0 when clean, 2 when the issue lookup failed) is the manual
    cross-check that the listener is keeping up, not the trigger to file. For the report's session log:
-   `just pull-logs` (`DEVICE=<iPad udid> just pull-logs` for the iPad), or read the copy under the listener's
+   `just pull-logs` (one pull covers the iPhone and the iPad), or read the copy under the listener's
    `dir`.
 4. **Before fixing**: find or write the story in [stories/](stories/README.md) that the report belongs to (a bug gets an
    `Issues:` line, a request becomes a story). Then open the report's log at its `session_t_ms` and read what the
@@ -215,7 +216,7 @@ MetricKit can take days on a development build, so the app also keeps its own la
 exception, `exception-<epoch>.txt` with the exception's name, reason and symbolized stack (#87; the 2026-09-13
 crash was an AVFCapture exception whose reason the signal file could not carry). Each is announced once as
 `crash_report` (kind signal or exception) and renamed `.reported.txt`.
-`just pull-logs` copies the folder; `just symbolicate ~/tmp/agent/swing-logs/crashes/<stamp>.json` runs BugKit's
+`just pull-logs` copies the folder; `just symbolicate ~/tmp/agent/swing-logs/phone/crashes/<stamp>.json` runs BugKit's
 `symbolicate.sh` (bug-kit PR #10) over the dSYMs of the last `just build-device`, by UUID. A Debug build's code is
 `ExerciseAnalyzer.debug.dylib` inside the .app (the main binary is a stub), which is what the payload names, so
 Debug builds make dSYMs too (`DEBUG_INFORMATION_FORMAT = dwarf-with-dsym` at the project level: one for the stub,

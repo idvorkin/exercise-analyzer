@@ -10,5 +10,5 @@ xcuserdata/
 # Agent worktrees
 .claude/worktrees/
 
-# The App Store Connect key's ids and path for scripts/asc-key.sh (never committed; the .p8 lives outside the repo)
+# The App Store Connect key's ids and path for BugKit's asc-key.sh (never committed; the .p8 lives outside the repo)
 scripts/asc-key.local

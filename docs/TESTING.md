@@ -48,12 +48,8 @@ make the failing count fail in `swift test`, fix, then ship.
 ## Rung 1: host tests
 
 Package: [`ExerciseCore`](../ExerciseCore). `cd ExerciseCore && swift test` runs the package tests. `just test`
-also runs the release self-tests before XCTest:
-
-- [`scripts/test-ipa-has-model.sh`](../scripts/test-ipa-has-model.sh) checks the IPA model guard.
-- [`scripts/test-asc-key.sh`](../scripts/test-asc-key.sh) checks App Store Connect key loading under `/bin/bash` 3.2.
-- [`scripts/test-build-numbers.sh`](../scripts/test-build-numbers.sh) checks the build-number stamp (the placeholder 1 becomes the commit count, an explicit value wins, a shallow clone keeps 1) and the OTA
-  bundle check (every bundle has a number, they all match, and it is not 1) on a temporary Git repository and fake app bundles.
+runs the same. The release scripts (`just ota`, the App Store Connect key, the build-number stamp and the package's
+bundle check) are BugKit's since 0.3.22 (bug-kit #160), and their self-tests run in bug-kit's CI.
 
 **Fixtures** are compact pose tracks in
 [`ExerciseCore/Tests/ExerciseCoreTests/Fixtures/`](../ExerciseCore/Tests/ExerciseCoreTests/Fixtures/):
@@ -332,6 +328,6 @@ session state, and bug reports. `just log-summary <file>` prints everything exce
 
 Shake the phone → `bug_report` event + `Documents/bugs.jsonl` → the bug-kit listener (always on, every five
 minutes) files each new report as a GitHub issue once (marker `<!-- bug:<reported_at> -->`) and appends a line to
-`~/tmp/agent/bugs/inbox.jsonl`, which `scripts/bugs-monitor.sh` tails → analysis and evidence go on the issue as a
+`~/tmp/agent/bugs/inbox.jsonl`, which `just bugs-monitor` tails → analysis and evidence go on the issue as a
 comment → one commit per issue, verified on the right rung → the issue closes when the fix merges to main, with a
 comment naming the merge commit and any device check still pending as "to verify on device".

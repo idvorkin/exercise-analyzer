@@ -6,10 +6,10 @@
 # files; https://github.com/idvorkin/bug-kit) and this app's older one (clip, exercise, playhead at the top level).
 # The screenshot and the playhead frame are named by their path on the Mac, never uploaded: the repo is public and a
 # screenshot can show anything (BugKit principle 13; the gist hosting of #24 is gone).
-# Usage: scripts/file-bugs.sh [path/to/bugs.jsonl]   (default: ~/tmp/agent/swing-logs/bugs.jsonl, see `just pull-logs`)
+# Usage: scripts/file-bugs.sh [path/to/bugs.jsonl]   (default: ~/tmp/agent/swing-logs/phone/bugs.jsonl, see `just pull-logs`)
 set -euo pipefail
 REPO="${REPO:-idvorkin/exercise-analyzer}"
-BUGS="${1:-$HOME/tmp/agent/swing-logs/bugs.jsonl}"
+BUGS="${1:-$HOME/tmp/agent/swing-logs/phone/bugs.jsonl}"
 [ -f "$BUGS" ] || { echo "no bug file at $BUGS" >&2; exit 1; }
 PULLED=$(dirname "$BUGS")
 
