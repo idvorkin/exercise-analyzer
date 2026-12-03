@@ -1376,7 +1376,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Then:** what was written is kept, recording goes on under the same workout's id, and the time between is marked as a gap
 
 - **Scenario:** The file was damaged
-- **Given:** the watch app stopped and the motion file is damaged anywhere (a record's contents or its length), not just a half-written last record
+- **Given:** the watch app stopped and the motion file is damaged anywhere (its header, a record's contents or a record's length), not just a half-written last record
 - **When:** it takes the same workout up again
 - **Then:** that file is left exactly as it is, and the rest of the workout goes in a second file beside it (then a third, if that one is damaged too)
 

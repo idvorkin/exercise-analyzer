@@ -144,6 +144,35 @@ final class MotionLogWriterTests: XCTestCase {
     }
   }
 
+  /// One changed byte (the magic, the version, the length, the JSON), an empty file, and a file cut inside its header.
+  func testAFileWithADamagedHeaderIsLeftAloneAndTheWorkoutGoesOn() throws {
+    let damages: [(String, (inout Data) -> Void)] = [
+      ("magic", { $0[0] ^= 0xFF }), ("version", { $0[4] ^= 0xFF }), ("length", { $0[5] ^= 0xFF }),
+      ("json", { $0[12] ^= 0xFF }), ("empty", { $0 = Data() }), ("cut", { $0 = $0.prefix(30) }),
+    ]
+    for (name, damage) in damages {
+      try? FileManager.default.removeItem(at: folder)
+      let first = try writer()
+      first.append(batch(1000))
+      first.close()
+      var before = try Data(contentsOf: url)
+      damage(&before)
+      try before.write(to: url)
+      for second: Int64 in [1010, 1012] {
+        let again = try writer(now: second * 1_000_000)
+        XCTAssertEqual(again.url.lastPathComponent, "workout-2.eamotion", name)
+        again.append(batch(second))
+        again.close()
+      }
+      XCTAssertEqual(try Data(contentsOf: url), before, name)
+      let rest = try MotionLog.read(Data(contentsOf: part(2)))
+      XCTAssertEqual(rest.header, header, name)
+      XCTAssertEqual(rest.batches, [batch(1010), batch(1012)], name)
+      XCTAssertEqual(
+        rest.gaps.first, MotionGap(startMicros: 1_000_000_000, endMicros: 1_010_000_000, reason: "restarted"), name)
+    }
+  }
+
   func testAnUndamagedContinuationIsTakenUpAgainAndADamagedOneMovesOn() throws {
     let first = try damageLength([0xFF, 0xFF, 0xFF, 0xFF], ofRecord: 0, seconds: 1000...1001, in: url)
     let second = try damageLength([0, 0, 0x30, 0], ofRecord: 1, seconds: 1003...1006, in: part(2))
