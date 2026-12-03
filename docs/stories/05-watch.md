@@ -1403,7 +1403,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** a workout ends
 - **Then:** the log has the watch's battery at its start and end, its length, the watch model, whether it has the fast sensors, and whether motion was on
 
-- **Scenario:** The overlap check (not built)
+- **Scenario:** The overlap check (debug builds only; built, not run on a watch)
 - **Given:** a workout runs, motion recording is off, and no set is being recorded
 - **When:** I start the check
 - **Then:** for 10 s each it runs the normal motion sensor alone, the fast ones alone, then both, keeps no samples, and logs the rate each delivered; a set that starts stops the check first, and only then starts its own recording
@@ -1417,7 +1417,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; Discard, and a file that arrives after its workout was deleted, not built; never run on a watch and phone
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `4a5decb`; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files
@@ -1459,7 +1459,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 100:
 
 - **Summary:** I can turn motion recording off
-- **Status:** the switch on the watch and the total size in Settings are written and build (ea-w8o), not run; off at first until the overlap check has run on a real watch
+- **Status:** the switch on the watch and the total size in Settings are written and build (ea-w8o), not run; the switch is in debug builds only (`4a5decb`), and a normal build cannot record, until the overlap check has passed on a real watch
 
 #### Use Case:
 - **As a** lifter watching the battery
