@@ -183,8 +183,9 @@ Each check waits for its event in a new launch log, so a slow startup cannot reu
 The trim check reads the trimmed file itself with ffprobe (below), not the player's frame events.
 
 A fresh checkout or worktree needs `just model` before any app build: the `.mlpackage` binaries are gitignored
-downloads, and a build without them launches with no predictor — one `model_missing` event, then silence until
-every check times out (2026-09-13).
+downloads. Without the pose model a device build fails (story 089, `scripts/check-pose-model.sh`). A simulator build
+still succeeds, but the app launches with no predictor: one `model_missing` event, then silence until every check
+times out (2026-09-13).
 
 `just run-sim [clip]` builds, installs and launches the app on the simulator for a look by hand (the clip, if
 given, loads through `SWING_VIDEO`). The simulator cannot be tapped from a script, so the app has **launch hooks**
