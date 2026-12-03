@@ -1346,7 +1346,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 098:
 
 - **Summary:** The watch records all my wrist's motion for the whole workout
-- **Status:** not implemented (ea-w8o); the file format alone is in `2c90ff9`, verified on the host
+- **Status:** not implemented (ea-w8o); the file format `2c90ff9` and its writer `32a0fb1` verified on the host, nothing records yet
 - **Why:** Igor, 2026-12-03 (via Larry): "Yeah, let's record all the motion sensors on the watch."
 
 #### Use Case:
@@ -1384,7 +1384,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** motion is recorded, sent or deleted
 - **Then:** the log has only sizes, times, rates and errors, never samples
 
-- **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Not decided: whether calls and walks started from Live heart rate record motion (proposed: no, as 076).
+- **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Calls and walks started from Live heart rate record no motion (Larry, 2026-12-03; Igor may change it). Each workout's log has the watch's battery at start and end, its length, and whether motion was on. The recorder stays off until 099 and 100 are built. The watch without the fast sensors is not built: it has to share the one motion service 076 uses.
 
 - **Issues:** ea-w8o
 
@@ -1426,7 +1426,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** I delete the workout
 - **Then:** its motion file is deleted too
 
-- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. Not decided: how long the phone keeps files (proposed: until the workout is deleted, with the total size shown).
+- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion file.
 
 - **Issues:** ea-w8o
 

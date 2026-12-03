@@ -213,7 +213,8 @@ public enum MotionLog {
   private static func batch(_ stream: MotionStream, _ raw: [UInt8]) -> MotionBatch? {
     var at = 0
     // Every sample takes at least a byte a column and one for its time: a larger count is not believed.
-    guard let wide = readVarint(raw, &at), wide > 0, wide <= UInt64(raw.count / (stream.columns + 1)) else { return nil }
+    let most = UInt64(raw.count / (stream.columns + 1))
+    guard let wide = readVarint(raw, &at), wide > 0, wide <= most else { return nil }
     let count = Int(wide)
     var times = [Int64](repeating: 0, count: count)
     var last: Int64 = 0
