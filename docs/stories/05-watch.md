@@ -1346,7 +1346,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 098:
 
 - **Summary:** The watch records all my wrist's motion for the whole workout
-- **Status:** not implemented (ea-w8o); the file format `2c90ff9` and its writer `32a0fb1` verified on the host, nothing records yet
+- **Status:** not implemented (ea-w8o); the file format `2c90ff9` and its writer `32a0fb1`, damaged files kept and gaps marked per sensor `78e28a0`, verified on the host, nothing records yet
 - **Why:** Igor, 2026-12-03 (via Larry): "Yeah, let's record all the motion sensors on the watch."
 
 #### Use Case:
