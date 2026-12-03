@@ -27,6 +27,7 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
   /// A workout ended stops its own late batches from reaching the next one's file.
   private var run = 0
   private var errorsLogged = 0
+  private var report: (@MainActor @Sendable (Report) -> Void)?
   private let log: @Sendable (String, [String: Any]) -> Void
 
   init(log: @escaping @Sendable (String, [String: Any]) -> Void) {
@@ -45,14 +46,25 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
     set { UserDefaults.standard.set(newValue, forKey: idKey) }
   }
 
-  /// The workout started, or was taken up again after a restart (the same id: the same file goes on).
-  func start(id: String, workoutStart: Date) {
-    guard Self.enabled else { return }
+  static func hasFile(id: String) -> Bool {
+    FileManager.default.fileExists(atPath: folder.appendingPathComponent(WorkoutMotionID.fileName(id)).path)
+  }
+
+  enum Report: Sendable {
+    case opened, openFailed
+    /// Recording stopped by itself before the workout's end.
+    case stopped
+  }
+
+  /// The workout started, or was taken up again after a restart (the same id: the same file goes on). False when
+  /// this watch cannot record; `report` says what came of it otherwise.
+  func start(id: String, workoutStart: Date, report: @escaping @MainActor @Sendable (Report) -> Void) -> Bool {
+    guard Self.enabled else { return false }
     let accelerometer = CMBatchedSensorManager.isAccelerometerSupported
     let motion = CMBatchedSensorManager.isDeviceMotionSupported
     guard accelerometer || motion else {
       log("workout_motion_unavailable", [:])
-      return
+      return false
     }
     let header = MotionLogHeader(
       workoutID: id, workoutStart: workoutStart.timeIntervalSince1970,
@@ -70,8 +82,11 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
           freeBytes: Self.freeBytes, nowMicros: Int64(Date().timeIntervalSince1970 * 1_000_000))
       } catch {
         log("workout_motion_failed", ["where": "open", "message": "\(error)"])
+        Task { @MainActor in report(.openFailed) }
         return
       }
+      self.report = report
+      Task { @MainActor in report(.opened) }
       log("workout_motion_start", ["accelerometer_hz": header.accelerometerHz, "motion_hz": header.deviceMotionHz])
       if accelerometer {
         manager.startAccelerometerUpdates { [weak self] batch, error in
@@ -106,14 +121,26 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
         }
       }
     }
+    return true
+  }
+
+  /// Nothing more is recorded; the file stays open until `stop`.
+  func halt() {
+    queue.async { [self] in stopSensors() }
+  }
+
+  private func stopSensors() {
+    run += 1
+    manager.stopAccelerometerUpdates()
+    manager.stopDeviceMotionUpdates()
   }
 
   /// `discarding`: the workout was discarded, which the wrist confirmed: its own motion goes with it (099).
-  func stop(discarding id: String? = nil) {
-    manager.stopAccelerometerUpdates()
-    manager.stopDeviceMotionUpdates()
+  /// `closed`: the file is whole and may be sent.
+  func stop(discarding id: String? = nil, closed: @escaping @MainActor @Sendable () -> Void) {
     queue.async { [self] in
-      run += 1
+      stopSensors()
+      report = nil
       if let id {
         writer?.close()
         writer = nil
@@ -125,18 +152,18 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
         }
         return
       }
-      guard let writer else { return }
-      let state = "\(writer.state)"
-      writer.close()
-      log(
-        "workout_motion_end",
-        [
-          "bytes": writer.bytes, "gaps": writer.gaps, "accelerometer": writer.samples[.accelerometer] ?? 0,
-          "device_motion": writer.samples[.deviceMotion] ?? 0, "state": state,
-        ])
-      self.writer = nil
-      let sent = WorkoutMotionSender.sendWaiting()
-      if sent > 0 { log("workout_motion_sending", ["files": sent]) }
+      if let writer {
+        let state = "\(writer.state)"
+        writer.close()
+        log(
+          "workout_motion_end",
+          [
+            "bytes": writer.bytes, "gaps": writer.gaps, "accelerometer": writer.samples[.accelerometer] ?? 0,
+            "device_motion": writer.samples[.deviceMotion] ?? 0, "state": state,
+          ])
+        self.writer = nil
+      }
+      Task { @MainActor in closed() }
     }
   }
 
@@ -157,8 +184,8 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
       writer.append(batch)
       guard writer.state != .writing else { return }
       log("workout_motion_failed", ["where": "write", "message": "\(writer.state)"])
-      manager.stopAccelerometerUpdates()
-      manager.stopDeviceMotionUpdates()
+      stopSensors()
+      if let report { Task { @MainActor in report(.stopped) } }
     }
   }
 

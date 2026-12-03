@@ -7,32 +7,44 @@ import ExerciseCore
 import Foundation
 import WatchConnectivity
 
+@MainActor
 enum WorkoutMotionSender {
   /// A file not confirmed after this long is sent again.
   private static let retryAfter: TimeInterval = 3600
   private static let sentKey = "workoutMotionSentAt"
 
-  /// Queues every file not on its way and not sent in the last hour. How many. A file still being written may go too:
-  /// the phone keeps its whole records, its receipt cannot cover the longer file, and the full one replaces it later.
-  @discardableResult
+  /// Queues every file not on its way and not sent, at this size, in the last hour. How many. Never called while a
+  /// workout runs or may still be recovered: an unfinished file must not go.
   static func sendWaiting(now: Date = Date()) -> Int {
     let session = WCSession.default
     guard session.activationState == .activated else { return 0 }
     let root = WorkoutMotionRecorder.folder
     let underway = Set(session.outstandingFileTransfers.map { $0.file.fileURL.lastPathComponent })
-    var sentAt = UserDefaults.standard.dictionary(forKey: sentKey) as? [String: Double] ?? [:]
     let names = WorkoutMotionStore.names(root: root)
-    sentAt = sentAt.filter { names.contains($0.key) }
+    var marks = sentMarks.filter { names.contains($0.key) }
     var count = 0
     for name in names where !underway.contains(name) {
-      if let last = sentAt[name], now.timeIntervalSince1970 - last < retryAfter { continue }
-      session.transferFile(
-        root.appendingPathComponent(name), metadata: [WorkoutMotionReceipt.transferKey: name])
-      sentAt[name] = now.timeIntervalSince1970
+      let url = root.appendingPathComponent(name)
+      let size = Double((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+      if let mark = marks[name], mark["size"] == size, let at = mark["at"], now.timeIntervalSince1970 - at < retryAfter {
+        continue
+      }
+      session.transferFile(url, metadata: [WorkoutMotionReceipt.transferKey: name])
+      marks[name] = ["at": now.timeIntervalSince1970, "size": size]
       count += 1
     }
-    UserDefaults.standard.set(sentAt, forKey: sentKey)
+    sentMarks = marks
     return count
+  }
+
+  /// The transfer failed: the next look sends the file again.
+  static func failed(name: String) {
+    sentMarks[name] = nil
+  }
+
+  private static var sentMarks: [String: [String: Double]] {
+    get { UserDefaults.standard.dictionary(forKey: sentKey) as? [String: [String: Double]] ?? [:] }
+    set { UserDefaults.standard.set(newValue, forKey: sentKey) }
   }
 
   /// The phone's receipt: the watch's copy goes only when it is the same bytes. True when it went.

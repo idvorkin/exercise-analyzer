@@ -114,13 +114,6 @@ public enum WorkoutMotionStore {
     return read.damaged > 0 || read.truncated || read.header.workoutID != id
   }
 
-  public static func isDamaged(name: String, root: URL) -> Bool {
-    guard let id = id(of: name), let data = try? Data(contentsOf: root.appendingPathComponent(name)) else {
-      return true
-    }
-    return isDamaged(data, id: id)
-  }
-
   /// Deletes the motion of the workout with this id, and no other's. True when there was any.
   @discardableResult
   public static func remove(id: String, root: URL) throws -> Bool {

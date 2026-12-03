@@ -72,7 +72,6 @@ final class WorkoutMotionStoreTests: XCTestCase {
       XCTAssertTrue(taken.damaged)
       XCTAssertEqual(try held(name(id)), data)
       XCTAssertTrue(taken.receipt.covers(data, name: name(id)))
-      XCTAssertTrue(WorkoutMotionStore.isDamaged(name: name(id), root: root))
     }
   }
 

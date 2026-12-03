@@ -443,6 +443,7 @@ struct WatchContentView: View {
       }
       .tint(.green)
       #if DEBUG
+        Toggle("Record motion", isOn: Bindable(workout).recordMotion).font(.caption)
         Button("Check motion sensors") { workout.checkOverlap() }.disabled(!workout.canCheckOverlap)
         if let result = workout.overlapResult { Text(result).font(.caption).multilineTextAlignment(.center) }
       #endif

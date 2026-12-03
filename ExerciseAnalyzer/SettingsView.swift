@@ -16,7 +16,9 @@ struct SettingsView: View {
   private static let updatesStandIn = WorkoutEventWire.cockpitOverride(
     environment: ProcessInfo.processInfo.environment)
   @Environment(\.dismiss) private var dismiss
-  @State private var motionBytes = 0
+  #if DEBUG
+    @State private var motionBytes = 0
+  #endif
 
   var body: some View {
     NavigationStack {
@@ -64,16 +66,18 @@ struct SettingsView: View {
             "Finds the bell on a swing or get-up for its dot and colour; the pass over a video takes about twice as long."
           )
         }
-        // Story 100: what the watch's workout motion takes up here; it is turned on and off on the watch.
-        Section {
-          LabeledContent {
-            Text(motionBytes.formatted(.byteCount(style: .file)))
-          } label: {
-            Label("Watch motion", systemImage: "applewatch.radiowaves.left.and.right")
+        #if DEBUG
+          // Story 100: what the watch's workout motion takes up here; it is turned on and off on the watch.
+          Section {
+            LabeledContent {
+              Text(motionBytes.formatted(.byteCount(style: .file)))
+            } label: {
+              Label("Watch motion", systemImage: "applewatch.radiowaves.left.and.right")
+            }
+          } footer: {
+            Text("Kept until you delete the workout. Turn recording on or off in the watch app.")
           }
-        } footer: {
-          Text("Kept until you delete the workout. Turn recording on or off in the watch app.")
-        }
+        #endif
         // Story 095: this build against the Cockpit's over-the-air builds (BugKit 0.3.20, bug-kit #151). Reading the
         // list sends nothing, so a simulator reads the live Cockpit too unless SWING_COCKPIT_URL names a stand-in.
         Section {
@@ -87,7 +91,9 @@ struct SettingsView: View {
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-      .task { motionBytes = WorkoutMotionStore.totalBytes(root: WatchBridge.workoutMotionRoot) }
+      #if DEBUG
+        .task { motionBytes = WorkoutMotionStore.totalBytes(root: WatchBridge.workoutMotionRoot) }
+      #endif
     }
   }
 }

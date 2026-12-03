@@ -12,21 +12,15 @@
 
   @MainActor
   final class MotionOverlapCheck {
-    /// Samples a sensor gave and when, counted off the main actor.
+    /// One turn's samples, counted off the main actor; a batch that comes after its turn changes no other's.
     private final class Counter: @unchecked Sendable {
       private let lock = NSLock()
       private var counts: [String: Int] = [:]
       private var failure = ""
       func add(_ count: Int, to name: String) { lock.withLock { counts[name, default: 0] += count } }
       func failed(_ error: any Error) { lock.withLock { failure = "\(error)" } }
-      func take() -> ([String: Int], String) {
-        lock.withLock {
-          defer {
-            counts = [:]
-            failure = ""
-          }
-          return (counts, failure)
-        }
+      func read() -> ([String: Int], String) {
+        lock.withLock { (counts, failure) }
       }
     }
 
@@ -39,12 +33,10 @@
     static let seconds = 10.0
     private let manager: CMMotionManager
     private let batched = CMBatchedSensorManager()
-    private let counter = Counter()
     private let queue = OperationQueue()
     private let log: (String, [String: Any]) -> Void
     private let shown: (String) -> Void
     private var task: Task<Void, Never>?
-    var running: Bool { task != nil }
 
     /// `manager`: the app's one normal motion service, the set recording's own.
     /// `shown`: the line on the watch: "Checking…", then "Done: pass" or "Done: fail (why)".
@@ -64,11 +56,12 @@
         var turns: [Phase: MotionOverlapVerdict.Turn] = [:]
         for phase in Phase.allCases {
           guard let self, !Task.isCancelled else { return }
-          self.begin(phase)
+          let counter = Counter()
+          self.begin(phase, counting: counter)
           try? await Task.sleep(for: .seconds(Self.seconds))
           guard !Task.isCancelled else { return }
           self.stopSensors()
-          let (counts, failure) = self.counter.take()
+          let (counts, failure) = counter.read()
           func rate(_ name: String) -> Double { Double(counts[name] ?? 0) / Self.seconds }
           let turn = MotionOverlapVerdict.Turn(
             normal: rate("normal"), accelerometer: rate("accelerometer"), deviceMotion: rate("device_motion"),
@@ -102,13 +95,11 @@
       task.cancel()
       self.task = nil
       stopSensors()
-      _ = counter.take()
       shown("Stopped before it finished")
       log("motion_overlap_cancelled", [:])
     }
 
-    private func begin(_ phase: Phase) {
-      let counter = counter
+    private func begin(_ phase: Phase, counting counter: Counter) {
       if phase.usesNormal {
         manager.deviceMotionUpdateInterval = 1 / MotionCapture.hz
         manager.startDeviceMotionUpdates(to: queue) { motion, error in
