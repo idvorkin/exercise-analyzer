@@ -37,7 +37,12 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** I tap the microphone next to the note, say "rep 3 isn't a rep" and tap stop (or Log it)
 - **Then:** what I said is the note, after anything I had typed; the first tap asks for the microphone and speech recognition once; music keeps playing, mixed with the microphone, and the app lets the session go when I stop; the log has `dictation_start` and `dictation_stop`
 
-- **Issues:** [#41](https://github.com/idvorkin/exercise-analyzer/issues/41) a shake from the Workouts sheet replaced that sheet with the report; the report now opens over it; [#212](https://github.com/idvorkin/exercise-analyzer/issues/212) "Log it and another"; [#250](https://github.com/idvorkin/exercise-analyzer/issues/250) no voice input on the sheet (BugKit's dictation was off: the usage strings were missing)
+- **Scenario:** The microphone I picked is unplugged (#429)
+- **Given:** I once picked a USB receiver as the dictation microphone, and it isn't plugged in now
+- **When:** I tap the microphone next to the note
+- **Then:** dictation starts on the automatic microphone and forgets the missing one, instead of "Voice input could not start"; a start that still fails says why (which step, the audio route, the microphones on offer) rather than a bare error 0
+
+- **Issues:** [#429](https://github.com/idvorkin/exercise-analyzer/issues/429) "Voice input could not start" (error 0) with the saved USB receiver unplugged: fixed by BugKit 0.3.22 (bug-kit #164); [#41](https://github.com/idvorkin/exercise-analyzer/issues/41) a shake from the Workouts sheet replaced that sheet with the report; the report now opens over it; [#212](https://github.com/idvorkin/exercise-analyzer/issues/212) "Log it and another"; [#250](https://github.com/idvorkin/exercise-analyzer/issues/250) no voice input on the sheet (BugKit's dictation was off: the usage strings were missing)
 
 ---
 
@@ -218,7 +223,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 095:
 
 - **Summary:** Settings says whether a newer build is on the Cockpit, and installs it
-- **Status:** implemented through [BugKit](https://github.com/idvorkin/bug-kit) 0.3.20's shared Updates screen (bug-kit #151, its story 035) in Settings, in [d8f8183](https://github.com/idvorkin/exercise-analyzer/commit/d8f8183) (bead ea-9tw); verified by `just build-sim` and the host `just test`; the screen on the phone against the live Cockpit is Igor's check after the next install
+- **Status:** implemented through [BugKit](https://github.com/idvorkin/bug-kit) 0.3.20's shared Updates screen (bug-kit #151, its story 035) in Settings, in [d8f8183](https://github.com/idvorkin/exercise-analyzer/commit/d8f8183) (bead ea-9tw); verified by `just build-sim` and the host `just test`; the screen on the phone against the live Cockpit is Igor's check after the next install; the Cockpit read from the Info.plist (`BugKitCockpitURL`, BugKit 0.3.22's settings-only form, bug-kit #156) in the "BugKit 0.3.22" commit (bead ea-fe6), verified by `just build-sim` and the host `just test`
 - **Why:** Igor, 2026-11-30 (via Larry, bug-kit #151): a shared Updates screen in every app that compares the running build with the Cockpit's /builds, offers Install for the newest, and lists what each newer build changed; "Merge it" (Inbox ask igor2-88g.1931) to roll it into the apps.
 
 #### Use Case:
@@ -242,4 +247,4 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** I open Settings › Updates
 - **Then:** "Can't reach the Cockpit" as a copyable error with Retry; nothing is filed
 
-- **Notes:** BugKit's `BugKitUpdatesLink` reads `GET <Cockpit>/builds/index.json?bundle=com.idvorkin.exerciseanalyzer` from the same Cockpit the workout sender uses (`SWING_COCKPIT_URL` names a stand-in for a test). It matches this build by `BugKitCommit` (`git describe --always --dirty`, a short hex commit) and reads each build's changes from its bundled `whats-new.json`.
+- **Notes:** BugKit's `BugKitUpdatesLink` reads `GET <Cockpit>/builds/index.json?bundle=com.idvorkin.exerciseanalyzer` from the Cockpit the Info.plist names (`BugKitCockpitURL`, the same one the workout sender uses; `SWING_COCKPIT_URL` names a stand-in for a test). It matches this build by `BugKitCommit` (`git describe --always --dirty`, a short hex commit) and reads each build's changes from its bundled `whats-new.json`.
