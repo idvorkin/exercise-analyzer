@@ -365,8 +365,10 @@ extension WatchBridge: WCSessionDelegate {
       .appendingPathComponent("workout-motion", isDirectory: true)
   }
 
-  /// Motion links the phone holds only in memory (ea-8ct): their files are kept, not confirmed.
-  nonisolated static let unsavedMotionLinks = UnsavedMotionLinks()
+  /// Where workouts.json and motion-links.json are saved: a motion file is confirmed only when one of them links it.
+  private nonisolated static var documents: URL {
+    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+  }
 
   private nonisolated static let motionDeletedKey = "workoutMotionDeleted"
 
@@ -390,7 +392,7 @@ extension WatchBridge: WCSessionDelegate {
     do {
       let taken = try WorkoutMotionStore.take(
         file, name: name, root: Self.workoutMotionRoot, isDeleted: { Self.motionDeleted.contains($0) },
-        isUnsaved: Self.unsavedMotionLinks.contains)
+        isSaved: { WorkoutIndex.savesMotion($0, root: Self.documents) })
       if taken.confirm, session.activationState == .activated {
         session.transferUserInfo(taken.receipt.userInfo)
       }

@@ -369,7 +369,7 @@ final class WorkoutMirror: NSObject {
     // Each part's own motion file (099), never another workout's.
     for id in before.ownMotionIDs(of: parts.map(\.id)) { forgetMotion(id) }
     do {
-      try saveList(index)
+      try index.save(root: root)
     } catch {
       deletion.failure = "The list could not be saved: \(error.localizedDescription)"
     }
@@ -495,7 +495,7 @@ final class WorkoutMirror: NSObject {
       }
     }
     do {
-      try saveList(staged)
+      try staged.save(root: root)
     } catch {
       trim.rows = 0
       trim.failure = "The list could not be saved: \(error.localizedDescription)"
@@ -567,7 +567,7 @@ final class WorkoutMirror: NSObject {
     }
     var failures: [String] = []
     do {
-      try saveList(index)
+      try index.save(root: root)
     } catch {
       failures.append("The list could not be saved: \(error.localizedDescription)")
     }
@@ -609,7 +609,7 @@ final class WorkoutMirror: NSObject {
     var change = WorkoutTrim(rows: parts.count)
     var failures: [String] = []
     do {
-      try saveList(index)
+      try index.save(root: root)
     } catch {
       failures.append("The list could not be saved: \(error.localizedDescription)")
     }
@@ -778,7 +778,7 @@ final class WorkoutMirror: NSObject {
     let kept = keptHeartRate(of: removed, before: before)
     if !removed.isEmpty { onRemoved?(removed, before.workouts, kept, false) }
     index = merged
-    try? saveList(index)
+    try? index.save(root: root)
     // Their motion files too (099): deleted on the other device, whose Delete asked.
     for id in before.ownMotionIDs(of: result.removedIDs) { forgetMotion(id) }
     #if !targetEnvironment(simulator)
@@ -983,7 +983,7 @@ final class WorkoutMirror: NSObject {
         deleted[id] = stamp  // its tombstone, in case the mirror already took it (070, step 4)
         UserDefaults.standard.set(deleted, forKey: Self.deletedKey)
         try? FileManager.default.removeItem(at: folder(for: id))
-        try? saveList(index)
+        try? index.save(root: root)
       }
       var fields: [String: Any] = ["seconds": Int(date.timeIntervalSince(live.startDate))]
       fields.merge(late) { $1 }
@@ -994,7 +994,7 @@ final class WorkoutMirror: NSObject {
       if let motion = live.motionID {
         if let motionOwner, index.keepTrimmedMotion(motion, on: motionOwner) {
           do {
-            try saveList(index)
+            try index.save(root: root)
           } catch {
             reportMotionOwnershipSaveFailure(error, source: id, owner: motionOwner, motion: motion)
           }
@@ -1043,7 +1043,7 @@ final class WorkoutMirror: NSObject {
     ]
     fields.merge(late) { $1 }
     do {
-      try saveList(index)
+      try index.save(root: root)
       fields["saved"] = true
     } catch {
       fields["saved"] = false
@@ -1065,7 +1065,6 @@ final class WorkoutMirror: NSObject {
       try pending.save(root: root)
     } catch {
       kept = false
-      WatchBridge.unsavedMotionLinks.hold(motion)
     }
     let message =
       "Could not save the watch motion link for workout \(source). "
@@ -1084,12 +1083,6 @@ final class WorkoutMirror: NSObject {
         "workout_id": source, "owner_id": owner, "motion_id": motion, "message": message, "error": "\(error)",
         "kept_apart": kept,
       ])
-  }
-
-  /// Saves the list; once saved, it holds every motion link in memory, so their files may be confirmed (ea-8ct).
-  private func saveList(_ list: WorkoutIndex) throws {
-    try list.save(root: root)
-    WatchBridge.unsavedMotionLinks.releaseAll()
   }
 
   private func setMotionLinkProblem(_ message: String, extra: [String: JSONValue]) {

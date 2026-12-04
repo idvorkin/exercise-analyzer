@@ -35,23 +35,15 @@ public struct PendingMotionLinks: Codable, Equatable, Sendable {
   }
 }
 
-/// Motion ids whose owner link neither workouts.json nor motion-links.json saved: held only in memory. The phone
-/// keeps their files but does not confirm them until a save holds the link (Larry, 2026-12-03).
-public final class UnsavedMotionLinks: @unchecked Sendable {
-  private let lock = NSLock()
-  private var ids: Set<String> = []
-
-  public init() {}
-
-  public func hold(_ id: String) { lock.withLock { _ = ids.insert(id) } }
-
-  /// A save of workouts.json holds every link in memory.
-  public func releaseAll() { lock.withLock { ids.removeAll() } }
-
-  public func contains(_ id: String) -> Bool { lock.withLock { ids.contains(id) } }
-}
-
 extension WorkoutIndex {
+  /// The phone confirms a motion file only when this is true (Larry, 2026-12-04): its id is on one of this device's
+  /// rows in the saved workouts.json, or in the saved motion-links.json. Read from disk, so a relaunch that lost the
+  /// link finds none.
+  public static func savesMotion(_ id: String, root: URL) -> Bool {
+    PendingMotionLinks.load(root: root).links[id] != nil
+      || load(root: root).workouts.contains { $0.device == nil && $0.ownedMotionIDs.contains(id) }
+  }
+
   /// Puts each waiting link on its workout, when it is this device's own and here; those leave `pending`, as do
   /// links whose motion one of this device's workouts already owns (a trim may have moved it). Returns those motion
   /// ids, in order. A link whose workout is missing, or is another device's, waits.

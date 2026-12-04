@@ -1432,7 +1432,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; a motion link that could not be saved is kept apart and put back at the next launch, `b18f25b` (ea-8ct), verified by host tests, phone and watch built in Debug and Release; never run on a watch and phone
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; a motion link that could not be saved is kept apart and put back at the next launch, `b18f25b` (ea-8ct), verified by host tests, phone and watch built in Debug and Release; no receipt without a saved link and the watch's 500 MB cap in `b696390` and the review fix after it, verified by host tests and Debug and Release builds of phone and watch; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files
@@ -1500,10 +1500,10 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** the app starts again
 - **Then:** the link waits, nothing is deleted, the motion still counts in the total size, and Settings shows the waiting link with a Copy error button
 
-- **Scenario:** The phone could not save the link anywhere
-- **Given:** the phone could write neither its workout list nor the kept link
+- **Scenario:** The phone has not saved the link
+- **Given:** neither the saved workout list nor the saved kept links name that motion, as when the phone could write neither, or relaunched after losing the link
 - **When:** that motion's file arrives
-- **Then:** the phone keeps it but does not confirm it, so the watch keeps its copy and sends it again; once a save holds the link, the next arrival is confirmed
+- **Then:** the phone keeps it but does not confirm it, so the watch keeps its copy, within its 500 MB, and sends it again; once a saved file names the link, the next arrival is confirmed; a deleted workout's file is confirmed as before
 
 - **Scenario:** The watch holds too much unconfirmed motion
 - **Given:** the motion files the watch holds unconfirmed pass 500 MB
@@ -1522,7 +1522,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 - **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion files. Trim end keeps the motion of a part it drops, since trimming can be undone; the workout left owns it (Larry's rule, kept until the workout is deleted). A workout whose file was damaged has more than one (story 098): all of them are its own, and each is sent, confirmed and deleted like the first. Known hole: the phone learns a workout's motion id only from the mirrored messages, so if none arrives its file is kept with no workout to delete it by. Follow-up ea-zib: send the id again with the file. Motion stays in debug builds until then (Larry, 2026-12-03).
 
-  A motion link the phone could not save is kept apart from the workout list and put back at the next launch (ea-8ct; it blocked enabling motion recording in Release, Larry, 2026-12-03). The phone never confirms what is not saved, and the watch stops starting motion past 500 MB held unconfirmed (Larry, 2026-12-03). Still blocking motion in Release: ea-d1m (deleting a motion and its waiting link can disagree on a full disk) and ea-ozd (the launch log and Settings conflate a link put back, one cleaned up and one whose save failed).
+  A motion link the phone could not save is kept apart from the workout list and put back at the next launch (ea-8ct; it blocked enabling motion recording in Release, Larry, 2026-12-03). The phone never confirms what is not saved: it checks the saved workouts.json and motion-links.json on disk, so a file whose link a relaunch lost is kept but never confirmed, and the watch holds it within the cap until ea-zib lets the file carry its own owner (Larry, 2026-12-04). The watch starts no new recording past 500 MB held unconfirmed, including a recovery with no recording to resume; it sends what it holds when such a workout ends (Larry, 2026-12-03). Still blocking motion in Release: ea-d1m (deleting a motion and its waiting link can disagree on a full disk) and ea-ozd (the launch log and Settings conflate a link put back, one cleaned up and one whose save failed).
 
 - **Issues:** ea-w8o, ea-zib, ea-8ct, ea-d1m, ea-ozd
 
