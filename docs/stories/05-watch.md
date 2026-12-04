@@ -1527,8 +1527,17 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 - **Scenario:** The watch reaches the unconfirmed motion limit
 - **Given:** motion recording is enabled and the watch holds at least 500 MB of motion files awaiting confirmation
-- **When:** a new workout starts or a workout recovers without a saved motion ID
-- **Then:** it records no motion and the watch logs the limit. Files already held stay, and the watch retries eligible files when the workout ends. Once receipts bring storage below the limit, the next workout can record.
+- **When:** a new workout starts, or a workout recovers without a recording already on the watch (a saved motion ID whose file was never written counts as none)
+- **Then:** it records no motion and the watch logs the limit. Files already held stay, and the watch retries eligible files when that workout ends. Once receipts bring storage below the limit, the next workout can record.
+
+- **Scenario:** A workout the limit did not stop ends
+- **Given:** a call, or a workout with motion recording switched off
+- **When:** it ends
+- **Then:** it sends no held motion files of its own accord; only a workout that recorded motion, or one the limit stopped, does
+
+- **Scenario:** A Release build checks the limit
+- **When:** a Release build decides whether a workout may record
+- **Then:** it always uses 500 MB; only tests can try another limit
 
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file

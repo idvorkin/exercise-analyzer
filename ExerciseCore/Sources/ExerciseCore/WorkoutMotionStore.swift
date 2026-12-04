@@ -72,13 +72,23 @@ public enum WorkoutMotionStore {
   /// Unconfirmed motion the watch may hold before a new workout records none (Larry, 2026-12-03).
   public static let heldCap = 500_000_000
 
-  /// Recovery with a valid saved motion ID can start at any size. A start without one requires the held files to
-  /// be below the cap.
-  public static func mayStart(kept: String?, root: URL) -> Bool { mayStart(kept: kept, root: root, cap: heldCap) }
+  /// Resuming a recording already on the watch (a valid kept id with a file of its own) may go on at any size;
+  /// anything else, a kept id whose file was never written included, needs the held files below the cap (ea-s4c).
+  public static func mayStart(kept: String?, root: URL) -> Bool { admits(kept: kept, root: root, cap: heldCap) }
 
-  static func mayStart(kept: String?, root: URL, cap: Int) -> Bool {
-    kept.map(WorkoutMotionID.isID) == true || totalBytes(root: root) < cap
+  // Another limit is for tests only: a Release build has no way to pass one (ea-s4c).
+  #if DEBUG
+    static func mayStart(kept: String?, root: URL, cap: Int) -> Bool { admits(kept: kept, root: root, cap: cap) }
+  #endif
+
+  private static func admits(kept: String?, root: URL, cap: Int) -> Bool {
+    if let kept, WorkoutMotionID.isID(kept), names(root: root).contains(where: { id(of: $0) == kept }) { return true }
+    return totalBytes(root: root) < cap
   }
+
+  /// Whether a workout's end sends the held files (099, ea-s4c): one that recorded motion closes its file and sends,
+  /// and one the cap stopped sends so the backlog can drain; a call or a workout with motion off leaves them alone.
+  public static func sendsHeldMotionAtEnd(recorded: Bool, capped: Bool) -> Bool { recorded || capped }
 
   private static let suffix = ".eamotion"
   private static let lock = NSLock()
