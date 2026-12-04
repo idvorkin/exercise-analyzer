@@ -1432,7 +1432,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; ids through trim, merge and sync verified on the host; never run on a watch and phone
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files
@@ -1480,6 +1480,16 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** I trim its end, or undo the trim
 - **Then:** it keeps its motion
 
+- **Scenario:** A trim drops a whole later part
+- **Given:** a line made of two workouts, each with its own motion, even if the second workout's End message is still on its way
+- **When:** I trim the second workout away
+- **Then:** the remaining workout owns both parts' motion, including motion identified by a late End. The trimmed part's motion files and IDs stay on the recording phone. The files count toward the total there until the remaining workout is deleted, including when that deletion syncs from another device.
+
+- **Scenario:** The phone cannot save a new motion link
+- **Given:** End identifies motion for a saved workout or a part that was trimmed away
+- **When:** the phone cannot write its workout list
+- **Then:** Settings shows the error with a Copy error button; the copy has the source workout, owner, motion ID and build, and the phone logs the failure
+
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file
 - **When:** the phone gets exactly the bytes the watch has
@@ -1490,9 +1500,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** its motion file arrives
 - **Then:** the phone drops it and tells the watch, which deletes its copy; a workout that has only not synced yet is not treated as deleted
 
-- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion files. Open: Trim end can drop a whole later part of a merged line; that part's motion is kept for now, since trimming can be undone and deleting motion cannot. A workout whose file was damaged has more than one (story 098): all of them are its own, and each is sent, confirmed and deleted like the first. Known hole: the phone learns a workout's motion id only from the mirrored messages, so if none arrives its file is kept with no workout to delete it by. Follow-up ea-zib: send the id again with the file. Motion stays in debug builds until then (Larry, 2026-12-03).
+- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion files. Trim end keeps the motion of a part it drops, since trimming can be undone; the workout left owns it (Larry's rule, kept until the workout is deleted). A workout whose file was damaged has more than one (story 098): all of them are its own, and each is sent, confirmed and deleted like the first. Known hole: the phone learns a workout's motion id only from the mirrored messages, so if none arrives its file is kept with no workout to delete it by. Follow-up ea-zib: send the id again with the file. Motion stays in debug builds until then (Larry, 2026-12-03).
 
-- **Issues:** ea-w8o, ea-zib
+  Recovery of a motion link after a failed save and relaunch is tracked in ea-8ct and blocks enabling motion recording in Release (Larry, 2026-12-03).
+
+- **Issues:** ea-w8o, ea-zib, ea-8ct
 
 ---
 

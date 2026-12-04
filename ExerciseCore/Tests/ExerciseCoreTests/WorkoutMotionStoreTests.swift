@@ -40,7 +40,7 @@ final class WorkoutMotionStoreTests: XCTestCase {
   private func take(_ data: Data, as name: String, deleted: Set<String> = []) throws -> WorkoutMotionStore.Taken {
     let url = folder.appendingPathComponent(UUID().uuidString)
     try data.write(to: url)
-    return try WorkoutMotionStore.take(url, name: name, root: root, deleted: deleted)
+    return try WorkoutMotionStore.take(url, name: name, root: root, isDeleted: deleted.contains)
   }
 
   private func held(_ name: String) throws -> Data { try Data(contentsOf: root.appendingPathComponent(name)) }
@@ -120,9 +120,15 @@ final class WorkoutMotionStoreTests: XCTestCase {
   /// The watch must be told to let go, and the phone must not bring a deleted workout's motion back.
   func testALateFileOfADeletedWorkoutIsConfirmedAndNotKept() throws {
     let data = try motion(a, seconds: 2)
-    let taken = try take(data, as: name(a), deleted: [a])
-    XCTAssertTrue(taken.receipt.covers(data, name: name(a)))
-    XCTAssertEqual(WorkoutMotionStore.names(root: root), [])
+    var deleted = Set<String>()
+    let second = name(a).replacingOccurrences(of: ".eamotion", with: "-2.eamotion")
+    XCTAssertFalse(try WorkoutMotionStore.remove(id: a, root: root) { deleted.insert($0) })
+    _ = try take(motion(b, seconds: 2), as: name(b), deleted: deleted)
+    for file in [name(a), second] {
+      let taken = try take(data, as: file, deleted: deleted)
+      XCTAssertTrue(taken.receipt.covers(data, name: file))
+    }
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(b)])
   }
 
   /// A workout the phone simply has not heard of yet is not a deleted one.

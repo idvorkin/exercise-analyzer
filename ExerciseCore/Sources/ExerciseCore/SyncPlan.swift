@@ -75,6 +75,7 @@ public enum SyncPlan {
       let id = workoutLedgerID(workout.id)
       var stamped = workout
       stamped.device = me
+      stamped.trimmedMotionIDs = nil
       do {
         let row = try encoder.encode(stamped)
         let print = print(row, .workout(workout.id))

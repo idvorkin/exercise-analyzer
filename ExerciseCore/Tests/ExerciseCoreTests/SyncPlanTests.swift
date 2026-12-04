@@ -45,6 +45,13 @@ final class SyncPlanTests: XCTestCase {
     }
   }
 
+  private func workoutRows(_ jobs: [SyncPlan.Job]) throws -> [StoredWorkout] {
+    try jobs.compactMap { job in
+      guard case .workout(_, let row, _) = job else { return nil }
+      return try JSONDecoder().decode(StoredWorkout.self, from: row)
+    }
+  }
+
   private func ledger(_ jobs: [SyncPlan.Job]) -> [String: String] {
     Dictionary(uniqueKeysWithValues: jobs.map { ($0.ledgerID, $0.print) })
   }
@@ -112,5 +119,43 @@ final class SyncPlanTests: XCTestCase {
     }
     XCTAssertEqual(result.jobs.map(\.ledgerID), ["workout:w1", "workout:w0"])
     XCTAssertEqual(printedFor, [.workout("w1")])
+  }
+
+  func testTrimmedMotionStaysInTheRecordingPhonesIndexAcrossSync() throws {
+    var survivor = StoredWorkout(id: "kept", start: t0, end: t0.addingTimeInterval(1800))
+    survivor.motionID = "kept-motion"
+    survivor.trimmedMotionIDs = ["later-motion"]
+    var phoneIndex = WorkoutIndex(workouts: [survivor])
+    let jobs = plan([], me: phone, workouts: phoneIndex.workouts)
+    let uploaded = try XCTUnwrap(workoutRows(jobs).first)
+    XCTAssertEqual(uploaded.id, "kept")
+    XCTAssertEqual(uploaded.device, phone)
+    XCTAssertEqual(uploaded.ownedMotionIDs, ["kept-motion"])
+
+    var ipadIndex = WorkoutIndex()
+    XCTAssertEqual(ipadIndex.merge(remote: [uploaded], tombstones: [:], me: ipad).added, 1)
+    XCTAssertNil(ipadIndex.workouts.first?.trimmedMotionIDs)
+    XCTAssertFalse(phoneIndex.merge(remote: [uploaded], tombstones: [:], me: phone).changed)
+    phoneIndex = try JSONDecoder().decode(WorkoutIndex.self, from: encoder.encode(phoneIndex))
+    XCTAssertEqual(phoneIndex.ownMotionIDs(of: ["kept"]), ["kept-motion", "later-motion"])
+  }
+
+  func testANewerWorkoutEditSyncsFromItsRecordingDevice() throws {
+    let originalEnd = t0.addingTimeInterval(1800)
+    let original = StoredWorkout(id: "workout", start: t0, end: originalEnd)
+    var recordings = WorkoutIndex(workouts: [original])
+    let first = plan([], me: phone, workouts: recordings.workouts)
+    var ipadIndex = WorkoutIndex()
+    XCTAssertEqual(ipadIndex.merge(remote: try workoutRows(first), tombstones: [:], me: ipad).added, 1)
+    XCTAssertEqual(ipadIndex.workouts.first?.end, originalEnd)
+
+    let trimmedEnd = t0.addingTimeInterval(1200)
+    recordings.trimEnd(original, to: trimmedEnd, now: originalEnd.addingTimeInterval(60))
+    let next = plan([], me: phone, ledger: ledger(first), workouts: recordings.workouts)
+    let merged = ipadIndex.merge(remote: try workoutRows(next), tombstones: [:], me: ipad)
+    XCTAssertEqual(merged.updated, 1)
+    XCTAssertEqual(ipadIndex.workouts.map(\.id), ["workout"])
+    XCTAssertEqual(ipadIndex.workouts.first?.device, phone)
+    XCTAssertEqual(ipadIndex.workouts.first?.end, trimmedEnd)
   }
 }

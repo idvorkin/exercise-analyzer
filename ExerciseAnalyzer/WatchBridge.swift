@@ -373,9 +373,11 @@ extension WatchBridge: WCSessionDelegate {
 
   /// The workout with this motion id was deleted or discarded on this phone; the newest 500 are kept. Only an actual
   /// delete is listed: a workout the phone has not heard of yet is not one.
-  nonisolated static func markMotionDeleted(_ id: String) {
-    let ids = Array((motionDeleted.filter { $0 != id } + [id]).suffix(500))
-    UserDefaults.standard.set(ids, forKey: motionDeletedKey)
+  nonisolated static func removeWorkoutMotion(_ id: String) throws {
+    try WorkoutMotionStore.remove(id: id, root: workoutMotionRoot) { deletedID in
+      let ids = Array((motionDeleted.filter { $0 != deletedID } + [deletedID]).suffix(500))
+      UserDefaults.standard.set(ids, forKey: motionDeletedKey)
+    }
   }
 
   /// Stores a file, damaged or not, and tells the watch which bytes the phone holds; the watch keeps its copy until
@@ -383,8 +385,9 @@ extension WatchBridge: WCSessionDelegate {
   nonisolated private func takeWorkoutMotion(_ file: URL, name: String, session: WCSession) {
     let event: (String, [String: Any])
     do {
-      let taken = try WorkoutMotionStore.take(
-        file, name: name, root: Self.workoutMotionRoot, deleted: Set(Self.motionDeleted))
+      let taken = try WorkoutMotionStore.take(file, name: name, root: Self.workoutMotionRoot) { id in
+        Self.motionDeleted.contains(id)
+      }
       if session.activationState == .activated { session.transferUserInfo(taken.receipt.userInfo) }
       event = (
         "workout_motion_received", ["name": name, "bytes": taken.receipt.bytes, "damaged": taken.damaged]

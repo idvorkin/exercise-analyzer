@@ -5,6 +5,7 @@
 //  through it, and an ended workout becomes a StoredWorkout row for Workouts. The watch owns the session; this
 //  never starts, pauses or ends one.
 
+import BugKit
 import CoreLocation
 import ExerciseCore
 import Foundation
@@ -35,6 +36,8 @@ final class WorkoutMirror: NSObject {
   /// Bumped when a part's marks arrive from the Cockpit (#425): read by `levelMarks`, so its page redraws.
   private(set) var levelBackfills = 0
   private(set) var index: WorkoutIndex
+  /// The last motion link the phone could not save (099), as Settings shows it: copyable, with its state.
+  private(set) var lastMotionOwnershipSaveFailure: BugProblem?
   var onEvent: ((String, [String: Any]) -> Void)?
   /// The wrist's Retry came through the workout session (#189): say the status again.
   var onStatusWanted: (() -> Void)?
@@ -329,7 +332,7 @@ final class WorkoutMirror: NSObject {
           part.id, isDirectory: true))
     }
     // Each part's own motion file (099), never another workout's.
-    for part in parts where part.device == nil { forgetMotion(part.motionID) }
+    for id in before.ownMotionIDs(of: parts.map(\.id)) { forgetMotion(id) }
     do {
       try index.save(root: root)
     } catch {
@@ -382,9 +385,8 @@ final class WorkoutMirror: NSObject {
   /// A workout deleted or discarded here: its own motion goes, and a file of it still on its way is not kept (099).
   private func forgetMotion(_ id: String?) {
     guard let id else { return }
-    WatchBridge.markMotionDeleted(id)
     do {
-      try WorkoutMotionStore.remove(id: id, root: WatchBridge.workoutMotionRoot)
+      try WatchBridge.removeWorkoutMotion(id)
     } catch {
       onEvent?("error", ["where": "workout_motion_delete", "message": "\(error)"])
     }
@@ -422,9 +424,44 @@ final class WorkoutMirror: NSObject {
     }
     let now = Date()
     let before = index
-    let (trimmed, removed) = index.trimEnd(session, to: end, now: now)
+    var staged = before
+    let (trimmed, removed, motionOwner) = staged.trimEnd(
+      session, to: end, now: now, trackingMotionOf: justEnded?.motionOwner)
     var trim = WorkoutTrim(rows: trimmed.count + removed.count)
     guard trim.rows > 0 else { return trim }
+    defer {
+      onEvent?(
+        "workout_trimmed",
+        [
+          "id": session.id, "cut_s": Int(session.end.timeIntervalSince(end)), "rows": trim.rows,
+          "health": trim.healthRecords, "message": trim.failure ?? "",
+        ])
+    }
+    // Health's read keeps the fuller series, so the stored ones are cut too or the old tail stays: each trimmed
+    // part's, and the line's own (its first part's folder, read for the whole merged span).
+    var cuts: [String: HeartRateSeries] = [:]
+    let trimmedIDs = Set(trimmed.map(\.id))
+    for id in trimmedIDs.union([session.id]) {
+      guard let series = HeartRateSeries.load(from: folder(for: id)) else { continue }
+      let first = series.samples.first.map { Date(timeIntervalSince1970: $0.at) } ?? end
+      let cut = series.slice(from: first, to: end.addingTimeInterval(180))
+      cuts[id] = cut
+      // The trimmed row's heart numbers are the kept hour's, not the afternoon's.
+      if trimmedIDs.contains(id), let i = staged.workouts.firstIndex(where: { $0.id == id }) {
+        let row = staged.workouts[i]
+        staged.workouts[i].heartRateAverage = cut.average(from: row.start, to: row.end) ?? row.heartRateAverage
+        staged.workouts[i].heartRateMax = cut.peak(from: row.start, to: row.end) ?? row.heartRateMax
+      }
+    }
+    do {
+      try staged.save(root: root)
+    } catch {
+      trim.rows = 0
+      trim.failure = "The list could not be saved: \(error.localizedDescription)"
+      return trim
+    }
+    justEnded?.motionOwner = motionOwner
+    index = staged
     // A dropped part goes to the Cockpit marked discarded, as a deleted workout does (ea-a6d).
     if !removed.isEmpty { onRemoved?(removed, before.workouts, keptHeartRate(of: removed, before: before), false) }
     for part in removed {
@@ -432,43 +469,16 @@ final class WorkoutMirror: NSObject {
       try? FileManager.default.removeItem(at: folder(for: part.id))
     }
     if !removed.isEmpty { UserDefaults.standard.set(deleted, forKey: Self.deletedKey) }
-    // Health's read keeps the fuller series, so the stored ones are cut too or the old tail stays: each trimmed
-    // part's, and the line's own (its first part's folder, read for the whole merged span).
-    for id in Set(trimmed.map(\.id) + [session.id]) {
-      let folder = folder(for: id)
-      guard let series = HeartRateSeries.load(from: folder) else { continue }
-      let first = series.samples.first.map { Date(timeIntervalSince1970: $0.at) } ?? end
-      let cut = series.slice(from: first, to: end.addingTimeInterval(180))
-      try? cut.save(to: folder)
-      // The trimmed row's heart numbers are the kept hour's, not the afternoon's.
-      if let i = index.workouts.firstIndex(where: { $0.id == id }), trimmed.contains(where: { $0.id == id }) {
-        let row = index.workouts[i]
-        index.workouts[i].heartRateAverage = cut.average(from: row.start, to: row.end) ?? row.heartRateAverage
-        index.workouts[i].heartRateMax = cut.peak(from: row.start, to: row.end) ?? row.heartRateMax
-      }
-    }
-    var failures: [String] = []
-    do {
-      try index.save(root: root)
-    } catch {
-      failures.append("The list could not be saved: \(error.localizedDescription)")
-    }
+    for (id, cut) in cuts { try? cut.save(to: folder(for: id)) }
     #if !targetEnvironment(simulator)
       if HKHealthStore.isHealthDataAvailable() {
         do {
           trim.healthRecords = try await resaveHealth(session, endingAt: end)
         } catch {
-          failures.append("Health kept its longer record: \(error.localizedDescription)")
+          trim.failure = "Health kept its longer record: \(error.localizedDescription)"
         }
       }
     #endif
-    trim.failure = failures.isEmpty ? nil : failures.joined(separator: "\n")
-    onEvent?(
-      "workout_trimmed",
-      [
-        "id": session.id, "cut_s": Int(session.end.timeIntervalSince(end)), "rows": trim.rows,
-        "health": trim.healthRecords, "message": trim.failure ?? "",
-      ])
     return trim
   }
 
@@ -868,19 +878,23 @@ final class WorkoutMirror: NSObject {
       session = nil
     }
     let id = save(live, sessionEnd: sessionEnd)
-    if let session { justEnded = (session, sessionEnd, live, id, Date()) }
+    if let session { justEnded = (session, sessionEnd, live, id, Date(), id) }
   }
 
   /// The session that just ended, the wire it ended on and the row saved from it (ea-iwi): the wrist's ending
   /// message (Discard, an earlier end) may still be on its way.
-  private var justEnded: (session: HKWorkoutSession, end: Date, live: WorkoutWire, id: String?, at: Date)?
+  private var justEnded:
+    (
+      session: HKWorkoutSession, end: Date, live: WorkoutWire, id: String?, at: Date, motionOwner: String?
+    )?
 
   /// The ending message that landed after the session's end (ea-iwi): it amends the row saved from the message
   /// before it, at most 30 s on; any other late message is still dropped (#344).
-  private func lateEnding(_ wire: WorkoutWire, from workoutSession: HKWorkoutSession) {
+  private func lateEnding(_ wires: [WorkoutWire], from workoutSession: HKWorkoutSession) {
     // Within 2 s on the start: with no wire heard, the saved one is adopt's placeholder from the session's own date.
-    guard wire.ending, let just = justEnded, just.session === workoutSession, !just.live.ending,
-      abs(wire.startedAt - just.live.startedAt) < 2, Date().timeIntervalSince(just.at) < 30
+    guard let just = justEnded, just.session === workoutSession, !just.live.ending,
+      Date().timeIntervalSince(just.at) < 30,
+      let wire = WorkoutWire.latest(in: wires, matching: just.live.startedAt), wire.ending
     else { return }
     justEnded = nil
     onEvent?(
@@ -890,12 +904,16 @@ final class WorkoutMirror: NSObject {
         "ended_s_early": wire.endedAt.map { Int(just.end.timeIntervalSince1970 - $0) } ?? 0,
         "ms_after_end": Int(Date().timeIntervalSince(just.at) * 1000),
       ])
-    _ = save(wire, sessionEnd: just.end, replacing: just.id)
+    var ending = wire
+    ending.motionID = wire.motionID ?? just.live.motionID
+    _ = save(ending, sessionEnd: just.end, replacing: just.id, motionOwner: just.motionOwner)
   }
 
   /// Saves the workout `live` ended (or drops it on Discard) and returns its row's id; `replacing` amends the row a
   /// late ending message corrects, keeping its id.
-  private func save(_ live: WorkoutWire, sessionEnd: Date, replacing id: String? = nil) -> String? {
+  private func save(
+    _ live: WorkoutWire, sessionEnd: Date, replacing id: String? = nil, motionOwner: String? = nil
+  ) -> String? {
     // The end the lifter took on the wrist's "Looks like you're done" (#330), never after the session's.
     let date = live.endedAt.map { min(Date(timeIntervalSince1970: $0), sessionEnd) } ?? sessionEnd
     // The readings are this workout's only while no next one has begun (a Start within the 30 s, ea-iwi review).
@@ -911,11 +929,13 @@ final class WorkoutMirror: NSObject {
     let late: [String: Any] = id == nil ? [:] : ["late": true]
     // An amend's stamp is never older than the row: the row's end is the watch's clock, the stamp the phone's, and
     // a tombstone or row older than the copy the mirror holds loses to it (SyncStore, SyncMerge).
-    let old = id.flatMap { id in index.workouts.first { $0.id == id } }
+    let replacingIndex = id.flatMap { id in index.workouts.firstIndex { $0.id == id } }
+    let old = replacingIndex.map { index.workouts[$0] }
     let stamp = max(Date(), (old?.changedAt ?? .distantPast).addingTimeInterval(0.001))
     if live.discarded {
       forgetMotion(live.motionID)
       if let id, let old {
+        for motion in index.ownMotionIDs(of: [id]) { forgetMotion(motion) }
         // The Cockpit may hold it from its live events: it goes there marked discarded (ea-a6d).
         onRemoved?([old], index.workouts, keptHeartRate(of: [old], before: index), false)
         index.workouts.removeAll { $0.id == id }
@@ -929,6 +949,20 @@ final class WorkoutMirror: NSObject {
       onEvent?("workout_discarded", fields)
       return nil
     }
+    if let id, replacingIndex == nil {
+      if let motion = live.motionID {
+        if let motionOwner, index.keepTrimmedMotion(motion, on: motionOwner) {
+          do {
+            try index.save(root: root)
+          } catch {
+            reportMotionOwnershipSaveFailure(error, source: id, owner: motionOwner, motion: motion)
+          }
+        } else {
+          forgetMotion(motion)
+        }
+      }
+      return nil
+    }
     // The wire's numbers are the whole session's; an earlier end keeps only its own span's readings.
     let kept =
       live.endedAt == nil || !ownReadings ? nil : liveHeartRate.series(from: live.startDate, to: date, now: date)
@@ -938,10 +972,10 @@ final class WorkoutMirror: NSObject {
       heartRateMax: kept?.peak(from: live.startDate, to: date) ?? live.heartRateMax,
       sets: live.sets, reps: live.reps)
     workout.kind = live.kind
-    workout.motionID = live.motionID
-    if let id {
-      // A row deleted here in the meantime stays deleted.
-      guard let i = index.workouts.firstIndex(where: { $0.id == id }) else { return nil }
+    workout.motionID = live.motionID ?? old?.motionID
+    if let old { workout.retainMotion(old.ownedMotionIDs) }
+    if let i = replacingIndex {
+      let id = index.workouts[i].id
       workout.id = id
       workout.modifiedAt = stamp  // the mirror takes the amended row (070)
       index.workouts[i] = workout
@@ -973,9 +1007,28 @@ final class WorkoutMirror: NSObject {
     } catch {
       fields["saved"] = false
       fields["message"] = "\(error)"
+      if let motion = live.motionID, old?.ownedMotionIDs.contains(motion) != true {
+        reportMotionOwnershipSaveFailure(error, source: id ?? workout.id, owner: workout.id, motion: motion)
+      }
     }
     onEvent?("workout_saved", fields)
     return workout.id
+  }
+
+  private func reportMotionOwnershipSaveFailure(_ error: Error, source: String, owner: String, motion: String) {
+    let message =
+      "Could not save the watch motion link for workout \(source). "
+      + "Motion \(motion) belongs to workout \(owner) in memory. \(error.localizedDescription)"
+    let app = BugAppInfo.fromMainBundle(device: "")
+    lastMotionOwnershipSaveFailure = BugProblem(
+      message: message, context: "Settings.watchMotionLink", build: app.buildLine,
+      extra: [
+        "workout_id": .string(source), "owner_id": .string(owner), "motion_id": .string(motion),
+        "error": .string("\(error)"),
+      ])
+    onEvent?(
+      "workout_motion_ownership_save_failed",
+      ["workout_id": source, "owner_id": owner, "motion_id": motion, "message": message, "error": "\(error)"])
   }
 
   #if targetEnvironment(simulator)
@@ -1025,20 +1078,25 @@ extension WorkoutMirror: HKWorkoutSessionDelegate {
     _ workoutSession: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]
   ) {
     let wires = data.compactMap { try? JSONDecoder().decode(WorkoutWire.self, from: $0) }
-    guard var last = wires.last else { return }
+    guard let latest = wires.last else { return }
     let wantsStatus = wires.contains { $0.wantsStatus == true }
-    last.wantsStatus = nil
-    Task { @MainActor [last] in
+    Task { @MainActor in
       // A message the wrist sent just before End can land after `ended(at:)` (100 ms later on Nov 1): taken, it
       // brought the saved workout back as one still running on the watch, for good (#344).
       guard session === workoutSession else {
-        lateEnding(last, from: workoutSession)
+        lateEnding(wires, from: workoutSession)
         return
       }
       if wantsStatus { onStatusWanted?() }
+      let startedAt = live?.standIn == true ? latest.startedAt : live?.startedAt ?? latest.startedAt
+      guard
+        var last = WorkoutWire.latest(in: wires, matching: startedAt)
+          ?? WorkoutWire.latest(in: wires, matching: latest.startedAt)
+      else { return }
+      last.wantsStatus = nil
       // The ending message stands: an earlier message of the same workout arriving after it would undo its
       // Discard or earlier end (ea-iwi review).
-      if live?.ending == true, !last.ending, last.startedAt == live?.startedAt { return }
+      if let live, live.ending, !last.ending, last.matchesStart(live.startedAt) { return }
       live = last
       let now = Date()
       var buffer = liveHeartRate
