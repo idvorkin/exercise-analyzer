@@ -7,6 +7,7 @@ let package = Package(
   products: [
     .library(name: "ExerciseCore", targets: ["ExerciseCore"]),
     .executable(name: "posetrack", targets: ["posetrack"]),
+    .executable(name: "motionreps", targets: ["motionreps"]),
   ],
   dependencies: [
     // The Mac tool's flags only; the library and the app's targets stay dependency-free.
@@ -16,6 +17,11 @@ let package = Package(
     // Mac-only tool: runs the pose model on a clip and analyzes it like the phone (see docs/TESTING.md).
     .executableTarget(
       name: "posetrack",
+      dependencies: ["ExerciseCore", .product(name: "ArgumentParser", package: "swift-argument-parser")]),
+    // Computer-only tool (story 101): counts reps per set in a watch motion file. Plain Foundation, so it builds
+    // on Linux too.
+    .executableTarget(
+      name: "motionreps",
       dependencies: ["ExerciseCore", .product(name: "ArgumentParser", package: "swift-argument-parser")]),
     .target(name: "ExerciseCore"),
     .testTarget(

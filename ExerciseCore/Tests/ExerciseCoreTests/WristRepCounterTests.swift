@@ -1,0 +1,160 @@
+// Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+
+//  Story 101 (ea-wmh): counting reps from the wrist's recorded motion, on synthetic motion only. These pin the shape
+//  of the answers (a count, no count, low confidence), not tuned numbers.
+
+import XCTest
+
+@testable import ExerciseCore
+
+final class WristRepCounterTests: XCTestCase {
+  private func count(
+    _ motion: SyntheticMotion, givenSets: Bool = false
+  ) throws -> (report: WristRepCounter.Report, sets: [ClosedRange<Double>]) {
+    let (data, sets) = try motion.file()
+    let contents = try MotionLog.read(data)
+    return (WristRepCounter.count(contents, sets: givenSets ? sets : nil), sets)
+  }
+
+  func testSteadyRepsAreCounted() throws {
+    let (report, _) = try count(
+      SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)]))
+    XCTAssertEqual(report.source, .deviceMotion)
+    XCTAssertEqual(report.sets.count, 1)
+    let set = try XCTUnwrap(report.sets.first)
+    XCTAssertEqual(set.reps, 10)
+    XCTAssertEqual(try XCTUnwrap(set.period), 1.2, accuracy: 0.1)
+    XCTAssertGreaterThanOrEqual(set.confidence, 60)
+  }
+
+  func testASwingsTwoPushesCountOnce() throws {
+    let (report, _) = try count(
+      SyntheticMotion(parts: [.rest(seconds: 15), .reps(12, period: 1.3, doublePush: true), .rest(seconds: 15)]))
+    XCTAssertEqual(report.sets.map(\.reps), [12])
+  }
+
+  func testRestsSplitSets() throws {
+    let (report, _) = try count(
+      SyntheticMotion(parts: [
+        .rest(seconds: 15), .reps(8, period: 1.2), .rest(seconds: 40), .reps(12, period: 1.0), .rest(seconds: 40),
+        .reps(6, period: 1.5), .rest(seconds: 15),
+      ]))
+    XCTAssertEqual(report.sets.map(\.reps), [8, 12, 6])
+  }
+
+  /// Given the phone's set times, only motion inside them counts: the burst outside is not a set.
+  func testGivenSetTimesOnlyCountInside() throws {
+    var motion = SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 40)])
+    let (data, sets) = try motion.file()
+    motion.parts += [.reps(7, period: 1.2), .rest(seconds: 15)]
+    let (longer, _) = try motion.file()
+    XCTAssertGreaterThan(longer.count, data.count)
+    let report = WristRepCounter.count(try MotionLog.read(longer), sets: sets)
+    XCTAssertEqual(report.sets.map(\.reps), [10])
+    XCTAssertEqual(try XCTUnwrap(report.sets.first?.start), sets[0].lowerBound, accuracy: 0.01)
+  }
+
+  func testAShortSetIsCountedAndLessSure() throws {
+    let (short, _) = try count(SyntheticMotion(parts: [.rest(seconds: 15), .reps(2, period: 1.2), .rest(seconds: 15)]))
+    let (long, _) = try count(SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)]))
+    let set = try XCTUnwrap(short.sets.first)
+    XCTAssertEqual(set.reps, 2)
+    XCTAssertLessThan(set.confidence, try XCTUnwrap(long.sets.first).confidence)
+  }
+
+  /// Get-ups (Larry): 40 s a rep is outside any rhythm the counter believes, so no count, never a made-up number.
+  func testASlowMovementHasNoCount() throws {
+    let (report, sets) = try count(
+      SyntheticMotion(parts: [.rest(seconds: 15), .reps(3, period: 40, amplitude: 0.3), .rest(seconds: 15)]),
+      givenSets: true)
+    XCTAssertEqual(sets.count, 1)
+    let set = try XCTUnwrap(report.sets.first)
+    XCTAssertNil(set.reps)
+    XCTAssertLessThan(set.confidence, 30)
+  }
+
+  /// The hand without the watch (Larry): a weak signal still counts, but says it is unsure; it is never zero reps.
+  func testTheOtherHandIsCountedWithLowConfidence() throws {
+    let (weak, _) = try count(
+      SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2, amplitude: 0.08), .rest(seconds: 15)]),
+      givenSets: true)
+    let (strong, _) = try count(
+      SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)]), givenSets: true)
+    let set = try XCTUnwrap(weak.sets.first)
+    XCTAssertNotEqual(set.reps, 0)
+    XCTAssertLessThan(set.confidence, try XCTUnwrap(strong.sets.first).confidence)
+    XCTAssertLessThan(set.confidence, 60)
+  }
+
+  func testAGapIsNotCountedAndIsReported() throws {
+    let (report, sets) = try count(
+      SyntheticMotion(parts: [
+        .rest(seconds: 15), .reps(5, period: 1.2), .gap(seconds: 4), .reps(5, period: 1.2), .rest(seconds: 15),
+      ]),
+      givenSets: true)
+    XCTAssertEqual(sets.count, 2)
+    let whole = WristRepCounter.count(
+      try MotionLog.read(
+        try SyntheticMotion(parts: [
+          .rest(seconds: 15), .reps(5, period: 1.2), .gap(seconds: 4), .reps(5, period: 1.2), .rest(seconds: 15),
+        ]).file().data),
+      sets: [sets[0].lowerBound...sets[1].upperBound])
+    let set = try XCTUnwrap(whole.sets.first)
+    XCTAssertTrue(set.hadGap)
+    XCTAssertEqual(set.reps, 10)
+    XCTAssertEqual(report.sets.count, 2)
+  }
+
+  func testAcceleromterOnlyCountsFromStrength() throws {
+    var motion = SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)])
+    motion.source = .accelerometer
+    let (report, _) = try count(motion)
+    XCTAssertEqual(report.source, .accelerometer)
+    XCTAssertEqual(report.sets.map(\.reps), [10])
+  }
+
+  func testEveryNumberIsInOnePlace() {
+    var thresholds = WristRepCounter.Thresholds()
+    XCTAssertLessThan(thresholds.minPeriod, thresholds.maxPeriod)
+    thresholds.maxPeriod = 0.6
+    let report = WristRepCounter.count(
+      try! MotionLog.read(
+        SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)]).file().data),
+      sets: nil, thresholds: thresholds)
+    XCTAssertTrue(report.sets.allSatisfy { $0.reps == nil }, "a changed threshold changes the answer, not the code")
+  }
+
+  // MARK: - The replay tool's report
+
+  func testTheReplayPrintsEachSet() throws {
+    let (data, _) = try SyntheticMotion(
+      parts: [.rest(seconds: 15), .reps(8, period: 1.2), .rest(seconds: 40), .reps(3, period: 40, amplitude: 0.3)]
+    ).file()
+    let text = try MotionReplay.report(data, sets: nil)
+    XCTAssertTrue(text.contains("source: device motion"), text)
+    XCTAssertTrue(text.contains("reps 8"), text)
+    XCTAssertTrue(text.contains("no count"), text)
+  }
+
+  func testTheReplayCanDumpTheSignal() throws {
+    let (data, _) = try SyntheticMotion(parts: [.rest(seconds: 2), .reps(3, period: 1.2)]).file()
+    let csv = try MotionReplay.signal(data)
+    let lines = csv.split(separator: "\n")
+    XCTAssertEqual(lines.first, "seconds,value")
+    XCTAssertGreaterThan(lines.count, 100)
+  }
+
+  func testADamagedFileSaysSoAndAnUnreadableOneSaysWhy() throws {
+    var (data, _) = try SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)])
+      .file()
+    data[data.count / 2] ^= 0xFF
+    let text = try MotionReplay.report(data, sets: nil)
+    XCTAssertTrue(text.contains("damaged records: 1"), text)
+    XCTAssertThrowsError(try MotionReplay.report(Data("not motion".utf8), sets: nil))
+  }
+
+  func testSetTimesReadFromJSON() throws {
+    let sets = try MotionReplay.sets(fromJSON: Data(#"[{"start": 10.5, "end": 20}, {"start": 30, "end": 41.25}]"#.utf8))
+    XCTAssertEqual(sets, [10.5...20, 30...41.25])
+  }
+}
