@@ -18,6 +18,28 @@ struct SettingsView: View {
   @Environment(\.dismiss) private var dismiss
   #if DEBUG
     @State private var motionBytes = 0
+    @State private var unlinked: [UnlinkedMotion] = []
+    @State private var discarding: UnlinkedMotion?
+
+    /// Deletes it here and marks it deleted, so the watch's next send is confirmed and its copy goes (ea-zib).
+    private func discard(_ file: UnlinkedMotion) {
+      var fields: [String: Any] = ["motion_id": file.motionID, "bytes": file.bytes]
+      do {
+        try WatchBridge.removeWorkoutMotion(file.motionID)
+        fields["deleted"] = true
+      } catch {
+        fields["deleted"] = false
+        fields["message"] = "\(error)"
+      }
+      session.log.event("workout_motion_unlinked_discarded", fields)
+      discarding = nil
+      refreshMotion()
+    }
+
+    private func refreshMotion() {
+      motionBytes = WorkoutMotionStore.totalBytes(root: WatchBridge.workoutMotionRoot)
+      unlinked = WatchBridge.unlinkedMotion()
+    }
   #endif
 
   var body: some View {
@@ -77,6 +99,30 @@ struct SettingsView: View {
           } footer: {
             Text("Kept until you delete the workout. Turn recording on or off in the watch app.")
           }
+          // Story 099 (ea-zib): motion no workout claimed for 3 days, so it cannot sit in the watch's limit forever.
+          if !unlinked.isEmpty {
+            Section {
+              ForEach(unlinked) { file in
+                UnlinkedMotionRow(file: file, logger: session.bugLogger) {
+                  discarding = file
+                }
+              }
+            } header: {
+              Text("Unlinked watch motion")
+            } footer: {
+              Text("No workout claimed these for 3 days. Discard deletes them here and on the watch.")
+            }
+            .confirmationDialog(
+              "Discard this watch motion?",
+              isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } }),
+              titleVisibility: .visible, presenting: discarding
+            ) { file in
+              Button("Discard", role: .destructive) { discard(file) }
+            } message: { file in
+              let size = file.bytes.formatted(.byteCount(style: .file))
+              Text("\(size) of motion with no workout. This cannot be undone.")
+            }
+          }
         #endif
         if let problem = WorkoutMirror.shared.lastMotionOwnershipSaveFailure {
           BugProblemView(problem: problem, logger: session.bugLogger)
@@ -95,13 +141,50 @@ struct SettingsView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
       #if DEBUG
-        .task { motionBytes = WorkoutMotionStore.totalBytes(root: WatchBridge.workoutMotionRoot) }
+        .task { refreshMotion() }
       #endif
     }
   }
 }
 
 #if DEBUG
+  /// One unlinked motion file (099, ea-zib): its details, copyable, and Discard.
+  private struct UnlinkedMotionRow: View {
+    let file: UnlinkedMotion
+    let logger: BugLogger?
+    let discard: () -> Void
+
+    private var problem: BugProblem {
+      let start = file.workoutStart.map { Date(timeIntervalSince1970: $0).formatted() } ?? "unknown"
+      return BugProblem(
+        message: "Watch motion from a workout that started \(start) has no workout on this phone.",
+        context: "Settings.unlinkedMotion", build: BugAppInfo.fromMainBundle(device: "").buildLine,
+        extra: [
+          "motion_id": .string(file.motionID), "file": .string(file.name), "bytes": .int(file.bytes),
+          "since": .string(file.since.formatted(.iso8601)),
+          "workout_start": .string(file.workoutStart.map { String($0) } ?? "unknown"),
+        ],
+        autoFile: false)
+    }
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 6) {
+        BugProblemView(problem: problem, logger: logger)
+        Button("Discard", role: .destructive, action: discard).font(.footnote)
+      }
+    }
+  }
+
+  #Preview("Unlinked watch motion") {
+    Form {
+      UnlinkedMotionRow(
+        file: UnlinkedMotion(
+          name: "workout-\(String(repeating: "a", count: 32)).eamotion", motionID: String(repeating: "a", count: 32),
+          bytes: 18_000_000, since: Date().addingTimeInterval(-4 * 86_400), workoutStart: 1_764_800_000),
+        logger: nil, discard: {})
+    }
+  }
+
   #Preview("Watch motion save failure") {
     Form {
       BugProblemView(

@@ -384,16 +384,31 @@ extension WatchBridge: WCSessionDelegate {
     }
   }
 
+  /// Motion files here that no saved workout owns, unchanged for 3 days (099, ea-zib): Settings lists them with
+  /// Discard.
+  nonisolated static func unlinkedMotion() -> [UnlinkedMotion] {
+    WorkoutMotionStore.unlinked(
+      root: workoutMotionRoot, isOwned: { WorkoutIndex.savesMotion($0, root: documents) },
+      isDeleted: { motionDeleted.contains($0) })
+  }
+
   /// Stores a file, damaged or not, and tells the watch which bytes the phone holds; the watch keeps its copy until
-  /// then.
+  /// then. A file no saved workout owns names its workout by its header's start: once the phone binds and saves
+  /// that link, the file is confirmed (ea-zib).
   nonisolated private func takeWorkoutMotion(_ file: URL, name: String, session: WCSession) {
     let event: (String, [String: Any])
+    // Read now: the incoming file goes once this callback returns.
+    let header = WorkoutMotionStore.header(of: file)
+    var unowned: (receipt: WorkoutMotionReceipt, motionID: String)?
     do {
       let taken = try WorkoutMotionStore.take(
         file, name: name, root: Self.workoutMotionRoot, isDeleted: { Self.motionDeleted.contains($0) },
         isSaved: { WorkoutIndex.savesMotion($0, root: Self.documents) })
       if taken.confirm, session.activationState == .activated {
         session.transferUserInfo(taken.receipt.userInfo)
+      }
+      if !taken.confirm, let motionID = WorkoutMotionStore.motionID(of: name) {
+        unowned = (taken.receipt, motionID)
       }
       event = (
         "workout_motion_received",
@@ -402,6 +417,27 @@ extension WatchBridge: WCSessionDelegate {
     } catch {
       event = ("error", ["where": "workout_motion_received", "name": name, "message": "\(error)"])
     }
-    Task { @MainActor in self.onEvent?(event.0, event.1) }
+    Task { @MainActor in
+      self.onEvent?(event.0, event.1)
+      guard let unowned else { return }
+      // The bind is the mirror's: its list is the one saved, so a later save cannot drop it.
+      guard let header else {
+        self.onEvent?(
+          "workout_motion_bind", ["motion_id": unowned.motionID, "result": "no_header", "workouts": [String]()])
+        return
+      }
+      guard header.workoutID == unowned.motionID else {
+        self.onEvent?(
+          "workout_motion_bind",
+          [
+            "motion_id": unowned.motionID, "result": "header_mismatch", "header_id": header.workoutID,
+            "workouts": [String](),
+          ])
+        return
+      }
+      let bound = WorkoutMirror.shared.bindMotion(unowned.motionID, start: header.workoutStart)
+      let link = WCSession.default
+      if bound, link.activationState == .activated { link.transferUserInfo(unowned.receipt.userInfo) }
+    }
   }
 }

@@ -433,6 +433,35 @@ final class WorkoutMirror: NSObject {
     }
   }
 
+  /// A motion file no saved workout owns, from its header's `start` (099, ea-zib): bound once to the one workout of
+  /// this phone's with no motion that started then, and saved. True when a saved workout owns it now, so the file
+  /// may be confirmed. Every result is logged with the motion id and the workout ids it named.
+  func bindMotion(_ motionID: String, start: Double) -> Bool {
+    var staged = index
+    let result = staged.bindMotion(motionID, start: start)
+    var fields: [String: Any] = ["motion_id": motionID, "result": result.kind, "workouts": result.workouts]
+    var owned = false
+    switch result {
+    case .owned:
+      // Owned in memory only, its save having failed: confirmed only once a save keeps it (ea-8ct).
+      owned = WorkoutIndex.savesMotion(motionID, root: root)
+    case .bound:
+      do {
+        try staged.save(root: root)
+        index = staged
+        owned = true
+      } catch {
+        fields["saved"] = false
+        fields["message"] = "\(error)"
+      }
+    case .unmatched, .ambiguous:
+      break
+    }
+    fields["confirmed"] = owned
+    onEvent?("workout_motion_bind", fields)
+    return owned
+  }
+
   /// The heart rate each removed row's last copy keeps (ea-a6d), read before its folder goes, as a whole
   /// workout's summary picks it: the fuller of its own folder's and the wrist's live readings, else the folder
   /// of the line it was merged into (#169).
