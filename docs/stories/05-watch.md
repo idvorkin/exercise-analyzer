@@ -1432,7 +1432,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; motion link recovery, receipt eligibility and the recording cap (ea-8ct) in `b18f25b`, `79fb637`, `b696390` and `5eb339f`, with host tests and Debug and Release builds of phone and watch; a file with no message binds itself by its header's start, and unlinked motion shows in Settings with Discard (ea-zib) in `7d5a36a` and `6547830`, with host tests (`MotionBindingTests`) and Debug and Release builds of phone and watch; the cap's gaps (ea-s4c: a kept id with no file obeys the cap, the adjustable cap is Debug-only, and only a workout that recorded or that the cap stopped sends at its end) in `81bdf1d` and its review fix, with host tests (`WorkoutMotionStoreTests`, the end action as `WorkoutMotionEnd`) and Debug and Release builds of phone and watch; the controller's wiring of the end action is device-checked, not host-tested, because the watch app has no test target: it is on bead ea-emk (a capped workout actually stops and sends held files at its end, and a call and a workout with motion off send nothing); never run on a watch and phone
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; motion link recovery, receipt eligibility and the recording cap (ea-8ct) in `b18f25b`, `79fb637`, `b696390` and `5eb339f`, with host tests and Debug and Release builds of phone and watch; a file with no message binds itself by its header's start, and unlinked motion shows in Settings with Discard (ea-zib) in `7d5a36a` and `6547830`, with host tests (`MotionBindingTests`) and Debug and Release builds of phone and watch; the cap's gaps (ea-s4c: a kept id with no file obeys the cap, the adjustable cap is Debug-only, and only a workout that recorded or that the cap stopped sends at its end) in `81bdf1d` and its review fix, with host tests (`WorkoutMotionStoreTests`, the end action as `WorkoutMotionEnd`) and Debug and Release builds of phone and watch; the controller's wiring of the end action is device-checked, not host-tested, because the watch app has no test target: it is on bead ea-emk (a capped workout actually stops and sends held files at its end, and a call and a workout with motion off send nothing); the receipt path's follow-ups (ea-nm6: a late End whose save fails keeps its link apart unless disk names an owner, the receipt check only reads the workout list, the store's take needs both checks, and the log says `queued` beside `confirmed`) in `a87f66f`, with host tests (`MotionReceiptPathTests`, the two damaged-list tests shown to fail without the fix) and Debug and Release builds of phone and watch; the save path's call site and the `queued` and `workout_motion_receipt` log fields only build and are device-checked on bead ea-emk; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files
@@ -1453,7 +1453,12 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** The same file comes twice
 - **Given:** the phone already has a workout's motion file, and a saved workout or saved link owns it
 - **When:** the same file arrives again
-- **Then:** the phone keeps one copy and confirms it again; with no saved owner it keeps the one copy and confirms nothing
+- **Then:** the phone keeps one copy and confirms it again
+
+- **Scenario:** The same file comes twice with no saved owner
+- **Given:** the phone already has a workout's motion file, and no saved workout or saved link owns it
+- **When:** the same file arrives again
+- **Then:** the phone keeps the one copy and confirms nothing
 
 - **Scenario:** I discard the workout
 - **Given:** motion was recorded
@@ -1552,7 +1557,12 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file, and a saved workout or saved link owns its motion
 - **When:** the phone gets exactly the bytes the watch has
-- **Then:** the phone keeps it as it is and confirms it, so the watch stops sending it; with no saved owner it keeps it and confirms nothing
+- **Then:** the phone keeps it as it is and confirms it, so the watch stops sending it
+
+- **Scenario:** A damaged file with no saved owner reaches the phone
+- **Given:** the watch has a damaged motion file, and no saved workout or saved link owns its motion
+- **When:** the phone gets exactly the bytes the watch has
+- **Then:** the phone keeps it as it is and confirms nothing
 
 - **Scenario:** The log says what was sent
 - **When:** a motion file arrives
