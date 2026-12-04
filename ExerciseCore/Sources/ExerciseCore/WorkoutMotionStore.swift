@@ -56,6 +56,23 @@ public struct WorkoutMotionID: Sendable {
   public static func recovered(kept: String?) -> String { kept.flatMap { isID($0) ? $0 : nil } ?? make() }
 }
 
+/// What a session's end does with motion on the watch (099, ea-s4c): a workout that recorded closes its file and
+/// sends, one the cap stopped sends the held files so the backlog can drain, and a call, a Live session or a workout
+/// with motion off leaves them alone.
+public enum WorkoutMotionEnd: Equatable, Sendable {
+  case closeAndSend
+  case sendHeld
+  case nothing
+
+  public enum Session: Sendable { case workout, light }
+
+  public static func action(recorded: Bool, capped: Bool, session: Session) -> WorkoutMotionEnd {
+    guard session == .workout else { return .nothing }
+    if recorded { return .closeAndSend }
+    return capped ? .sendHeld : .nothing
+  }
+}
+
 public enum WorkoutMotionStore {
   public enum Refused: Error, Equatable {
     case badName
@@ -85,10 +102,6 @@ public enum WorkoutMotionStore {
     if let kept, WorkoutMotionID.isID(kept), names(root: root).contains(where: { id(of: $0) == kept }) { return true }
     return totalBytes(root: root) < cap
   }
-
-  /// Whether a workout's end sends the held files (099, ea-s4c): one that recorded motion closes its file and sends,
-  /// and one the cap stopped sends so the backlog can drain; a call or a workout with motion off leaves them alone.
-  public static func sendsHeldMotionAtEnd(recorded: Bool, capped: Bool) -> Bool { recorded || capped }
 
   private static let suffix = ".eamotion"
   private static let lock = NSLock()

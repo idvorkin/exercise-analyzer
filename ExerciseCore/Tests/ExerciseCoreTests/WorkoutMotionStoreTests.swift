@@ -223,9 +223,17 @@ final class WorkoutMotionStoreTests: XCTestCase {
 
   /// Only a workout that recorded motion, or one the cap stopped, sends held files at its end (ea-s4c).
   func testOnlyARecordingOrCappedWorkoutSendsAtItsEnd() {
-    XCTAssertTrue(WorkoutMotionStore.sendsHeldMotionAtEnd(recorded: true, capped: false))
-    XCTAssertTrue(WorkoutMotionStore.sendsHeldMotionAtEnd(recorded: false, capped: true))
-    XCTAssertFalse(WorkoutMotionStore.sendsHeldMotionAtEnd(recorded: false, capped: false))
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: false, capped: false, session: .light), .nothing, "a call sends nothing")
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: false, capped: false, session: .workout), .nothing,
+      "a workout with motion off sends nothing")
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: false, capped: true, session: .workout), .sendHeld,
+      "a capped workout sends the held files")
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: true, capped: false, session: .workout), .closeAndSend,
+      "a recorded workout closes its file and sends")
   }
 
   /// The public check uses 500 MB: a sparse file just under it starts, one byte more does not.

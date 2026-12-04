@@ -209,11 +209,14 @@ final class WorkoutController: NSObject {
     fields["motion_to_end"] = motionOn
     fields["seconds"] = startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
     log("workout_battery_end", fields)
-    if let motionID {
+    switch WorkoutMotionEnd.action(recorded: motionID != nil, capped: motionCapped, session: light ? .light : .workout)
+    {
+    case .closeAndSend:
       workoutMotion.stop(discarding: discarding ? motionID : nil) { [weak self] in self?.onMotionReady?() }
-    } else if WorkoutMotionStore.sendsHeldMotionAtEnd(recorded: false, capped: motionCapped) {
-      // Only a workout the cap stopped sends at its end; a call or motion off leaves the held files alone (ea-s4c).
+    case .sendHeld:
       Task { @MainActor [weak self] in self?.onMotionReady?() }
+    case .nothing:
+      break
     }
     motionOn = false
     motionCapped = false
