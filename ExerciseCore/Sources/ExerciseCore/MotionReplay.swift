@@ -30,13 +30,16 @@ public enum MotionReplay {
     return lines.joined(separator: "\n")
   }
 
-  /// The band-passed signal reps are counted from: seconds from the workout's start, then the value in g.
+  /// The band-passed signal reps are counted from: seconds from the workout's start, then the watch's x, y and z in
+  /// g (device motion), or the one value (acceleration only). Each set is counted along its own dominant axis.
   public static func signal(_ data: Data, thresholds: WristRepCounter.Thresholds = .init()) throws -> String {
     let contents = try MotionLog.read(data)
     let signal = WristRepCounter.signal(contents, thresholds: thresholds)
-    var lines = ["seconds,value"]
-    for (i, value) in signal.filtered.enumerated() where signal.raw[i] != nil {
-      lines.append(String(format: "%.2f,%.4f", signal.time(i) - contents.header.workoutStart, value))
+    var lines = [signal.channels.count == 3 ? "seconds,x,y,z" : "seconds,value"]
+    for i in 0..<signal.count where signal.present[i] {
+      let values = signal.channels.map { String(format: "%.4f", $0[i]) }
+      lines.append(
+        ([String(format: "%.2f", signal.time(i) - contents.header.workoutStart)] + values).joined(separator: ","))
     }
     return lines.joined(separator: "\n")
   }

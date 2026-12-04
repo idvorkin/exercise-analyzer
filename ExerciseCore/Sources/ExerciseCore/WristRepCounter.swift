@@ -48,7 +48,7 @@ public enum WristRepCounter {
   }
 
   public enum Source: String, Equatable, Sendable {
-    /// User acceleration, gravity removed, turned upright by the recorded attitude: the vertical.
+    /// User acceleration, gravity removed, in the watch's own axes; each set is counted along its dominant axis.
     case deviceMotion
     /// Acceleration only: its strength minus 1 g.
     case accelerometer
@@ -73,16 +73,19 @@ public enum WristRepCounter {
     public var sets: [SetCount]
   }
 
-  /// The signal reps are counted from, on a uniform grid; `nil` where no sample was recorded.
+  /// The signal reps are counted from, on a uniform grid.
   public struct Signal: Equatable, Sendable {
     public var start: Double
     public var step: Double
-    /// Unfiltered: for finding sets.
-    public var raw: [Double?]
-    /// Band-passed: for counting.
-    public var filtered: [Double]
+    /// False where no sample was recorded near the grid point.
+    public var present: [Bool]
+    /// The unfiltered strength of the motion (g): for finding sets.
+    public var activity: [Double]
+    /// Band-passed, one array a channel: the watch's x, y and z for device motion, one for acceleration only.
+    public var channels: [[Double]]
     public var source: Source?
 
+    public var count: Int { present.count }
     public func time(_ i: Int) -> Double { start + Double(i) * step }
   }
 
@@ -91,7 +94,7 @@ public enum WristRepCounter {
     _ contents: MotionLogContents, sets: [ClosedRange<Double>]?, thresholds: Thresholds = Thresholds()
   ) -> Report {
     let signal = signal(contents, thresholds: thresholds)
-    guard !signal.raw.isEmpty else { return Report(source: signal.source, sets: []) }
+    guard signal.count > 0 else { return Report(source: signal.source, sets: []) }
     let ranges = sets ?? activeStretches(signal, thresholds: thresholds)
     let gapRanges = contents.gaps.map { Double($0.startMicros) / 1e6...Double($0.endMicros) / 1e6 }
     return Report(
@@ -108,25 +111,29 @@ public enum WristRepCounter {
   public static func signal(_ contents: MotionLogContents, thresholds: Thresholds = Thresholds()) -> Signal {
     let motion = contents.batches.filter { $0.stream == .deviceMotion }
     let source: Source? = motion.isEmpty ? (contents.batches.isEmpty ? nil : .accelerometer) : .deviceMotion
-    var samples: [(t: Double, v: Double)] = []
+    // No attitude is used: Apple's docs do not say which way it turns, so each set's own dominant axis is counted
+    // instead (Larry, 2026-12-04). The file stores no gravity.
+    var samples: [(t: Double, v: [Double])] = []
     for batch in source == .deviceMotion ? motion : contents.batches.filter({ $0.stream == .accelerometer }) {
       let columns = batch.stream.columns
       for (i, micros) in batch.times.enumerated() {
-        let row = batch.values[i * columns..<(i + 1) * columns].map(Double.init)
+        let row = batch.values[i * columns..<(i + 1) * columns].map { Double($0) / 1000 }
         let value =
           source == .deviceMotion
-          ? vertical(user: (row[0] / 1000, row[1] / 1000, row[2] / 1000), q: (row[6], row[7], row[8], row[9]))
-          : (row[0] * row[0] + row[1] * row[1] + row[2] * row[2]).squareRoot() / 1000 - 1
+          ? [row[0], row[1], row[2]]
+          : [(row[0] * row[0] + row[1] * row[1] + row[2] * row[2]).squareRoot() - 1]
         samples.append((Double(micros) / 1e6, value))
       }
     }
     samples.sort { $0.t < $1.t }
-    guard let first = samples.first, let last = samples.last, last.t > first.t else {
-      return Signal(start: 0, step: 1 / thresholds.sampleHz, raw: [], filtered: [], source: source)
-    }
     let step = 1 / thresholds.sampleHz
+    guard let first = samples.first, let last = samples.last, last.t > first.t else {
+      return Signal(start: 0, step: step, present: [], activity: [], channels: [], source: source)
+    }
+    let width = first.v.count
     let count = Int((last.t - first.t) / step) + 1
-    var raw = [Double?](repeating: nil, count: count)
+    var present = [Bool](repeating: false, count: count)
+    var raw = [[Double]](repeating: [Double](repeating: 0, count: count), count: width)
     var j = 0
     for i in 0..<count {
       let t = first.t + Double(i) * step
@@ -135,28 +142,48 @@ public enum WristRepCounter {
       if j + 1 < samples.count {
         let b = samples[j + 1]
         guard t - a.t <= thresholds.maxSampleGap, b.t - t <= thresholds.maxSampleGap else { continue }
-        raw[i] = b.t > a.t ? a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t) : a.v
+        let share = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0
+        for c in 0..<width { raw[c][i] = a.v[c] + (b.v[c] - a.v[c]) * share }
+        present[i] = true
       } else if abs(t - a.t) <= thresholds.maxSampleGap {
-        raw[i] = a.v
+        for c in 0..<width { raw[c][i] = a.v[c] }
+        present[i] = true
       }
     }
-    let filled = raw.map { $0 ?? 0 }
-    let slow = movingAverage(filled, window: Int(thresholds.highPassSeconds * thresholds.sampleHz))
-    let fast = movingAverage(
-      zip(filled, slow).map { $0 - $1 }, window: max(1, Int(thresholds.smoothSeconds * thresholds.sampleHz)))
-    let filtered = zip(fast, raw).map { $1 == nil ? 0 : $0 }
-    return Signal(start: first.t, step: step, raw: raw, filtered: filtered, source: source)
+    let activity = (0..<count).map { i in raw.reduce(0) { $0 + $1[i] * $1[i] }.squareRoot() }
+    let channels = raw.map { channel -> [Double] in
+      let slow = movingAverage(channel, window: Int(thresholds.highPassSeconds * thresholds.sampleHz))
+      let fast = movingAverage(
+        zip(channel, slow).map { $0 - $1 }, window: max(1, Int(thresholds.smoothSeconds * thresholds.sampleHz)))
+      return zip(fast, present).map { $1 ? $0 : 0 }
+    }
+    return Signal(start: first.t, step: step, present: present, activity: activity, channels: channels, source: source)
   }
 
-  /// User acceleration turned upright by the attitude quaternion (x y z w, scaled by 30000): its vertical part.
-  /// Which way CoreMotion's quaternion turns is to be checked on a real file; an upright attitude is the same
-  /// either way.
-  static func vertical(user a: (Double, Double, Double), q: (Double, Double, Double, Double)) -> Double {
-    let norm = (q.0 * q.0 + q.1 * q.1 + q.2 * q.2 + q.3 * q.3).squareRoot()
-    guard norm > 0 else { return a.2 }
-    let (x, y, z, w) = (q.0 / norm, q.1 / norm, q.2 / norm, q.3 / norm)
-    // The third row of the rotation matrix: the device vector's world z.
-    return 2 * (x * z - w * y) * a.0 + 2 * (y * z + w * x) * a.1 + (1 - 2 * (x * x + y * y)) * a.2
+  /// The set's motion along its dominant axis: the first principal component of the band-passed channels, signed
+  /// so its larger excursion is positive (the component's own sign is arbitrary).
+  static func dominant(_ channels: [[Double]]) -> [Double] {
+    guard channels.count > 1, let n = channels.first?.count, n > 0 else { return channels.first ?? [] }
+    let w = channels.count
+    var cov = [[Double]](repeating: [Double](repeating: 0, count: w), count: w)
+    for i in 0..<n {
+      for a in 0..<w {
+        for b in a..<w { cov[a][b] += channels[a][i] * channels[b][i] }
+      }
+    }
+    for a in 0..<w { for b in 0..<a { cov[a][b] = cov[b][a] } }
+    // Power iteration from a start that is not orthogonal to any one axis.
+    var axis = (0..<w).map { 1 + Double($0) * 0.1 }
+    for _ in 0..<60 {
+      var next = (0..<w).map { a in (0..<w).reduce(0) { $0 + cov[a][$1] * axis[$1] } }
+      let norm = next.reduce(0) { $0 + $1 * $1 }.squareRoot()
+      guard norm > 0 else { break }
+      next = next.map { $0 / norm }
+      axis = next
+    }
+    var x = (0..<n).map { i in (0..<w).reduce(0) { $0 + axis[$1] * channels[$1][i] } }
+    if let high = x.max(), let low = x.min(), -low > high { x = x.map { -$0 } }
+    return x
   }
 
   static func movingAverage(_ values: [Double], window: Int) -> [Double] {
@@ -173,10 +200,10 @@ public enum WristRepCounter {
 
   // MARK: - Sets
 
-  /// Where the wrist was active: the unfiltered signal's moving RMS above the floor, rests shorter than
+  /// Where the wrist was active: the unfiltered strength's moving RMS above the floor, rests shorter than
   /// `minRestSeconds` bridged, stretches shorter than `minSetSeconds` dropped.
   static func activeStretches(_ signal: Signal, thresholds: Thresholds) -> [ClosedRange<Double>] {
-    let squares = signal.raw.map { ($0 ?? 0) * ($0 ?? 0) }
+    let squares = signal.activity.map { $0 * $0 }
     let envelope = movingAverage(squares, window: Int(thresholds.envelopeSeconds * thresholds.sampleHz))
       .map { $0.squareRoot() }
     var runs: [(Int, Int)] = []
@@ -206,12 +233,12 @@ public enum WristRepCounter {
 
   static func count(_ signal: Signal, in range: ClosedRange<Double>, thresholds: Thresholds) -> SetCount {
     let lo = max(0, Int(((range.lowerBound - signal.start) / signal.step).rounded(.down)))
-    let hi = min(signal.filtered.count - 1, Int(((range.upperBound - signal.start) / signal.step).rounded(.up)))
+    let hi = min(signal.count - 1, Int(((range.upperBound - signal.start) / signal.step).rounded(.up)))
     var set = SetCount(
       start: range.lowerBound, end: range.upperBound, reps: nil, period: nil, confidence: 0, hadGap: false)
     guard hi > lo else { return set }
-    let x = Array(signal.filtered[lo...hi])
-    set.hadGap = signal.raw[lo...hi].contains { $0 == nil }
+    let x = dominant(signal.channels.map { Array($0[lo...hi]) })
+    set.hadGap = signal.present[lo...hi].contains(false)
     let rms = (x.reduce(0) { $0 + $1 * $1 } / Double(x.count)).squareRoot()
     let strength = min(1, rms / thresholds.strongRMS)
     guard let (period, periodicity) = rhythm(x, thresholds: thresholds), periodicity >= thresholds.minPeriodicity

@@ -113,6 +113,44 @@ final class WristRepCounterTests: XCTestCase {
     XCTAssertEqual(report.sets.map(\.reps), [10])
   }
 
+  /// A tilted wrist (Larry): the same reps land on another of the watch's axes, or across several, and on either
+  /// sign. The motion is placed in the watch's own axes, so no attitude convention is assumed by the test either.
+  func testATiltedOrSlantedWristCountsTheSame() throws {
+    let r = 1 / 3.0.squareRoot()
+    let axes: [(String, (Double, Double, Double))] = [
+      ("upright", (0, 0, 1)), ("turned 90° onto x", (1, 0, 0)), ("turned 90° onto y", (0, 1, 0)),
+      ("upside down", (0, 0, -1)), ("onto -x", (-1, 0, 0)), ("slanted", (r, r, r)), ("slanted, negative", (-r, r, -r)),
+      ("between x and z", (0.6, 0, 0.8)),
+    ]
+    for (name, axis) in axes {
+      for doublePush in [false, true] {
+        var motion = SyntheticMotion(
+          parts: [.rest(seconds: 15), .reps(10, period: 1.2, doublePush: doublePush), .rest(seconds: 15)])
+        motion.axis = axis
+        let (report, _) = try count(motion)
+        XCTAssertEqual(report.sets.map(\.reps), [10], "\(name), double push \(doublePush)")
+        XCTAssertGreaterThanOrEqual(report.sets.first?.confidence ?? 0, 60, "\(name), double push \(doublePush)")
+      }
+    }
+  }
+
+  /// Only the attitude changes: an attitude turned 90° must not change the count, since the counter uses none.
+  func testTheRecordedAttitudeIsNotUsed() throws {
+    let (data, _) = try SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)])
+      .file()
+    var contents = try MotionLog.read(data)
+    let half = Int32((30_000 / 2.0.squareRoot()).rounded())
+    for b in contents.batches.indices where contents.batches[b].stream == .deviceMotion {
+      for row in 0..<contents.batches[b].times.count {
+        // A quarter turn about the watch's y: x y z w = 0, sin 45°, 0, cos 45°.
+        contents.batches[b].values[row * 10 + 6] = 0
+        contents.batches[b].values[row * 10 + 7] = half
+        contents.batches[b].values[row * 10 + 9] = half
+      }
+    }
+    XCTAssertEqual(WristRepCounter.count(contents, sets: nil).sets.map(\.reps), [10])
+  }
+
   func testEveryNumberIsInOnePlace() {
     var thresholds = WristRepCounter.Thresholds()
     XCTAssertLessThan(thresholds.minPeriod, thresholds.maxPeriod)
@@ -140,7 +178,7 @@ final class WristRepCounterTests: XCTestCase {
     let (data, _) = try SyntheticMotion(parts: [.rest(seconds: 2), .reps(3, period: 1.2)]).file()
     let csv = try MotionReplay.signal(data)
     let lines = csv.split(separator: "\n")
-    XCTAssertEqual(lines.first, "seconds,value")
+    XCTAssertEqual(lines.first, "seconds,x,y,z")
     XCTAssertGreaterThan(lines.count, 100)
   }
 

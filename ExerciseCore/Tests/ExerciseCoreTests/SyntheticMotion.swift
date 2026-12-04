@@ -25,6 +25,10 @@ struct SyntheticMotion {
   var start: Double = 1_764_800_000
   var source: Source = .deviceMotion
   var parts: [Part]
+  /// Where the wrist's motion lands in the watch's own axes: (0, 0, 1) upright; (1, 0, 0) for a wrist turned 90°
+  /// so the movement runs along the watch's x; anything between for a slant. Built directly in the watch's axes,
+  /// so no attitude convention is assumed. The recorded attitude stays upright: the counter must not use it.
+  var axis: (Double, Double, Double) = (0, 0, 1)
   /// Deterministic noise, so a failing test fails the same way twice.
   var seed: UInt64 = 42
 
@@ -50,17 +54,25 @@ struct SyntheticMotion {
       values = []
     }
 
-    func sample(vertical: Double) throws {
+    let norm = (axis.0 * axis.0 + axis.1 * axis.1 + axis.2 * axis.2).squareRoot()
+    let unit = (axis.0 / norm, axis.1 / norm, axis.2 / norm)
+
+    func jitter() -> Double {
       noise = noise &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-      let jitter = (Double(noise >> 33) / Double(1 << 31) - 0.5) * 0.04
+      return (Double(noise >> 33) / Double(1 << 31) - 0.5) * 0.04
+    }
+
+    func sample(vertical: Double) throws {
       times.append(Int64((t * 1_000_000).rounded()))
+      // Each axis gets its own noise, so the dominant axis is found, not handed over.
+      let a = (vertical * unit.0 + jitter(), vertical * unit.1 + jitter(), vertical * unit.2 + jitter())
+      func milli(_ g: Double) -> Int32 { Int32((g * 1000).rounded()) }
       switch source {
       case .deviceMotion:
-        let z = Int32(((vertical + jitter) * 1000).rounded())
         // User acceleration x y z, rotation rate x y z, attitude quaternion x y z w (upright: w = 1).
-        values += [0, 0, z, 0, 0, 0, 0, 0, 0, 30_000]
+        values += [milli(a.0), milli(a.1), milli(a.2), 0, 0, 0, 0, 0, 0, 30_000]
       case .accelerometer:
-        values += [0, 0, Int32(((1 + vertical + jitter) * 1000).rounded())]
+        values += [milli(a.0), milli(a.1), milli(1 + a.2)]
       }
       t += 1 / hz
       // One record a second, as the watch batches them.

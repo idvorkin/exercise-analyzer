@@ -1699,6 +1699,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** I replay it
 - **Then:** the gap is not counted as reps, and the set says it had a gap
 
+- **Scenario:** However the wrist is turned
+- **Given:** the same reps, with the watch turned so they run along another of its axes, across several, or upside down
+- **When:** I replay them
+- **Then:** the count is the same as with the watch upright
+
 - **Scenario:** A watch without device motion
 - **Given:** a file with acceleration only
 - **When:** I replay it
@@ -1718,7 +1723,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** the counter exists
 - **Then:** it runs only in the replay tool on a computer; the watch app shows nothing new and no build records or counts anything new
 
-- **Notes:** Slow movements and the hand without the watch report low confidence rather than a wrong number (Larry, 2026-12-04: Igor swaps hands between sets, and the watch is on one wrist). Built and tested on synthetic motion only (Larry, 2026-12-04): no threshold is tuned and nothing goes to Igor's watch until real recordings exist; Igor's morning motion check and first recorded workouts come first. Every number the counter uses can be changed in one place, so tuning from real files later changes no logic. Judged then against the camera's counts and the sets Igor confirmed (076's labels), fixture first, as generic-reps.md does for the camera's counter.
+- **Notes:** Slow movements and the hand without the watch report low confidence rather than a wrong number (Larry, 2026-12-04: Igor swaps hands between sets, and the watch is on one wrist). Built and tested on synthetic motion only (Larry, 2026-12-04): no threshold is tuned and nothing goes to Igor's watch until real recordings exist; Igor's morning motion check and first recorded workouts come first. Every number the counter uses can be changed in one place, so tuning from real files later changes no logic. Each set is counted along the direction the wrist moved most, not a vertical taken from the recorded attitude, since Apple's documentation does not define which way the attitude turns (Larry, 2026-12-04). Judged then against the camera's counts and the sets Igor confirmed (076's labels), fixture first, as generic-reps.md does for the camera's counter.
 
 - **Issues:** ea-wmh
 
