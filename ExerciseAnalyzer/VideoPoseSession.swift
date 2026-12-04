@@ -381,13 +381,16 @@ final class VideoPoseSession: NSObject {
       log.event("error", ["where": "workouts_index", "message": "\(damage)"])
     }
     // Watch motion links put back at launch after a failed save (099, ea-8ct): ids only, never motion.
+    // Each kept link counted once, and each file's write said as saved, failed or none (ea-ozd).
     let links = WorkoutMirror.shared.motionLinksAtLaunch
-    if !links.restored.isEmpty || !links.waiting.isEmpty {
+    if !links.isEmpty {
       log.event(
         "workout_motion_links_restored",
         [
-          "restored": links.restored, "waiting": links.waiting.keys.sorted(), "saved": links.failure == nil,
-          "message": links.failure ?? "", "pending_message": links.pendingFailure ?? "",
+          "restored": links.recovery.attached.keys.sorted(), "already_owned": links.recovery.alreadyOwned,
+          "waiting": links.recovery.waiting.keys.sorted(), "unsaved": links.recovery.unsaved.keys.sorted(),
+          "list_write": links.listWrite, "list_message": links.listMessage,
+          "links_write": links.linksWrite, "links_message": links.linksMessage,
         ])
     }
     WorkoutLiveActivity.shared.onEvent = { [weak self] type, fields in self?.log.event(type, fields) }

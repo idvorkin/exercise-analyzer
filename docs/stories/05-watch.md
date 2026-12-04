@@ -1515,6 +1515,20 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** the app starts again
 - **Then:** the link waits and the motion stays on the phone. Any files already there still count in the Debug build's Watch motion total (100), and Settings shows a copyable problem with the waiting motion and workout IDs.
 
+- **Scenario:** A kept link whose motion a workout already owns
+- **Given:** a link was kept apart, and a saved workout of this phone's already owns its motion (a trim moved it)
+- **When:** the app starts again
+- **Then:** the link is dropped without rewriting the workout list, and the log counts it as already owned, not restored
+
+- **Scenario:** The list cannot be saved at launch
+- **Given:** a kept link's workout is in the list
+- **When:** the app starts again and cannot save the list
+- **Then:** the link stays kept apart, the log says it was not saved (not that it waits for a workout), and Settings says the link found its workout but could not be saved
+
+- **Scenario:** The launch log says what happened
+- **When:** the app starts with kept links
+- **Then:** the log lists the links put back, those already owned, those waiting for a missing workout and those not saved, and for each file whether it was written, failed, or did not need writing
+
 - **Scenario:** The phone has not saved the link
 - **Given:** neither a saved local workout nor the separately saved links name that motion
 - **When:** that motion's file arrives

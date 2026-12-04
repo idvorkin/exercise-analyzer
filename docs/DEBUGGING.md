@@ -47,11 +47,12 @@ failed. It identifies the source `workout_id`, the `owner_id` after any trim, an
 is copyable in Settings, and `error` contains the write error. `kept_apart` says whether the link was also written
 to `Documents/motion-links.json`, beside `workouts.json`, for the next launch to recover.
 
-`workout_motion_links_restored` logs motion IDs and write errors at launch. `restored` includes links attached
-in memory and links already owned by a local workout, for example after a trim. `waiting` lists the IDs still
-pending in memory. `saved` is false only if saving the workout list failed. In that case `message` holds the
-write error and all pending IDs remain in `waiting`. `pending_message` holds any error updating
-`motion-links.json` after the list was saved. The event contains no motion samples.
+`workout_motion_links_restored` logs, at launch, what became of each kept link, counted once (ea-ozd):
+`restored` (put back on its workout), `already_owned` (a workout of this phone's already owned the motion, for
+example after a trim; dropped with no list write), `waiting` (its workout is missing or another device's) and
+`unsaved` (its workout is in the list, but the list could not be saved; kept for the next launch). `list_write`
+and `links_write` say, for `workouts.json` and `motion-links.json`, whether the write was `saved`, `failed`
+(with `list_message` / `links_message`) or `none` (nothing to write). The event contains no motion samples.
 
 `workout_motion_bind` logs each motion file that arrived with no saved owner (ea-zib): the `motion_id`, the
 `result` (`bound` to one of this phone's workouts that started within a second of the file's header, `owned`

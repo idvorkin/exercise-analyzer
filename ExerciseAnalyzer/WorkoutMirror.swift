@@ -64,46 +64,71 @@ final class WorkoutMirror: NSObject {
   /// What was wrong with workouts.json at launch, if anything; the session logs it.
   let indexDamage: IndexDamage?
 
-  /// Motion links put back at launch (099, ea-8ct), for the session to log: the ids restored, those still waiting
-  /// for their workout, why saving the list failed, and why updating motion-links.json failed, if either did.
-  private(set) var motionLinksAtLaunch:
-    (restored: [String], waiting: [String: String], failure: String?, pendingFailure: String?)
+  /// Motion links at launch (099, ea-8ct, ea-ozd), for the session to log: what became of each kept link, and for
+  /// each file whether it was "saved", "failed" or "none" (no write needed), with the error when one failed.
+  private(set) var motionLinksAtLaunch = MotionLinksAtLaunch()
+
+  struct MotionLinksAtLaunch {
+    var recovery = MotionLinkRecovery()
+    var listWrite = "none"
+    var listMessage = ""
+    var linksWrite = "none"
+    var linksMessage = ""
+    var isEmpty: Bool {
+      recovery.attached.isEmpty && recovery.alreadyOwned.isEmpty && recovery.waiting.isEmpty
+        && recovery.unsaved.isEmpty
+    }
+  }
 
   init(root: URL? = nil) {
     self.root = root ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     var loaded = WorkoutIndex.load(root: self.root)
     indexDamage = loaded.damage
-    // A motion link whose save failed before the app stopped goes back on its workout (ea-8ct).
+    // A motion link whose save failed before the app stopped goes back on its workout (ea-8ct); the list is
+    // rewritten only when one was put back (ea-ozd).
     var pending = PendingMotionLinks.load(root: self.root)
-    let kept = pending
-    let restored = loaded.apply(&pending)
-    var failure: String?
-    var pendingFailure: String?
-    if !restored.isEmpty {
+    var launch = MotionLinksAtLaunch()
+    launch.recovery = loaded.recover(&pending)
+    if launch.recovery.needsListWrite {
       do {
         try loaded.save(root: self.root)
+        launch.listWrite = "saved"
       } catch {
-        failure = "\(error)"
-        // Still in memory, so the next save keeps them; the file keeps every link until a launch saves them.
-        pending = kept
+        launch.listWrite = "failed"
+        launch.listMessage = "\(error)"
+        // Still in memory, so the next save keeps them; the file keeps them until a launch saves them.
+        launch.recovery.listSaveFailed(keeping: &pending)
       }
-      if failure == nil {
-        do {
-          try pending.save(root: self.root)
-        } catch {
-          pendingFailure = "\(error)"
-        }
+    }
+    if launch.recovery.needsLinksWrite {
+      do {
+        try pending.save(root: self.root)
+        launch.linksWrite = "saved"
+      } catch {
+        launch.linksWrite = "failed"
+        launch.linksMessage = "\(error)"
       }
     }
     index = loaded
-    motionLinksAtLaunch = (restored, pending.links, failure, pendingFailure)
+    motionLinksAtLaunch = launch
     super.init()
-    if !pending.links.isEmpty {
-      let (motion, owner) = pending.links.sorted { $0.key < $1.key }[0]
+    let recovery = launch.recovery
+    if !recovery.unsaved.isEmpty {
+      let (motion, owner) = recovery.unsaved.sorted { $0.key < $1.key }[0]
       setMotionLinkProblem(
-        "\(pending.links.count) watch motion link(s) wait for a workout that is not in the list, so that motion "
+        "\(recovery.unsaved.count) watch motion link(s) found their workout, but the workout list could not be "
+          + "saved; they are kept to try again at the next launch. First: motion \(motion), workout \(owner). "
+          + launch.listMessage,
+        extra: [
+          "unsaved": .string(recovery.unsaved.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ",")),
+          "error": .string(launch.listMessage),
+        ])
+    } else if !recovery.waiting.isEmpty {
+      let (motion, owner) = recovery.waiting.sorted { $0.key < $1.key }[0]
+      setMotionLinkProblem(
+        "\(recovery.waiting.count) watch motion link(s) wait for a workout that is not in the list, so that motion "
           + "is kept and still counted. First: motion \(motion), workout \(owner).",
-        extra: ["waiting": .string(pending.links.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ","))])
+        extra: ["waiting": .string(recovery.waiting.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ","))])
     }
     guard HKHealthStore.isHealthDataAvailable() else { return }
     store.workoutSessionMirroringStartHandler = { [weak self] session in
