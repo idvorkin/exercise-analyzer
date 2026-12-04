@@ -196,12 +196,12 @@ final class WristRepCounterTests: XCTestCase {
     XCTAssertEqual(WristRepCounter.count(contents, sets: nil).sets.map(\.reps), [10])
   }
 
-  func testEveryNumberIsInOnePlace() {
+  func testEveryNumberIsInOnePlace() throws {
     var thresholds = WristRepCounter.Thresholds()
     XCTAssertLessThan(thresholds.minPeriod, thresholds.maxPeriod)
     thresholds.maxPeriod = 0.6
     let report = WristRepCounter.count(
-      try! MotionLog.read(
+      try MotionLog.read(
         SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)]).file().data),
       sets: nil, thresholds: thresholds)
     XCTAssertTrue(report.sets.allSatisfy { $0.reps == nil }, "a changed threshold changes the answer, not the code")
