@@ -65,7 +65,16 @@ public enum WorkoutMotionStore {
     public var receipt: WorkoutMotionReceipt
     /// The file could not be read whole. It is kept as it came.
     public var damaged: Bool
+    /// The receipt may go to the watch: false while its workout's link is saved nowhere (ea-8ct), so the watch keeps
+    /// its copy and sends it again.
+    public var confirm: Bool
   }
+
+  /// Unconfirmed motion the watch may hold before a new workout records none (Larry, 2026-12-03).
+  public static let heldCap = 500_000_000
+
+  /// A new workout may record motion while the files held in `root` are under `cap`. Nothing held is deleted.
+  public static func mayRecord(root: URL, cap: Int = heldCap) -> Bool { totalBytes(root: root) < cap }
 
   private static let suffix = ".eamotion"
   private static let lock = NSLock()
@@ -87,20 +96,23 @@ public enum WorkoutMotionStore {
 
   /// Takes a received file in, once, and keeps every byte it is given: a damaged file as it came, and a file that
   /// differs from the one held beside it under its own name. A longer file that begins with the one held replaces it.
-  /// A deleted workout's file is confirmed without being kept, so the watch lets go of it.
+  /// A deleted workout's file is confirmed without being kept, so the watch lets go of it. A file whose workout's
+  /// link is saved nowhere (`isUnsaved`) is kept but not confirmed.
   public static func take(
-    _ file: URL, name: String, root: URL, isDeleted: (String) -> Bool = { _ in false }
+    _ file: URL, name: String, root: URL, isDeleted: (String) -> Bool = { _ in false },
+    isUnsaved: (String) -> Bool = { _ in false }
   ) throws -> Taken {
     guard let id = id(of: name) else { throw Refused.badName }
     let data = try Data(contentsOf: file)
     let receipt = WorkoutMotionReceipt(name: name, data: data)
     let damaged = isDamaged(data, id: id)
     return try lock.withLock {
-      if isDeleted(id) { return Taken(receipt: receipt, damaged: damaged) }
+      if isDeleted(id) { return Taken(receipt: receipt, damaged: damaged, confirm: true) }
+      let confirm = !isUnsaved(id)
 
       var dest = root.appendingPathComponent(name)
       if let held = try? Data(contentsOf: dest) {
-        if held.starts(with: data) { return Taken(receipt: receipt, damaged: damaged) }
+        if held.starts(with: data) { return Taken(receipt: receipt, damaged: damaged, confirm: confirm) }
         if !data.starts(with: held) {
           let mark = String(receipt.checksum, radix: 16)
           dest = root.appendingPathComponent(String(name.dropLast(suffix.count)) + "-c\(mark)" + suffix)
@@ -109,7 +121,9 @@ public enum WorkoutMotionStore {
       try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
       try data.write(to: dest, options: .atomic)
       // What is confirmed is what is on disk, read back.
-      return Taken(receipt: WorkoutMotionReceipt(name: name, data: try Data(contentsOf: dest)), damaged: damaged)
+      return Taken(
+        receipt: WorkoutMotionReceipt(name: name, data: try Data(contentsOf: dest)), damaged: damaged,
+        confirm: confirm)
     }
   }
 

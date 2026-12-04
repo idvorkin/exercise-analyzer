@@ -48,7 +48,10 @@ is copyable in Settings, and `error` contains the write error. `kept_apart` says
 to `motion-links.json`, beside `workouts.json`, so the next launch puts it back. That launch logs
 `workout_motion_links_restored` with the motion ids `restored`, those `waiting` for a workout not in the list, and
 whether the list was `saved` (else `message`); `pending_message` is set when the list was saved but
-`motion-links.json` could not be updated.
+`motion-links.json` could not be updated. When neither file could be written, the link is held in memory only:
+`workout_motion_received` then logs `confirmed: false` and no receipt goes to the watch until a list save succeeds.
+On the watch, `workout_motion_capped` says a new workout records no motion because the unconfirmed files it holds
+passed the cap: `held_bytes`, `cap_bytes` (500 MB), `files` and their `names`.
 `level_backfill` (#425) is one line per saved part with no `levels.json` whose page asked the Cockpit, once per
 launch: `workout_id`, `status` (the HTTP status, -1 offline) and `changes` (how many were kept; 0 means none saved),
 or `error` when the file could not be written. No line means no Cockpit is set (a simulator without

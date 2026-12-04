@@ -1500,6 +1500,16 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** the app starts again
 - **Then:** the link waits, nothing is deleted, the motion still counts in the total size, and Settings shows the waiting link with a Copy error button
 
+- **Scenario:** The phone could not save the link anywhere
+- **Given:** the phone could write neither its workout list nor the kept link
+- **When:** that motion's file arrives
+- **Then:** the phone keeps it but does not confirm it, so the watch keeps its copy and sends it again; once a save holds the link, the next arrival is confirmed
+
+- **Scenario:** The watch holds too much unconfirmed motion
+- **Given:** the motion files the watch holds unconfirmed pass 500 MB
+- **When:** a new workout starts
+- **Then:** it records no motion and the watch logs why (ids and sizes only); no file held is deleted, and recording resumes once confirmations bring them under 500 MB
+
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file
 - **When:** the phone gets exactly the bytes the watch has
@@ -1512,9 +1522,9 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 - **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion files. Trim end keeps the motion of a part it drops, since trimming can be undone; the workout left owns it (Larry's rule, kept until the workout is deleted). A workout whose file was damaged has more than one (story 098): all of them are its own, and each is sent, confirmed and deleted like the first. Known hole: the phone learns a workout's motion id only from the mirrored messages, so if none arrives its file is kept with no workout to delete it by. Follow-up ea-zib: send the id again with the file. Motion stays in debug builds until then (Larry, 2026-12-03).
 
-  A motion link the phone could not save is kept apart from the workout list and put back at the next launch (ea-8ct; it blocked enabling motion recording in Release, Larry, 2026-12-03).
+  A motion link the phone could not save is kept apart from the workout list and put back at the next launch (ea-8ct; it blocked enabling motion recording in Release, Larry, 2026-12-03). The phone never confirms what is not saved, and the watch stops starting motion past 500 MB held unconfirmed (Larry, 2026-12-03). Still blocking motion in Release: ea-d1m (deleting a motion and its waiting link can disagree on a full disk) and ea-ozd (the launch log and Settings conflate a link put back, one cleaned up and one whose save failed).
 
-- **Issues:** ea-w8o, ea-zib, ea-8ct
+- **Issues:** ea-w8o, ea-zib, ea-8ct, ea-d1m, ea-ozd
 
 ---
 

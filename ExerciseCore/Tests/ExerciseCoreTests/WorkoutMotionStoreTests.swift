@@ -37,10 +37,13 @@ final class WorkoutMotionStoreTests: XCTestCase {
     try (0..<seconds).reduce(try MotionLog.headerBytes(header(id))) { try $0 + MotionLog.record(batch(1000 + $1)) }
   }
 
-  private func take(_ data: Data, as name: String, deleted: Set<String> = []) throws -> WorkoutMotionStore.Taken {
+  private func take(
+    _ data: Data, as name: String, deleted: Set<String> = [], unsaved: UnsavedMotionLinks = UnsavedMotionLinks()
+  ) throws -> WorkoutMotionStore.Taken {
     let url = folder.appendingPathComponent(UUID().uuidString)
     try data.write(to: url)
-    return try WorkoutMotionStore.take(url, name: name, root: root, isDeleted: deleted.contains)
+    return try WorkoutMotionStore.take(
+      url, name: name, root: root, isDeleted: deleted.contains, isUnsaved: unsaved.contains)
   }
 
   private func held(_ name: String) throws -> Data { try Data(contentsOf: root.appendingPathComponent(name)) }
@@ -143,6 +146,42 @@ final class WorkoutMotionStoreTests: XCTestCase {
     XCTAssertTrue(try WorkoutMotionStore.remove(id: a, root: root))
     XCTAssertFalse(try WorkoutMotionStore.remove(id: a, root: root))
     XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(b)])
+  }
+
+  // MARK: - A link saved nowhere (ea-8ct)
+
+  /// The phone never confirms what is not saved: kept, no receipt, until a save holds the link; then the next
+  /// arrival is confirmed. A deleted workout's file is confirmed whatever the link.
+  func testNoReceiptWhileTheLinkIsUnsavedAndOneAfterItIsSaved() throws {
+    let data = try motion(a, seconds: 3)
+    let unsaved = UnsavedMotionLinks()
+    unsaved.hold(a)
+    let file = name(a)
+    let send = { try self.take(data, as: file, unsaved: unsaved) }
+    XCTAssertFalse(try send().confirm)
+    XCTAssertEqual(try held(name(a)), data)
+    XCTAssertFalse(try send().confirm)
+    unsaved.releaseAll()
+    XCTAssertTrue(try send().confirm)
+    unsaved.hold(b)
+    XCTAssertTrue(try take(try motion(b, seconds: 1), as: name(b), deleted: [b], unsaved: unsaved).confirm)
+  }
+
+  // MARK: - The watch's cap
+
+  func testTheCapIs500MB() { XCTAssertEqual(WorkoutMotionStore.heldCap, 500_000_000) }
+
+  /// Past the cap a new workout records none, nothing held is deleted, and a confirmation brings it back under.
+  func testHeldMotionPastTheCapStopsANewRecordingUntilConfirmed() throws {
+    let watch = folder.appendingPathComponent("watch")
+    try FileManager.default.createDirectory(at: watch, withIntermediateDirectories: true)
+    try Data(count: 600).write(to: watch.appendingPathComponent(name(a)))
+    XCTAssertTrue(WorkoutMotionStore.mayRecord(root: watch, cap: 1000))
+    try Data(count: 400).write(to: watch.appendingPathComponent(name(b)))
+    XCTAssertFalse(WorkoutMotionStore.mayRecord(root: watch, cap: 1000))
+    XCTAssertEqual(WorkoutMotionStore.names(root: watch), [name(a), name(b)])
+    try FileManager.default.removeItem(at: watch.appendingPathComponent(name(a)))
+    XCTAssertTrue(WorkoutMotionStore.mayRecord(root: watch, cap: 1000))
   }
 
   // MARK: - A restart

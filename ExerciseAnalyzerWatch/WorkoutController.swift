@@ -162,7 +162,17 @@ final class WorkoutController: NSObject {
     fields.merge(WorkoutMotionRecorder.support) { $1 }
     fields["recovered"] = recovered
     let startFields = fields
-    if !light {
+    let folder = WorkoutMotionRecorder.folder
+    if !light, !recovered, WorkoutMotionRecorder.enabled, !WorkoutMotionStore.mayRecord(root: folder) {
+      // Unconfirmed motion held here passed the cap (099): this workout records none, and nothing held is deleted.
+      let names = WorkoutMotionStore.names(root: folder)
+      log(
+        "workout_motion_capped",
+        [
+          "held_bytes": WorkoutMotionStore.totalBytes(root: folder), "cap_bytes": WorkoutMotionStore.heldCap,
+          "files": names.count, "names": names.joined(separator: ","),
+        ])
+    } else if !light {
       let id = WorkoutMotionID.recovered(kept: motionID)
       motionOn = workoutMotion.start(id: id, workoutStart: start) { [weak self] report in
         self?.motionReport(report, id: id, startFields: startFields)
