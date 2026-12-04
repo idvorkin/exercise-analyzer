@@ -254,7 +254,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 102:
 
 - **Summary:** Slow camera frames show up in the trace viewer, on by default
-- **Status:** in progress (bead ea-aup)
+- **Status:** implemented in [f20ac71](https://github.com/idvorkin/exercise-analyzer/commit/f20ac71) with BugKit 0.4.2 (bead ea-aup); verified by the host `just test` (`TraceSettingTests`: the Cockpit's host on port 8318, no Cockpit is off, a saved address wins and a cleared one stays off; bug-kit's `FrameSamplerTests` for the window) and `just build-sim` plus a Release simulator build; camera windows reaching the collector from the phone are to verify on device
 - **Why:** Igor, 2026-12-04 (via Larry, context-grabber bead context-grabber-9q7x): time every camera frame in memory, from capture to processed and the pose step, and per window send only the frames above P90 plus a few at P50 and P10, as BugKit already does for screen frames. On by default to the Cockpit's own host on port 8318; overridable in Settings; off with no Cockpit; a collector out of reach is fine.
 
 #### Use Case:
