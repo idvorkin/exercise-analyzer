@@ -50,8 +50,24 @@ final class MotionDeleteLinkTests: XCTestCase {
     }
     let part = WorkoutMotionID.fileName(m).replacingOccurrences(of: ".eamotion", with: "-2.eamotion")
     try Data(count: 10).write(to: root.appendingPathComponent(part))
-    let removed = WorkoutMotionStore.removeDeleted(root: root, isDeleted: { $0 == self.m })
-    XCTAssertEqual(removed, [m])
+    let result = WorkoutMotionStore.removeDeleted(root: root, isDeleted: { $0 == self.m })
+    XCTAssertEqual(result.removed, [m])
+    XCTAssertEqual(result.left, [])
     XCTAssertEqual(WorkoutMotionStore.names(root: root), [WorkoutMotionID.fileName(n)])
+  }
+
+  /// One part of a deleted motion goes and another cannot: the motion is named as left, not as removed.
+  func testADeletedMotionWithAPartLeftIsNotNamedRemoved() throws {
+    let first = WorkoutMotionID.fileName(m)
+    try Data(count: 10).write(to: root.appendingPathComponent(first))
+    let stuck = root.appendingPathComponent(first.replacingOccurrences(of: ".eamotion", with: "-2.eamotion"))
+    try FileManager.default.createDirectory(at: stuck, withIntermediateDirectories: true)
+    try Data(count: 10).write(to: stuck.appendingPathComponent("inside"))
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: stuck.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stuck.path) }
+    let result = WorkoutMotionStore.removeDeleted(root: root, isDeleted: { $0 == self.m })
+    XCTAssertEqual(result.removed, [])
+    XCTAssertEqual(result.left, [m])
+    XCTAssertEqual(WorkoutMotionStore.names(root: root), [stuck.lastPathComponent])
   }
 }

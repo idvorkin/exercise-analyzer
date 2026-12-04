@@ -53,8 +53,11 @@ example after a trim; dropped with no list write), `waiting` (its workout is mis
 `unsaved` (its workout is in the list, but the list could not be saved; kept for the next launch). `list_write`
 and `links_write` say, for `workouts.json` and `motion-links.json`, whether the write was `saved`, `failed`
 (with `list_message` / `links_message`) or `none` (nothing to write). `deleted` lists links dropped because
-their motion was deleted (the deletion record decides, ea-d1m), and `files_removed` the deleted motion whose
-files a failed delete had left behind and this launch removed. The event contains no motion samples. Deleting a
+their motion was deleted (the deletion record decides, ea-d1m), `files_removed` the deleted motion whose
+files a failed delete had left behind and this launch removed, every one, and `files_left` the deleted motion
+with a file this launch still could not remove (the next launch tries again). The deletion record keeps the
+newest 500 deleted motion ids, so it decides for a link or file whose id is among them. The event contains no
+motion samples. Deleting a
 motion removes its files first, then its waiting link; a failure logs `error` where `workout_motion_delete` or
 `workout_motion_link_delete`, with the `motion_id`, and the next launch finishes the job.
 

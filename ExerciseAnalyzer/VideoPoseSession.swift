@@ -390,6 +390,7 @@ final class VideoPoseSession: NSObject {
           "restored": links.recovery.attached.keys.sorted(), "already_owned": links.recovery.alreadyOwned,
           "waiting": links.recovery.waiting.keys.sorted(), "unsaved": links.recovery.unsaved.keys.sorted(),
           "deleted": links.recovery.deleted, "files_removed": links.filesRemoved,
+          "files_left": links.filesLeft,
           "list_write": links.listWrite, "list_message": links.listMessage,
           "links_write": links.linksWrite, "links_message": links.linksMessage,
         ])

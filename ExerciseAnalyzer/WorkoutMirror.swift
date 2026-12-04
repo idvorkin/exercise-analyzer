@@ -74,11 +74,13 @@ final class WorkoutMirror: NSObject {
     var listMessage = ""
     var linksWrite = "none"
     var linksMessage = ""
-    /// Files of deleted motion a failed delete left behind, removed now (ea-d1m).
+    /// Deleted motion whose files a failed delete left behind, all removed now (ea-d1m).
     var filesRemoved: [String] = []
+    /// Deleted motion with a file that still could not be removed; the next launch tries again.
+    var filesLeft: [String] = []
     var isEmpty: Bool {
       recovery.attached.isEmpty && recovery.alreadyOwned.isEmpty && recovery.waiting.isEmpty
-        && recovery.unsaved.isEmpty && recovery.deleted.isEmpty && filesRemoved.isEmpty
+        && recovery.unsaved.isEmpty && recovery.deleted.isEmpty && filesRemoved.isEmpty && filesLeft.isEmpty
     }
   }
 
@@ -92,7 +94,7 @@ final class WorkoutMirror: NSObject {
     // behind go now.
     var pending = PendingMotionLinks.load(root: self.root)
     var launch = MotionLinksAtLaunch()
-    launch.filesRemoved = WorkoutMotionStore.removeDeleted(
+    (launch.filesRemoved, launch.filesLeft) = WorkoutMotionStore.removeDeleted(
       root: WatchBridge.workoutMotionRoot, isDeleted: WatchBridge.isMotionDeleted)
     launch.recovery = loaded.recover(&pending, isDeleted: WatchBridge.isMotionDeleted)
     if launch.recovery.needsListWrite {
