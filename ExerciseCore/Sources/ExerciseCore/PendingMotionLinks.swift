@@ -36,10 +36,24 @@ public struct PendingMotionLinks: Codable, Equatable, Sendable {
 }
 
 extension WorkoutIndex {
-  /// Checks disk so in-memory ownership alone cannot make a file eligible for a receipt.
+  /// Checks disk so in-memory ownership alone cannot make a file eligible for a receipt. It only reads: a damaged
+  /// list is set aside once, at launch (`load`), never by a receipt's check (ea-nm6).
   public static func savesMotion(_ id: String, root: URL) -> Bool {
     PendingMotionLinks.load(root: root).links[id] != nil
-      || load(root: root).workouts.contains { $0.device == nil && $0.ownedMotionIDs.contains(id) }
+      || readableRows(root: root).contains { $0.device == nil && $0.ownedMotionIDs.contains(id) }
+  }
+
+  /// True when nothing on disk names this motion's owner yet, so a failed save must keep the link apart, however
+  /// sure memory is (ea-nm6).
+  public static func mustKeepApart(_ id: String, root: URL) -> Bool { !savesMotion(id, root: root) }
+
+  /// The rows of the list on disk this build can read, with no side effect on a damaged file.
+  static func readableRows(root: URL) -> [StoredWorkout] {
+    struct LossyFile: Decodable { var workouts: [Lossy<StoredWorkout>] }
+    guard let data = try? Data(contentsOf: root.appendingPathComponent(fileName)),
+      let file = try? JSONDecoder().decode(LossyFile.self, from: data)
+    else { return [] }
+    return file.workouts.compactMap(\.value)
   }
 
   /// Puts each waiting link on its workout, when it is this device's own and here; those leave `pending`, as do
