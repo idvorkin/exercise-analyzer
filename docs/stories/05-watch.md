@@ -1488,7 +1488,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** The phone cannot save a new motion link
 - **Given:** End identifies motion for a saved workout or a part that was trimmed away
 - **When:** the phone cannot write its workout list
-- **Then:** Settings shows a copyable error with the source workout, owner and motion ID, and the phone logs the failure
+- **Then:** Settings shows the error with a Copy error button; the copy has the source workout, owner, motion ID and build, and the phone logs the failure
 
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file

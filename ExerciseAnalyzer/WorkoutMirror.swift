@@ -5,6 +5,7 @@
 //  through it, and an ended workout becomes a StoredWorkout row for Workouts. The watch owns the session; this
 //  never starts, pauses or ends one.
 
+import BugKit
 import CoreLocation
 import ExerciseCore
 import Foundation
@@ -35,7 +36,8 @@ final class WorkoutMirror: NSObject {
   /// Bumped when a part's marks arrive from the Cockpit (#425): read by `levelMarks`, so its page redraws.
   private(set) var levelBackfills = 0
   private(set) var index: WorkoutIndex
-  private(set) var lastMotionOwnershipSaveFailure: String?
+  /// The last motion link the phone could not save (099), as Settings shows it: copyable, with its state.
+  private(set) var lastMotionOwnershipSaveFailure: BugProblem?
   var onEvent: ((String, [String: Any]) -> Void)?
   /// The wrist's Retry came through the workout session (#189): say the status again.
   var onStatusWanted: (() -> Void)?
@@ -1017,7 +1019,13 @@ final class WorkoutMirror: NSObject {
     let message =
       "Could not save the watch motion link for workout \(source). "
       + "Motion \(motion) belongs to workout \(owner) in memory. \(error.localizedDescription)"
-    lastMotionOwnershipSaveFailure = message
+    let app = BugAppInfo.fromMainBundle(device: "")
+    lastMotionOwnershipSaveFailure = BugProblem(
+      message: message, context: "Settings.watchMotionLink", build: app.buildLine,
+      extra: [
+        "workout_id": .string(source), "owner_id": .string(owner), "motion_id": .string(motion),
+        "error": .string("\(error)"),
+      ])
     onEvent?(
       "workout_motion_ownership_save_failed",
       ["workout_id": source, "owner_id": owner, "motion_id": motion, "message": message, "error": "\(error)"])
