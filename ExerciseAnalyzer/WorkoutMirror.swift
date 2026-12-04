@@ -382,9 +382,8 @@ final class WorkoutMirror: NSObject {
   /// A workout deleted or discarded here: its own motion goes, and a file of it still on its way is not kept (099).
   private func forgetMotion(_ id: String?) {
     guard let id else { return }
-    WatchBridge.markMotionDeleted(id)
     do {
-      try WorkoutMotionStore.remove(id: id, root: WatchBridge.workoutMotionRoot)
+      try WatchBridge.removeWorkoutMotion(id)
     } catch {
       onEvent?("error", ["where": "workout_motion_delete", "message": "\(error)"])
     }
@@ -422,9 +421,11 @@ final class WorkoutMirror: NSObject {
     }
     let now = Date()
     let before = index
-    let (trimmed, removed) = index.trimEnd(session, to: end, now: now)
+    let (trimmed, removed, motionOwner) = index.trimEnd(
+      session, to: end, now: now, trackingMotionOf: justEnded?.motionOwner)
     var trim = WorkoutTrim(rows: trimmed.count + removed.count)
     guard trim.rows > 0 else { return trim }
+    justEnded?.motionOwner = motionOwner
     // A dropped part goes to the Cockpit marked discarded, as a deleted workout does (ea-a6d).
     if !removed.isEmpty { onRemoved?(removed, before.workouts, keptHeartRate(of: removed, before: before), false) }
     for part in removed {
@@ -868,12 +869,14 @@ final class WorkoutMirror: NSObject {
       session = nil
     }
     let id = save(live, sessionEnd: sessionEnd)
-    if let session { justEnded = (session, sessionEnd, live, id, Date()) }
+    if let session { justEnded = (session, sessionEnd, live, id, Date(), id) }
   }
 
   /// The session that just ended, the wire it ended on and the row saved from it (ea-iwi): the wrist's ending
   /// message (Discard, an earlier end) may still be on its way.
-  private var justEnded: (session: HKWorkoutSession, end: Date, live: WorkoutWire, id: String?, at: Date)?
+  private var justEnded: (
+    session: HKWorkoutSession, end: Date, live: WorkoutWire, id: String?, at: Date, motionOwner: String?
+  )?
 
   /// The ending message that landed after the session's end (ea-iwi): it amends the row saved from the message
   /// before it, at most 30 s on; any other late message is still dropped (#344).
@@ -890,12 +893,16 @@ final class WorkoutMirror: NSObject {
         "ended_s_early": wire.endedAt.map { Int(just.end.timeIntervalSince1970 - $0) } ?? 0,
         "ms_after_end": Int(Date().timeIntervalSince(just.at) * 1000),
       ])
-    _ = save(wire, sessionEnd: just.end, replacing: just.id)
+    var ending = wire
+    ending.motionID = wire.motionID ?? just.live.motionID
+    _ = save(ending, sessionEnd: just.end, replacing: just.id, motionOwner: just.motionOwner)
   }
 
   /// Saves the workout `live` ended (or drops it on Discard) and returns its row's id; `replacing` amends the row a
   /// late ending message corrects, keeping its id.
-  private func save(_ live: WorkoutWire, sessionEnd: Date, replacing id: String? = nil) -> String? {
+  private func save(
+    _ live: WorkoutWire, sessionEnd: Date, replacing id: String? = nil, motionOwner: String? = nil
+  ) -> String? {
     // The end the lifter took on the wrist's "Looks like you're done" (#330), never after the session's.
     let date = live.endedAt.map { min(Date(timeIntervalSince1970: $0), sessionEnd) } ?? sessionEnd
     // The readings are this workout's only while no next one has begun (a Start within the 30 s, ea-iwi review).
@@ -911,7 +918,8 @@ final class WorkoutMirror: NSObject {
     let late: [String: Any] = id == nil ? [:] : ["late": true]
     // An amend's stamp is never older than the row: the row's end is the watch's clock, the stamp the phone's, and
     // a tombstone or row older than the copy the mirror holds loses to it (SyncStore, SyncMerge).
-    let old = id.flatMap { id in index.workouts.first { $0.id == id } }
+    let replacingIndex = id.flatMap { id in index.workouts.firstIndex { $0.id == id } }
+    let old = replacingIndex.map { index.workouts[$0] }
     let stamp = max(Date(), (old?.changedAt ?? .distantPast).addingTimeInterval(0.001))
     if live.discarded {
       forgetMotion(live.motionID)
@@ -930,6 +938,16 @@ final class WorkoutMirror: NSObject {
       onEvent?("workout_discarded", fields)
       return nil
     }
+    if id != nil, replacingIndex == nil {
+      if let motion = live.motionID {
+        if let motionOwner, index.keepTrimmedMotion(motion, on: motionOwner) {
+          try? index.save(root: root)
+        } else {
+          forgetMotion(motion)
+        }
+      }
+      return nil
+    }
     // The wire's numbers are the whole session's; an earlier end keeps only its own span's readings.
     let kept =
       live.endedAt == nil || !ownReadings ? nil : liveHeartRate.series(from: live.startDate, to: date, now: date)
@@ -940,10 +958,9 @@ final class WorkoutMirror: NSObject {
       sets: live.sets, reps: live.reps)
     workout.kind = live.kind
     workout.motionID = live.motionID ?? old?.motionID
-    workout.trimmedMotionIDs = old?.trimmedMotionIDs
-    if let id {
-      // A row deleted here in the meantime stays deleted.
-      guard let i = index.workouts.firstIndex(where: { $0.id == id }) else { return nil }
+    if let old { workout.retainMotion(old.ownedMotionIDs) }
+    if let i = replacingIndex {
+      let id = index.workouts[i].id
       workout.id = id
       workout.modifiedAt = stamp  // the mirror takes the amended row (070)
       index.workouts[i] = workout

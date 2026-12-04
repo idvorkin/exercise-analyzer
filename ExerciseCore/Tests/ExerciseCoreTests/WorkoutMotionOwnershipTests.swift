@@ -70,6 +70,29 @@ final class WorkoutMotionOwnershipTests: XCTestCase {
     XCTAssertEqual(WorkoutMotionStore.names(root: root), [WorkoutMotionID.fileName(ids[3])])
   }
 
+  func testALateEndingAttachesMotionToTheTrimSurvivor() throws {
+    var index = WorkoutIndex(workouts: [
+      workout("a", 0, 30, motion: "ma"), workout("b", 31, 60, motion: "mb"), workout("placeholder", 61, 90, motion: nil),
+      workout("other", 600, 660, motion: "other-motion"),
+    ])
+    let first = index.trimEnd(index.sessions()[0], to: at(60.5), now: at(700), trackingMotionOf: "placeholder")
+    XCTAssertEqual(first.removed.map(\.id), ["placeholder"])
+    XCTAssertEqual(first.motionOwner, "b")
+    let second = index.trimEnd(index.sessions()[0], to: at(20), now: at(701), trackingMotionOf: first.motionOwner)
+    XCTAssertEqual(second.removed.map(\.id), ["b"])
+    let owner = try XCTUnwrap(second.motionOwner)
+    XCTAssertEqual(owner, "a")
+    XCTAssertEqual(index.workouts.first { $0.id == owner }?.untrimmedEnd, at(90))
+    XCTAssertTrue(index.keepTrimmedMotion("late-motion", on: owner))
+    XCTAssertEqual(index.workouts.map(\.id), ["a", "other"])
+    XCTAssertEqual(Set(index.ownMotionIDs(of: [owner])), ["ma", "mb", "late-motion"])
+    XCTAssertEqual(index.ownMotionIDs(of: ["other"]), ["other-motion"])
+
+    index.removeSession(index.sessions()[0])
+    XCTAssertFalse(index.keepTrimmedMotion("late-motion", on: owner))
+    XCTAssertEqual(index.workouts.map(\.id), ["other"])
+  }
+
   func testTheIDSurvivesTheFileAndAnOlderRowHasNone() throws {
     let saved = try JSONEncoder().encode(workout("a", 0, 60, motion: "ma"))
     XCTAssertEqual(try JSONDecoder().decode(StoredWorkout.self, from: saved).motionID, "ma")
@@ -98,14 +121,16 @@ final class WorkoutMotionOwnershipTests: XCTestCase {
 
   /// Deleted on another device: this phone's own motion goes; one from another device is not this phone's to take.
   func testADeleteFromAnotherDeviceNamesOnlyThisPhonesMotion() {
+    var trimmed = workout("a", 0, 60, motion: "ma")
+    trimmed.trimmedMotionIDs = ["trimmed-motion"]
     let before = WorkoutIndex(workouts: [
-      workout("a", 0, 60, motion: "ma"), workout("b", 100, 160, motion: "mb", device: "ipad"),
+      trimmed, workout("b", 100, 160, motion: "mb", device: "ipad"),
       workout("c", 200, 260, motion: "mc"), workout("d", 300, 360, motion: nil),
     ])
     var after = before
     let result = after.merge(
       remote: [], tombstones: ["a": at(900), "b": at(900), "d": at(900)], me: "phone")
-    XCTAssertEqual(before.ownMotionIDs(of: result.removedIDs), ["ma"])
+    XCTAssertEqual(before.ownMotionIDs(of: result.removedIDs), ["ma", "trimmed-motion"])
     XCTAssertEqual(motion(after), ["c": "mc"])
   }
 

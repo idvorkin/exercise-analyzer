@@ -1432,7 +1432,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; ids through trim, merge and sync verified on the host; never run on a watch and phone
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2` and its review fixes, with host checks for motion ownership, storage totals and sync; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files
@@ -1481,9 +1481,9 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Then:** it keeps its motion
 
 - **Scenario:** A trim drops a whole later part
-- **Given:** a line made of two workouts, each with its own motion
-- **When:** I trim the second one away, and later delete what is left
-- **Then:** the second one's motion is kept and counted in the total size until then, and both are deleted with the workout
+- **Given:** a line made of two workouts, each with its own motion, even if the second workout's End message is still on its way
+- **When:** I trim the second workout away
+- **Then:** the remaining workout owns both parts' motion, including motion identified by a late End. The trimmed part's motion files and IDs stay on the recording phone. The files count toward the total there until the remaining workout is deleted, including when that deletion syncs from another device.
 
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file

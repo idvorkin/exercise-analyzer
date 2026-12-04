@@ -291,6 +291,12 @@ public struct StoredWorkout: Codable, Hashable, Identifiable, Sendable {
   /// Every motion id that goes when this workout is deleted.
   public var ownedMotionIDs: [String] { (motionID.map { [$0] } ?? []) + (trimmedMotionIDs ?? []) }
 
+  public mutating func retainMotion(_ ids: [String]) {
+    var owned = Set(ownedMotionIDs)
+    let added = ids.filter { owned.insert($0).inserted }
+    if !added.isEmpty { trimmedMotionIDs = (trimmedMotionIDs ?? []) + added }
+  }
+
   public var changedAt: Date { modifiedAt ?? end }
 
   public init(
@@ -427,31 +433,29 @@ public struct WorkoutIndex: Codable, Equatable, Sendable {
   /// change syncs; parts that start at or after it go. Returns both; nothing changes for an end outside the line.
   /// The kept part that ends the line keeps the old end for Undo trim (#346).
   @discardableResult public mutating func trimEnd(
-    _ session: StoredWorkout, to end: Date, now: Date
-  ) -> (trimmed: [StoredWorkout], removed: [StoredWorkout]) {
-    guard end > session.start, end < session.end else { return ([], []) }
+    _ session: StoredWorkout, to end: Date, now: Date, trackingMotionOf owner: String? = nil
+  ) -> (trimmed: [StoredWorkout], removed: [StoredWorkout], motionOwner: String?) {
+    guard end > session.start, end < session.end else { return ([], [], owner) }
     let parts = parts(of: session)
     let original = max(session.end, parts.compactMap(\.untrimmedEnd).max() ?? session.end)
     let removed = parts.filter { $0.start >= end }
     let gone = Set(removed.map(\.id))
-    workouts.removeAll { gone.contains($0.id) }
-    var trimmed: [StoredWorkout] = []
-    for part in parts where part.start < end && part.end > end {
-      guard let i = workouts.firstIndex(where: { $0.id == part.id }) else { continue }
-      workouts[i].end = end
-      workouts[i].modifiedAt = now
-      trimmed.append(workouts[i])
-    }
     let left = Set(parts.map(\.id)).subtracting(gone)
     let kept = workouts.indices.filter { left.contains(workouts[$0].id) }
-    // The dropped parts' motion stays, and goes with the part that now ends the line (099).
-    let motion = removed.filter { $0.device == nil }.flatMap(\.ownedMotionIDs)
-    if !motion.isEmpty, let last = kept.max(by: { workouts[$0].end < workouts[$1].end }) {
-      workouts[last].trimmedMotionIDs = (workouts[last].trimmedMotionIDs ?? []) + motion
-      workouts[last].modifiedAt = now
+    guard let last = kept.max(by: { min(workouts[$0].end, end) < min(workouts[$1].end, end) }) else {
+      return ([], [], owner)
     }
-    keepUntrimmedEnd(original, in: kept.map { workouts[$0].id }, now: now)
-    return (trimmed, removed)
+    let trimmed = kept.filter { workouts[$0].end > end }
+    for i in trimmed {
+      workouts[i].end = end
+      workouts[i].modifiedAt = now
+    }
+    workouts[last].retainMotion(removed.filter { $0.device == nil }.flatMap(\.ownedMotionIDs))
+    keepUntrimmedEnd(original, in: kept, on: last, now: now)
+    let motionOwner = owner.map { gone.contains($0) ? workouts[last].id : $0 }
+    let trimmedRows = trimmed.map { workouts[$0] }
+    workouts.removeAll { gone.contains($0.id) }
+    return (trimmedRows, removed, motionOwner)
   }
 
   /// Where Undo trim takes the line (#346): its end before Trim end, when that is later than its end now.
@@ -472,22 +476,26 @@ public struct WorkoutIndex: Codable, Equatable, Sendable {
     guard stop > session.end, let last = parts.max(by: { $0.end < $1.end }),
       let i = workouts.firstIndex(where: { $0.id == last.id })
     else { return nil }
-    keepUntrimmedEnd(nil, in: Array(ids), now: now)
+    keepUntrimmedEnd(nil, in: workouts.indices.filter { ids.contains(workouts[$0].id) }, on: i, now: now)
     workouts[i].end = stop
     workouts[i].modifiedAt = now
     return workouts[i]
   }
 
-  /// Puts `end` on the part of `ids` ending last and clears it from the others, stamping what changed.
-  private mutating func keepUntrimmedEnd(_ end: Date?, in ids: [String], now: Date) {
-    let indices = workouts.indices.filter { ids.contains(workouts[$0].id) }
-    let last = indices.max { workouts[$0].end < workouts[$1].end }
+  /// Puts `end` on the part ending last and clears it from the others, stamping what changed.
+  private mutating func keepUntrimmedEnd(_ end: Date?, in indices: [Int], on last: Int, now: Date) {
     for i in indices {
       let value = i == last ? end : nil
       guard workouts[i].untrimmedEnd != value else { continue }
       workouts[i].untrimmedEnd = value
       workouts[i].modifiedAt = now
     }
+  }
+
+  public mutating func keepTrimmedMotion(_ motionID: String, on survivingID: String) -> Bool {
+    guard let i = workouts.firstIndex(where: { $0.id == survivingID && $0.device == nil }) else { return false }
+    workouts[i].retainMotion([motionID])
+    return true
   }
 
   /// The motion (099) of this device's own workouts among `ids`: what goes when another device deleted them.

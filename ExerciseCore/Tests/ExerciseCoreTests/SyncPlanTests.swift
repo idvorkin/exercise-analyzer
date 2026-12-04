@@ -113,4 +113,35 @@ final class SyncPlanTests: XCTestCase {
     XCTAssertEqual(result.jobs.map(\.ledgerID), ["workout:w1", "workout:w0"])
     XCTAssertEqual(printedFor, [.workout("w1")])
   }
+
+  func testTrimmedMotionStaysInTheRecordingPhonesIndexAcrossSync() throws {
+    var survivor = StoredWorkout(id: "kept", start: t0, end: t0.addingTimeInterval(1800))
+    survivor.motionID = "kept-motion"
+    survivor.trimmedMotionIDs = ["later-motion"]
+    var phoneIndex = WorkoutIndex(workouts: [survivor])
+    let jobs = plan([], me: phone, workouts: phoneIndex.workouts)
+    guard case .workout(let id, let data, _) = try XCTUnwrap(jobs.first) else {
+      return XCTFail("Expected the surviving workout's cloud row")
+    }
+    XCTAssertEqual(id, "kept")
+    let uploaded = try JSONDecoder().decode(StoredWorkout.self, from: data)
+    XCTAssertEqual(uploaded.device, phone)
+    XCTAssertEqual(uploaded.ownedMotionIDs, ["kept-motion"])
+
+    var ipadIndex = WorkoutIndex()
+    XCTAssertEqual(ipadIndex.merge(remote: [uploaded], tombstones: [:], me: ipad).added, 1)
+    XCTAssertNil(ipadIndex.workouts.first?.trimmedMotionIDs)
+    var olderBuildRow = uploaded
+    olderBuildRow.modifiedAt = t0.addingTimeInterval(1900)
+    olderBuildRow.trimmedMotionIDs = ["later-motion"]
+    XCTAssertEqual(ipadIndex.merge(remote: [olderBuildRow], tombstones: [:], me: ipad).updated, 1)
+    XCTAssertNil(ipadIndex.workouts.first?.trimmedMotionIDs)
+
+    var copied = uploaded
+    copied.device = ipad
+    copied.modifiedAt = t0.addingTimeInterval(2000)
+    XCTAssertEqual(phoneIndex.merge(remote: [uploaded, copied], tombstones: [:], me: phone).updated, 0)
+    phoneIndex = try JSONDecoder().decode(WorkoutIndex.self, from: encoder.encode(phoneIndex))
+    XCTAssertEqual(phoneIndex.ownMotionIDs(of: ["kept"]), ["kept-motion", "later-motion"])
+  }
 }

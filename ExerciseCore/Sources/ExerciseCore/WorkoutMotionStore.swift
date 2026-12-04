@@ -68,6 +68,7 @@ public enum WorkoutMotionStore {
   }
 
   private static let suffix = ".eamotion"
+  private static let lock = NSLock()
 
   /// "workout-<id>", or "workout-<id>-<mark>": a second file after a damaged one, or a copy that differed.
   public static func isName(_ name: String) -> Bool { id(of: name) != nil }
@@ -86,26 +87,30 @@ public enum WorkoutMotionStore {
 
   /// Takes a received file in, once, and keeps every byte it is given: a damaged file as it came, and a file that
   /// differs from the one held beside it under its own name. A longer file that begins with the one held replaces it.
-  /// A deleted workout's file (`deleted`, its ids) is confirmed without being kept, so the watch lets go of it.
-  public static func take(_ file: URL, name: String, root: URL, deleted: Set<String> = []) throws -> Taken {
+  /// A deleted workout's file is confirmed without being kept, so the watch lets go of it.
+  public static func take(
+    _ file: URL, name: String, root: URL, isDeleted: (String) -> Bool = { _ in false }
+  ) throws -> Taken {
     guard let id = id(of: name) else { throw Refused.badName }
     let data = try Data(contentsOf: file)
     let receipt = WorkoutMotionReceipt(name: name, data: data)
     let damaged = isDamaged(data, id: id)
-    if deleted.contains(id) { return Taken(receipt: receipt, damaged: damaged) }
+    return try lock.withLock {
+      if isDeleted(id) { return Taken(receipt: receipt, damaged: damaged) }
 
-    var dest = root.appendingPathComponent(name)
-    if let held = try? Data(contentsOf: dest) {
-      if held.starts(with: data) { return Taken(receipt: receipt, damaged: damaged) }
-      if !data.starts(with: held) {
-        let mark = String(receipt.checksum, radix: 16)
-        dest = root.appendingPathComponent(String(name.dropLast(suffix.count)) + "-c\(mark)" + suffix)
+      var dest = root.appendingPathComponent(name)
+      if let held = try? Data(contentsOf: dest) {
+        if held.starts(with: data) { return Taken(receipt: receipt, damaged: damaged) }
+        if !data.starts(with: held) {
+          let mark = String(receipt.checksum, radix: 16)
+          dest = root.appendingPathComponent(String(name.dropLast(suffix.count)) + "-c\(mark)" + suffix)
+        }
       }
+      try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+      try data.write(to: dest, options: .atomic)
+      // What is confirmed is what is on disk, read back.
+      return Taken(receipt: WorkoutMotionReceipt(name: name, data: try Data(contentsOf: dest)), damaged: damaged)
     }
-    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    try data.write(to: dest, options: .atomic)
-    // What is confirmed is what is on disk, read back.
-    return Taken(receipt: WorkoutMotionReceipt(name: name, data: try Data(contentsOf: dest)), damaged: damaged)
   }
 
   /// Not a motion file, another workout's, cut short, or with a part that does not read back.
@@ -116,10 +121,13 @@ public enum WorkoutMotionStore {
 
   /// Deletes the motion of the workout with this id, and no other's. True when there was any.
   @discardableResult
-  public static func remove(id: String, root: URL) throws -> Bool {
-    let own = names(root: root).filter { Self.id(of: $0) == id }
-    for name in own { try FileManager.default.removeItem(at: root.appendingPathComponent(name)) }
-    return !own.isEmpty
+  public static func remove(id: String, root: URL, markDeleted: (String) -> Void = { _ in }) throws -> Bool {
+    try lock.withLock {
+      markDeleted(id)
+      let own = names(root: root).filter { Self.id(of: $0) == id }
+      for name in own { try FileManager.default.removeItem(at: root.appendingPathComponent(name)) }
+      return !own.isEmpty
+    }
   }
 
   public static func names(root: URL) -> [String] {
