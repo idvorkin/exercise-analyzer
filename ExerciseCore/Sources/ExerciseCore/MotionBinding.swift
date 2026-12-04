@@ -72,7 +72,7 @@ public struct UnlinkedMotion: Equatable, Sendable, Identifiable {
   public var bytes: Int
   /// When the file last changed on the phone.
   public var since: Date
-  /// The workout's start its header records; nil when the header cannot be read.
+  /// The workout's start its header records; nil when the header cannot be read or names another workout.
   public var workoutStart: Double?
   public var id: String { name }
 
@@ -106,13 +106,13 @@ extension WorkoutMotionStore {
       }
       return UnlinkedMotion(
         name: name, motionID: motionID, bytes: values?.fileSize ?? 0, since: since,
-        workoutStart: workoutStart(of: url))
+        workoutStart: header(of: url).flatMap { $0.workoutID == motionID ? $0.workoutStart : nil })
     }
     .sorted { $0.since < $1.since }
   }
 
-  /// The workout start a motion file's header records, without reading its records.
-  public static func workoutStart(of url: URL) -> Double? {
+  /// The header of a motion file, without reading its records.
+  public static func header(of url: URL) -> MotionLogHeader? {
     guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
     defer { try? handle.close() }
     guard let head = try? handle.read(upToCount: 9), head.count == 9,
@@ -121,6 +121,6 @@ extension WorkoutMotionStore {
       let json = try? handle.read(upToCount: Int(length)), json.count == Int(length),
       let header = try? JSONDecoder().decode(MotionLogHeader.self, from: json)
     else { return nil }
-    return header.workoutStart
+    return header
   }
 }

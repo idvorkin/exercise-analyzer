@@ -55,7 +55,8 @@ write error and all pending IDs remain in `waiting`. `pending_message` holds any
 
 `workout_motion_bind` logs each motion file that arrived with no saved owner (ea-zib): the `motion_id`, the
 `result` (`bound` to one of this phone's workouts that started within a second of the file's header, `owned`
-already, `unmatched`, `ambiguous`, or `no_header`), the `workouts` it named (the one bound or owning it, those
+already, `unmatched`, `ambiguous`, `no_header`, or `header_mismatch` when the header names another motion id,
+given as `header_id`; nothing is bound then), the `workouts` it named (the one bound or owning it, those
 that started then but have other motion, or the several it could not choose between), and whether the file was
 `confirmed`. A bind whose save failed adds `saved: false` and `message`, and is not confirmed.
 `workout_motion_unlinked_discarded` logs Settings' Discard of unlinked motion: `motion_id`, `bytes`, and whether it

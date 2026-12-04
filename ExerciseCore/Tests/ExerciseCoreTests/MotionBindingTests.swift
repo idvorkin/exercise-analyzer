@@ -70,9 +70,9 @@ final class MotionBindingTests: XCTestCase {
 
   // MARK: - Unlinked motion
 
-  private func file(_ id: String, start: Double, age days: Double, now: Date) throws {
+  private func file(_ id: String, start: Double, age days: Double, now: Date, headerID: String? = nil) throws {
     let header = MotionLogHeader(
-      workoutID: id, workoutStart: start, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
+      workoutID: headerID ?? id, workoutStart: start, accelerometerHz: 800, deviceMotionHz: 200, source: "batched")
     let url = root.appendingPathComponent(WorkoutMotionID.fileName(id))
     try MotionLog.headerBytes(header).write(to: url)
     try FileManager.default.setAttributes(
@@ -94,6 +94,18 @@ final class MotionBindingTests: XCTestCase {
     XCTAssertEqual(unlinked.map(\.motionID), [old])
     XCTAssertEqual(unlinked.first?.workoutStart, 1000)
     XCTAssertGreaterThan(unlinked.first?.bytes ?? 0, 0)
+  }
+
+  /// A file whose header names another workout gives no start to bind by: its header is not its own.
+  func testAHeaderNamingAnotherWorkoutGivesNoStart() throws {
+    let now = Date(timeIntervalSince1970: 2_000_000_000)
+    let other = String(repeating: "d", count: 32)
+    try file(m, start: 1000, age: 4, now: now, headerID: other)
+    let url = root.appendingPathComponent(WorkoutMotionID.fileName(m))
+    XCTAssertEqual(WorkoutMotionStore.header(of: url)?.workoutID, other)
+    let unlinked = WorkoutMotionStore.unlinked(root: root, now: now, isOwned: { _ in false }, isDeleted: { _ in false })
+    XCTAssertEqual(unlinked.map(\.motionID), [m])
+    XCTAssertNil(unlinked.first?.workoutStart)
   }
 
   /// Discard deletes the phone's copy and marks it deleted, so the watch's next send is confirmed and goes.

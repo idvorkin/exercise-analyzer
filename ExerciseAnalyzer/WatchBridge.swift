@@ -398,7 +398,7 @@ extension WatchBridge: WCSessionDelegate {
   nonisolated private func takeWorkoutMotion(_ file: URL, name: String, session: WCSession) {
     let event: (String, [String: Any])
     // Read now: the incoming file goes once this callback returns.
-    let start = WorkoutMotionStore.workoutStart(of: file)
+    let header = WorkoutMotionStore.header(of: file)
     var unowned: (receipt: WorkoutMotionReceipt, motionID: String)?
     do {
       let taken = try WorkoutMotionStore.take(
@@ -421,12 +421,21 @@ extension WatchBridge: WCSessionDelegate {
       self.onEvent?(event.0, event.1)
       guard let unowned else { return }
       // The bind is the mirror's: its list is the one saved, so a later save cannot drop it.
-      guard let start else {
+      guard let header else {
         self.onEvent?(
           "workout_motion_bind", ["motion_id": unowned.motionID, "result": "no_header", "workouts": [String]()])
         return
       }
-      let bound = WorkoutMirror.shared.bindMotion(unowned.motionID, start: start)
+      guard header.workoutID == unowned.motionID else {
+        self.onEvent?(
+          "workout_motion_bind",
+          [
+            "motion_id": unowned.motionID, "result": "header_mismatch", "header_id": header.workoutID,
+            "workouts": [String](),
+          ])
+        return
+      }
+      let bound = WorkoutMirror.shared.bindMotion(unowned.motionID, start: header.workoutStart)
       let link = WCSession.default
       if bound, link.activationState == .activated { link.transferUserInfo(unowned.receipt.userInfo) }
     }
