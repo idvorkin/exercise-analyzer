@@ -54,6 +54,12 @@ public struct WorkoutWire: Codable, Equatable, Sendable {
 
   public var startDate: Date { Date(timeIntervalSince1970: startedAt) }
 
+  public func matchesStart(_ start: Double) -> Bool { abs(startedAt - start) < 2 }
+
+  public static func latest(in batch: [Self], matching start: Double) -> Self? {
+    batch.last { $0.ending && $0.matchesStart(start) } ?? batch.last { $0.matchesStart(start) }
+  }
+
   /// A workout the phone keeps a row of and the wrist writes to Health; a call's live heart rate (090) is not.
   public var isWorkout: Bool { kind?.isWorkout ?? true }
 }

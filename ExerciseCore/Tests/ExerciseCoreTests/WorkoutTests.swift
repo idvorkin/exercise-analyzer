@@ -8,6 +8,28 @@ import XCTest
 @testable import ExerciseCore
 
 final class WorkoutTests: XCTestCase {
+  func testMatchingEndingInABatchWinsOverLaterStatus() {
+    var ending = WorkoutWire(startedAt: 1001, sets: 7, ending: true)
+    ending.motionID = "recorded-motion"
+    let status = WorkoutWire(startedAt: 1001, sets: 6)
+    let unrelated = WorkoutWire(startedAt: 1003, ending: true, discarded: true)
+
+    let received = WorkoutWire.latest(in: [ending, status, unrelated], matching: 1000)
+    XCTAssertEqual(received?.ending, true)
+    XCTAssertEqual(received?.discarded, false)
+    XCTAssertEqual(received?.motionID, "recorded-motion")
+    XCTAssertEqual(received?.sets, 7)
+    XCTAssertEqual(WorkoutWire.latest(in: [unrelated, status], matching: 1000), status)
+    XCTAssertNil(WorkoutWire.latest(in: [unrelated], matching: 1000))
+  }
+
+  func testMatchingDiscardInABatchWinsOverEarlierEnd() {
+    let ending = WorkoutWire(startedAt: 1000, ending: true)
+    let discard = WorkoutWire(startedAt: 1000, ending: true, discarded: true)
+    let status = WorkoutWire(startedAt: 1000)
+    XCTAssertEqual(WorkoutWire.latest(in: [ending, discard, status], matching: 1000), discard)
+  }
+
   /// A fixed zone: the dates below are the same instants on every machine.
   private let calendar: Calendar = {
     var c = Calendar(identifier: .gregorian)

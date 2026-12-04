@@ -119,11 +119,10 @@ extension WorkoutIndex {
   public mutating func merge(remote rows: [StoredWorkout], tombstones: [String: Date], me: String) -> SyncMergeResult {
     var result = SyncMergeResult()
     var byID = Dictionary(workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    for var row in rows where row.device != nil && row.device != me {
+    for row in rows where row.device != nil && row.device != me {
       if let deletedAt = tombstones[row.id], deletedAt >= row.changedAt { continue }
-      row.trimmedMotionIDs = nil
       if let have = byID[row.id] {
-        guard have.device != nil, row.changedAt > have.changedAt else { continue }
+        guard row.changedAt > have.changedAt, have != row else { continue }
         byID[row.id] = row
         result.updated += 1
         result.changedIDs.append(row.id)

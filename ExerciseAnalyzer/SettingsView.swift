@@ -78,6 +78,9 @@ struct SettingsView: View {
             Text("Kept until you delete the workout. Turn recording on or off in the watch app.")
           }
         #endif
+        if let problem = WorkoutMirror.shared.lastMotionOwnershipSaveFailure {
+          WatchMotionSaveFailure(message: problem)
+        }
         // Story 095: this build against the Cockpit's over-the-air builds (BugKit 0.3.20, bug-kit #151). Reading the
         // list sends nothing, so a simulator reads the live Cockpit too unless SWING_COCKPIT_URL names a stand-in.
         Section {
@@ -97,3 +100,21 @@ struct SettingsView: View {
     }
   }
 }
+
+private struct WatchMotionSaveFailure: View {
+  let message: String
+
+  var body: some View {
+    Text(message).font(.footnote).foregroundStyle(.orange).textSelection(.enabled)
+  }
+}
+
+#if DEBUG
+  #Preview("Watch motion save failure") {
+    Form {
+      WatchMotionSaveFailure(
+        message: "Could not save the watch motion link for workout B. "
+          + "Motion M belongs to workout A in memory. There is no space left on the device.")
+    }
+  }
+#endif
