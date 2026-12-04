@@ -1641,9 +1641,91 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** I open Settings on the phone
 - **Then:** it shows their total size
 
-- **Notes:** Phase 2 is a plan, not a story yet: count swings and mark get-up start and end from these files, judged against the camera's counts and the sets Igor confirmed (076's labels), fixture first.
+- **Notes:** Phase 2, counting reps from these files, is story 101.
 
 - **Issues:** ea-w8o
+
+---
+
+### User Story 101:
+
+- **Summary:** The wrist's recorded motion says how many reps I did in each set
+- **Status:** built and host-tested on synthetic motion only (ea-wmh): the counter and the `motionreps` replay tool; untuned, no real recording read yet, nothing on the watch or phone ([method](../analysis/wrist-reps.md))
+- **Why:** Igor (2026-12-04, via Larry): "Can we detect reps"; Larry approved phase 2 the same day
+
+#### Use Case:
+- **As a** lifter whose wrist recorded a whole workout
+- **I want to** see how many reps the wrist counted in each set
+- **so that** the count can be checked against the camera's and the sets I confirmed, before it is trusted anywhere
+
+#### Acceptance Criteria:
+- **Scenario:** Steady reps
+- **Given:** a recorded set of steady reps
+- **When:** I replay its motion file
+- **Then:** it shows that set with its start, end, rep count, the time one rep takes, and how sure the count is
+
+- **Scenario:** A swing pushes twice
+- **Given:** a set where each rep has two pushes, as a kettlebell swing does
+- **When:** I replay it
+- **Then:** each rep counts once, not twice
+
+- **Scenario:** Rests split sets
+- **Given:** a workout file with several sets and rests between them, and no set times
+- **When:** I replay it
+- **Then:** each burst of steady reps between quiet rests shows as its own set
+
+- **Scenario:** The phone's set times are given
+- **Given:** the start and end of each set I recorded
+- **When:** I replay the file with them
+- **Then:** reps are counted inside each of those sets, and motion outside them is not counted
+
+- **Scenario:** A short set
+- **Given:** a set of only one or two reps
+- **When:** I replay it
+- **Then:** those reps are still counted, and the count says it is less sure
+
+- **Scenario:** A slow movement
+- **Given:** a set of slow reps, such as Turkish get-ups at 30 to 60 seconds a rep
+- **When:** I replay it
+- **Then:** the set shows no count and low confidence, never a made-up number
+
+- **Scenario:** The hand without the watch
+- **Given:** a set done with the other hand, so the watch's wrist barely moves
+- **When:** I replay it
+- **Then:** its reps are counted when they can be, with low confidence, and it never reads as zero reps
+
+- **Scenario:** A gap in the recording
+- **Given:** a set whose motion has a gap the file marks
+- **When:** I replay it
+- **Then:** the gap is not counted as reps, and the set says it had a gap
+
+- **Scenario:** However the wrist is turned
+- **Given:** the same reps, with the watch turned so they run along another of its axes, across several, or upside down
+- **When:** I replay them
+- **Then:** the count is the same as with the watch upright
+
+- **Scenario:** A watch without device motion
+- **Given:** a file with acceleration only
+- **When:** I replay it
+- **Then:** reps are counted from the acceleration's strength, and the output says so
+
+- **Scenario:** A damaged file
+- **Given:** a motion file with damaged parts
+- **When:** I replay it
+- **Then:** the readable parts are counted and the output says how much was damaged; an unreadable file says why and counts nothing
+
+- **Scenario:** Looking at the signal
+- **Given:** a set whose count looks wrong
+- **When:** I replay the file asking for the signal
+- **Then:** I get the filtered signal the count was made from, time by time, to compare against the video
+
+- **Scenario:** Nothing reaches the watch
+- **When:** the counter exists
+- **Then:** it runs only in the replay tool on a computer; the watch app shows nothing new and no build records or counts anything new
+
+- **Notes:** Slow movements and the hand without the watch report low confidence rather than a wrong number (Larry, 2026-12-04: Igor swaps hands between sets, and the watch is on one wrist). Built and tested on synthetic motion only (Larry, 2026-12-04): no threshold is tuned and nothing goes to Igor's watch until real recordings exist; Igor's morning motion check and first recorded workouts come first. Every number the counter uses can be changed in one place, so tuning from real files later changes no logic. Each set is counted along the direction the wrist moved most, not a vertical taken from the recorded attitude, since Apple's documentation does not define which way the attitude turns (Larry, 2026-12-04). Judged then against the camera's counts and the sets Igor confirmed (076's labels), fixture first, as generic-reps.md does for the camera's counter.
+
+- **Issues:** ea-wmh
 
 ---
 
