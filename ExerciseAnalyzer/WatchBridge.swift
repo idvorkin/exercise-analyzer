@@ -404,15 +404,19 @@ extension WatchBridge: WCSessionDelegate {
       let taken = try WorkoutMotionStore.take(
         file, name: name, root: Self.workoutMotionRoot, isDeleted: { Self.motionDeleted.contains($0) },
         isSaved: { WorkoutIndex.savesMotion($0, root: Self.documents) })
-      if taken.confirm, session.activationState == .activated {
-        session.transferUserInfo(taken.receipt.userInfo)
-      }
+      // `confirmed`: the file may be confirmed; `queued`: a receipt actually went (none while the link is not active,
+      // as when switching watches) (ea-nm6).
+      let queued = taken.confirm && session.activationState == .activated
+      if queued { session.transferUserInfo(taken.receipt.userInfo) }
       if !taken.confirm, let motionID = WorkoutMotionStore.motionID(of: name) {
         unowned = (taken.receipt, motionID)
       }
       event = (
         "workout_motion_received",
-        ["name": name, "bytes": taken.receipt.bytes, "damaged": taken.damaged, "confirmed": taken.confirm]
+        [
+          "name": name, "bytes": taken.receipt.bytes, "damaged": taken.damaged, "confirmed": taken.confirm,
+          "queued": queued,
+        ]
       )
     } catch {
       event = ("error", ["where": "workout_motion_received", "name": name, "message": "\(error)"])
@@ -437,7 +441,9 @@ extension WatchBridge: WCSessionDelegate {
       }
       let bound = WorkoutMirror.shared.bindMotion(unowned.motionID, start: header.workoutStart)
       let link = WCSession.default
-      if bound, link.activationState == .activated { link.transferUserInfo(unowned.receipt.userInfo) }
+      let queued = bound && link.activationState == .activated
+      if queued { link.transferUserInfo(unowned.receipt.userInfo) }
+      if bound { self.onEvent?("workout_motion_receipt", ["motion_id": unowned.motionID, "queued": queued]) }
     }
   }
 }

@@ -124,10 +124,10 @@ public enum WorkoutMotionStore {
   /// Takes a received file in, once, and keeps every byte it is given: a damaged file as it came, and a file that
   /// differs from the one held beside it under its own name. A longer file that begins with the one held replaces it.
   /// A deleted workout's file is confirmed without being kept, so the watch lets go of it. A file no saved link
-  /// owns (`isSaved` false) is kept but not confirmed.
+  /// owns (`isSaved` false) is kept but not confirmed. Both checks are the caller's to give: no default lets a
+  /// receipt skip them (ea-nm6).
   public static func take(
-    _ file: URL, name: String, root: URL, isDeleted: (String) -> Bool = { _ in false },
-    isSaved: (String) -> Bool = { _ in true }
+    _ file: URL, name: String, root: URL, isDeleted: (String) -> Bool, isSaved: (String) -> Bool
   ) throws -> Taken {
     guard let id = id(of: name) else { throw Refused.badName }
     let data = try Data(contentsOf: file)

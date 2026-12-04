@@ -1077,7 +1077,8 @@ final class WorkoutMirror: NSObject {
     } catch {
       fields["saved"] = false
       fields["message"] = "\(error)"
-      if let motion = live.motionID, old?.ownedMotionIDs.contains(motion) != true {
+      // Disk decides, not memory: a link an earlier failed save left only in memory is kept apart too (ea-nm6).
+      if let motion = live.motionID, WorkoutIndex.mustKeepApart(motion, root: root) {
         reportMotionOwnershipSaveFailure(error, source: id ?? workout.id, owner: workout.id, motion: motion)
       }
     }

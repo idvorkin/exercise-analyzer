@@ -64,7 +64,11 @@ was `deleted`.
 
 `workout_motion_received` reports receipt eligibility in `confirmed`. The phone checks for the motion ID in
 a local row in the saved `workouts.json` or an entry in `motion-links.json`. A recorded deletion also makes
-the file eligible for a receipt. See [story 099](stories/05-watch.md#user-story-099) for what the watch does with receipts.
+the file eligible for a receipt. That check only reads: a damaged `workouts.json` is set aside at launch, never
+by a receipt. `queued` says whether a receipt was actually sent; it is false while the link to the watch is not
+active, as when switching watches, even when `confirmed` is true. A file bound later by its header logs
+`workout_motion_receipt` (motion_id, queued) once its receipt goes. See [story 099](stories/05-watch.md#user-story-099)
+for what the watch does with receipts.
 
 `watch_workout_motion_capped` reports a skipped recording with `held_bytes`, `cap_bytes`, `files` (the file
 count) and `names` (comma-separated filenames). See [story 099](stories/05-watch.md#user-story-099) for the

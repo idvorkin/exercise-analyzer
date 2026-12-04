@@ -1451,9 +1451,9 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Then:** the file is sent again
 
 - **Scenario:** The same file comes twice
-- **Given:** the phone already has a workout's motion file
+- **Given:** the phone already has a workout's motion file, and a saved workout or saved link owns it
 - **When:** the same file arrives again
-- **Then:** the phone keeps one copy and confirms it again
+- **Then:** the phone keeps one copy and confirms it again; with no saved owner it keeps the one copy and confirms nothing
 
 - **Scenario:** I discard the workout
 - **Given:** motion was recorded
@@ -1489,6 +1489,16 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Given:** End identifies motion for a saved workout or a part that was trimmed away
 - **When:** the phone cannot write its workout list
 - **Then:** Settings shows the error with a Copy error button; the copy has the source workout, owner, motion ID and build, and the phone logs the failure
+
+- **Scenario:** The link was only ever in memory
+- **Given:** an earlier save failed, so the workout owns its motion only in memory
+- **When:** a later End for it cannot write the workout list either
+- **Then:** the phone still keeps the link apart, since nothing on disk names it yet
+
+- **Scenario:** Checking a receipt changes nothing on disk
+- **Given:** the workout list on disk is damaged
+- **When:** a motion file arrives and the phone checks whether a saved workout owns it
+- **Then:** the check only reads; the damaged list is set aside once, at launch, never by a receipt
 
 - **Scenario:** The app restarts before the link reaches the workout list
 - **Given:** the phone saved the link separately after an index write failed, and its owner is a saved local workout
@@ -1540,9 +1550,13 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Then:** it always uses 500 MB; only tests can try another limit
 
 - **Scenario:** A damaged file reaches the phone
-- **Given:** the watch has a damaged motion file
+- **Given:** the watch has a damaged motion file, and a saved workout or saved link owns its motion
 - **When:** the phone gets exactly the bytes the watch has
-- **Then:** the phone keeps it as it is and confirms it, so the watch stops sending it
+- **Then:** the phone keeps it as it is and confirms it, so the watch stops sending it; with no saved owner it keeps it and confirms nothing
+
+- **Scenario:** The log says what was sent
+- **When:** a motion file arrives
+- **Then:** the log says whether it may be confirmed and, separately, whether a receipt was actually sent (none is while the link to the watch is not active)
 
 - **Scenario:** A file arrives late for a deleted workout
 - **Given:** I deleted or discarded the workout
