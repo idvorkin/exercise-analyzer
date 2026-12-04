@@ -365,6 +365,10 @@ extension WatchBridge: WCSessionDelegate {
       .appendingPathComponent("workout-motion", isDirectory: true)
   }
 
+  private nonisolated static var documents: URL {
+    FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+  }
+
   private nonisolated static let motionDeletedKey = "workoutMotionDeleted"
 
   private nonisolated static var motionDeleted: [String] {
@@ -385,12 +389,15 @@ extension WatchBridge: WCSessionDelegate {
   nonisolated private func takeWorkoutMotion(_ file: URL, name: String, session: WCSession) {
     let event: (String, [String: Any])
     do {
-      let taken = try WorkoutMotionStore.take(file, name: name, root: Self.workoutMotionRoot) { id in
-        Self.motionDeleted.contains(id)
+      let taken = try WorkoutMotionStore.take(
+        file, name: name, root: Self.workoutMotionRoot, isDeleted: { Self.motionDeleted.contains($0) },
+        isSaved: { WorkoutIndex.savesMotion($0, root: Self.documents) })
+      if taken.confirm, session.activationState == .activated {
+        session.transferUserInfo(taken.receipt.userInfo)
       }
-      if session.activationState == .activated { session.transferUserInfo(taken.receipt.userInfo) }
       event = (
-        "workout_motion_received", ["name": name, "bytes": taken.receipt.bytes, "damaged": taken.damaged]
+        "workout_motion_received",
+        ["name": name, "bytes": taken.receipt.bytes, "damaged": taken.damaged, "confirmed": taken.confirm]
       )
     } catch {
       event = ("error", ["where": "workout_motion_received", "name": name, "message": "\(error)"])

@@ -37,10 +37,12 @@ final class WorkoutMotionStoreTests: XCTestCase {
     try (0..<seconds).reduce(try MotionLog.headerBytes(header(id))) { try $0 + MotionLog.record(batch(1000 + $1)) }
   }
 
-  private func take(_ data: Data, as name: String, deleted: Set<String> = []) throws -> WorkoutMotionStore.Taken {
+  private func take(
+    _ data: Data, as name: String, deleted: Set<String> = [], saved: (String) -> Bool = { _ in true }
+  ) throws -> WorkoutMotionStore.Taken {
     let url = folder.appendingPathComponent(UUID().uuidString)
     try data.write(to: url)
-    return try WorkoutMotionStore.take(url, name: name, root: root, isDeleted: deleted.contains)
+    return try WorkoutMotionStore.take(url, name: name, root: root, isDeleted: deleted.contains, isSaved: saved)
   }
 
   private func held(_ name: String) throws -> Data { try Data(contentsOf: root.appendingPathComponent(name)) }
@@ -143,6 +145,84 @@ final class WorkoutMotionStoreTests: XCTestCase {
     XCTAssertTrue(try WorkoutMotionStore.remove(id: a, root: root))
     XCTAssertFalse(try WorkoutMotionStore.remove(id: a, root: root))
     XCTAssertEqual(WorkoutMotionStore.names(root: root), [name(b)])
+  }
+
+  // MARK: - A link saved nowhere (ea-8ct)
+
+  /// The phone never confirms what is not saved (Larry, 2026-12-04): a file is kept with no receipt until
+  /// workouts.json or motion-links.json on disk links its motion, and a relaunch that lost the link confirms nothing.
+  /// A deleted workout's file is confirmed whatever the link.
+  func testNoReceiptUntilTheLinkIsSavedOnDisk() throws {
+    let documents = folder.appendingPathComponent("documents")
+    try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+    let data = try motion(a, seconds: 3)
+    let file = name(a)
+    let send = {
+      try self.take(data, as: file, saved: { WorkoutIndex.savesMotion($0, root: documents) })
+    }
+    var row = StoredWorkout(id: "w", start: Date(timeIntervalSince1970: 1000), end: Date(timeIntervalSince1970: 2000))
+    var memory = WorkoutIndex(workouts: [row])
+    memory.workouts[0].motionID = a
+    XCTAssertFalse(try send().confirm)
+    XCTAssertEqual(try held(file), data)
+
+    try WorkoutIndex(workouts: [row]).save(root: documents)
+    XCTAssertFalse(try send().confirm, "relaunched with a list that never got the link")
+
+    var links = PendingMotionLinks()
+    links.add(motion: a, owner: "w")
+    try links.save(root: documents)
+    XCTAssertTrue(try send().confirm)
+
+    try PendingMotionLinks().save(root: documents)
+    XCTAssertFalse(try send().confirm)
+    try memory.save(root: documents)
+    XCTAssertTrue(try send().confirm)
+
+    row.device = "ipad"
+    row.motionID = b
+    try WorkoutIndex(workouts: [row]).save(root: documents)
+    XCTAssertFalse(WorkoutIndex.savesMotion(b, root: documents), "another device's row is not this phone's link")
+    XCTAssertTrue(
+      try take(
+        try motion(b, seconds: 1), as: name(b), deleted: [b], saved: { WorkoutIndex.savesMotion($0, root: documents) }
+      ).confirm)
+  }
+
+  // MARK: - The watch's cap
+
+  func testTheCapIs500MB() { XCTAssertEqual(WorkoutMotionStore.heldCap, 500_000_000) }
+
+  /// Past the cap a new recording does not start, nothing held is deleted, and a confirmation brings it back under.
+  /// Resuming the recording kept from before a restart goes on; a recovery with none kept is a new one and obeys it.
+  func testHeldMotionPastTheCapStopsANewRecordingUntilConfirmed() throws {
+    let watch = folder.appendingPathComponent("watch")
+    try FileManager.default.createDirectory(at: watch, withIntermediateDirectories: true)
+    try Data(count: 600).write(to: watch.appendingPathComponent(name(a)))
+    XCTAssertTrue(WorkoutMotionStore.mayStart(kept: nil, root: watch, cap: 1000))
+    try Data(count: 400).write(to: watch.appendingPathComponent(name(b)))
+    XCTAssertFalse(WorkoutMotionStore.mayStart(kept: nil, root: watch, cap: 1000))
+    XCTAssertFalse(WorkoutMotionStore.mayStart(kept: "../x", root: watch, cap: 1000))
+    XCTAssertTrue(WorkoutMotionStore.mayStart(kept: a, root: watch, cap: 1000))
+    XCTAssertEqual(WorkoutMotionStore.names(root: watch), [name(a), name(b)])
+    try FileManager.default.removeItem(at: watch.appendingPathComponent(name(a)))
+    XCTAssertTrue(WorkoutMotionStore.mayStart(kept: nil, root: watch, cap: 1000))
+  }
+
+  /// The public check uses 500 MB: a sparse file just under it starts, one byte more does not.
+  func testThePublicCheckUses500MB() throws {
+    let watch = folder.appendingPathComponent("watch-sparse")
+    try FileManager.default.createDirectory(at: watch, withIntermediateDirectories: true)
+    let url = watch.appendingPathComponent(name(a))
+    FileManager.default.createFile(atPath: url.path, contents: nil)
+    let handle = try FileHandle(forWritingTo: url)
+    try handle.truncate(atOffset: 499_999_999)
+    try handle.close()
+    XCTAssertTrue(WorkoutMotionStore.mayStart(kept: nil, root: watch))
+    let more = try FileHandle(forWritingTo: url)
+    try more.truncate(atOffset: 500_000_000)
+    try more.close()
+    XCTAssertFalse(WorkoutMotionStore.mayStart(kept: nil, root: watch))
   }
 
   // MARK: - A restart

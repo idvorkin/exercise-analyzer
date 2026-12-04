@@ -44,7 +44,23 @@ from the workout's start, so it logs no more often than before; saving switches 
 `workout_saved` carries `levels`, how many changes were saved with the workout (`levels.json` in its folder).
 `workout_motion_ownership_save_failed` records a motion link held in memory after saving the workout index
 failed. It identifies the source `workout_id`, the `owner_id` after any trim, and the `motion_id`. The `message`
-is copyable in Settings, and `error` contains the write error.
+is copyable in Settings, and `error` contains the write error. `kept_apart` says whether the link was also written
+to `Documents/motion-links.json`, beside `workouts.json`, for the next launch to recover.
+
+`workout_motion_links_restored` logs motion IDs and write errors at launch. `restored` includes links attached
+in memory and links already owned by a local workout, for example after a trim. `waiting` lists the IDs still
+pending in memory. `saved` is false only if saving the workout list failed. In that case `message` holds the
+write error and all pending IDs remain in `waiting`. `pending_message` holds any error updating
+`motion-links.json` after the list was saved. The event contains no motion samples.
+
+`workout_motion_received` reports receipt eligibility in `confirmed`. The phone checks for the motion ID in
+a local row in the saved `workouts.json` or an entry in `motion-links.json`. A recorded deletion also makes
+the file eligible for a receipt. See [story 099](stories/05-watch.md#user-story-099) for what the watch does with receipts.
+
+`watch_workout_motion_capped` reports a skipped recording with `held_bytes`, `cap_bytes`, `files` (the file
+count) and `names` (comma-separated filenames). See [story 099](stories/05-watch.md#user-story-099) for the
+recording limit.
+
 `level_backfill` (#425) is one line per saved part with no `levels.json` whose page asked the Cockpit, once per
 launch: `workout_id`, `status` (the HTTP status, -1 offline) and `changes` (how many were kept; 0 means none saved),
 or `error` when the file could not be written. No line means no Cockpit is set (a simulator without

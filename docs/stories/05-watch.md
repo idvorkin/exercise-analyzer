@@ -1397,7 +1397,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 - **Scenario:** Nothing personal goes in the log
 - **When:** motion is recorded, sent or deleted
-- **Then:** the log has only sizes, times, rates and errors, never samples
+- **Then:** the log has [diagnostic metadata only](../DEBUGGING.md#event-catalogue), including identifiers, sizes, times, rates and errors
 
 - **Scenario:** What a workout costs the battery
 - **When:** a workout ends
@@ -1432,7 +1432,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; never run on a watch and phone
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; motion link recovery, receipt eligibility and the recording cap (ea-8ct) in `b18f25b`, `79fb637`, `b696390` and `5eb339f`, with host tests and Debug and Release builds of phone and watch; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files
@@ -1463,7 +1463,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** I delete a workout on the phone
 - **Given:** its motion file is on the phone
 - **When:** I delete the workout
-- **Then:** its motion files are deleted too, and no other workout's
+- **Then:** its motion files and their waiting links are removed, and other workouts' motion stays
 
 - **Scenario:** I delete one line made of two workouts
 - **Given:** two workouts close together show as one line, each with its own motion
@@ -1483,12 +1483,32 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** A trim drops a whole later part
 - **Given:** a line made of two workouts, each with its own motion, even if the second workout's End message is still on its way
 - **When:** I trim the second workout away
-- **Then:** the remaining workout owns both parts' motion, including motion identified by a late End. The trimmed part's motion files and IDs stay on the recording phone. The files count toward the total there until the remaining workout is deleted, including when that deletion syncs from another device.
+- **Then:** the remaining workout owns both parts' motion, including motion identified by a late End. The trimmed part's motion files and IDs stay on the recording phone. The files count toward the total there until the remaining workout is deleted, including when that deletion syncs from another device. On relaunch, the phone can clear a waiting link for motion already owned by the remaining workout.
 
 - **Scenario:** The phone cannot save a new motion link
 - **Given:** End identifies motion for a saved workout or a part that was trimmed away
 - **When:** the phone cannot write its workout list
 - **Then:** Settings shows the error with a Copy error button; the copy has the source workout, owner, motion ID and build, and the phone logs the failure
+
+- **Scenario:** The app restarts before the link reaches the workout list
+- **Given:** the phone saved the link separately after an index write failed, and its owner is a saved local workout
+- **When:** the app starts again
+- **Then:** the phone puts the link back on its workout and tries to save the list. After saving the list, the phone tries to clear the separate link. Deleting the workout then deletes the motion. The [recovery log](../DEBUGGING.md#event-catalogue) records the outcome.
+
+- **Scenario:** The link has no local owner after restart
+- **Given:** the phone saved a link separately, its workout is missing or belongs to another device, and no local workout already owns the motion
+- **When:** the app starts again
+- **Then:** the link waits and the motion stays on the phone. Any files already there still count in the Debug build's Watch motion total (100), and Settings shows a copyable problem with the waiting motion and workout IDs.
+
+- **Scenario:** The phone has not saved the link
+- **Given:** neither a saved local workout nor the separately saved links name that motion
+- **When:** that motion's file arrives
+- **Then:** the phone keeps the file and withholds the receipt, so the watch keeps its copy and retries. Once the phone saves the link, a later arrival is eligible for a receipt.
+
+- **Scenario:** The watch reaches the unconfirmed motion limit
+- **Given:** motion recording is enabled and the watch holds at least 500 MB of motion files awaiting confirmation
+- **When:** a new workout starts or a workout recovers without a saved motion ID
+- **Then:** it records no motion and the watch logs the limit. Files already held stay, and the watch retries eligible files when the workout ends. Once receipts bring storage below the limit, the next workout can record.
 
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file
@@ -1500,11 +1520,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** its motion file arrives
 - **Then:** the phone drops it and tells the watch, which deletes its copy; a workout that has only not synced yet is not treated as deleted
 
-- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion files. Trim end keeps the motion of a part it drops, since trimming can be undone; the workout left owns it (Larry's rule, kept until the workout is deleted). A workout whose file was damaged has more than one (story 098): all of them are its own, and each is sent, confirmed and deleted like the first. Known hole: the phone learns a workout's motion id only from the mirrored messages, so if none arrives its file is kept with no workout to delete it by. Follow-up ea-zib: send the id again with the file. Motion stays in debug builds until then (Larry, 2026-12-03).
+- **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer requires a paired watch and phone for testing. Trim end keeps motion because trimming can be undone (Larry, 2026-12-03). All files created after damage (098) follow the same ownership, receipt and deletion rules. If no mirrored message carrying the motion ID arrives, the phone keeps the file without a workout to delete it by. Sending the ID again with the file (ea-zib) is a prerequisite for enabling recording in Release (100).
 
-  Recovery of a motion link after a failed save and relaunch is tracked in ea-8ct and blocks enabling motion recording in Release (Larry, 2026-12-03).
+  Still blocking motion in Release: ea-d1m (deleting a motion and its waiting link can disagree on a full disk) and ea-ozd (the launch log and Settings conflate a link put back, one cleaned up and one whose save failed).
 
-- **Issues:** ea-w8o, ea-zib, ea-8ct
+- **Issues:** ea-w8o, ea-zib, ea-8ct, ea-d1m, ea-ozd
 
 ---
 
@@ -1527,7 +1547,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** On during a workout
 - **Given:** a workout runs without recording motion
 - **When:** I turn it on
-- **Then:** the next workout records motion
+- **Then:** the watch applies the setting at the next workout start, subject to the [storage limit in story 099](#user-story-099)
 
 - **Scenario:** Off during a workout
 - **Given:** a workout is recording motion
