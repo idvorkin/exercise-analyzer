@@ -365,7 +365,6 @@ extension WatchBridge: WCSessionDelegate {
       .appendingPathComponent("workout-motion", isDirectory: true)
   }
 
-  /// Where workouts.json and motion-links.json are saved: a motion file is confirmed only when one of them links it.
   private nonisolated static var documents: URL {
     FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
   }

@@ -65,16 +65,15 @@ public enum WorkoutMotionStore {
     public var receipt: WorkoutMotionReceipt
     /// The file could not be read whole. It is kept as it came.
     public var damaged: Bool
-    /// The receipt may go to the watch: false while no saved file links its motion to a workout (ea-8ct), so the
-    /// watch keeps its copy and sends it again.
+    /// Whether saved ownership or a recorded deletion makes the file eligible for a receipt.
     public var confirm: Bool
   }
 
   /// Unconfirmed motion the watch may hold before a new workout records none (Larry, 2026-12-03).
   public static let heldCap = 500_000_000
 
-  /// A workout may start recording: always when it resumes the recording `kept` from before a restart, otherwise
-  /// only while the files held in `root` are under the cap. Nothing held is deleted.
+  /// Recovery with a valid saved motion ID can start at any size. A start without one requires the held files to
+  /// be below the cap.
   public static func mayStart(kept: String?, root: URL) -> Bool { mayStart(kept: kept, root: root, cap: heldCap) }
 
   static func mayStart(kept: String?, root: URL, cap: Int) -> Bool {

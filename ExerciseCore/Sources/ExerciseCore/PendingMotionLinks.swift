@@ -36,9 +36,7 @@ public struct PendingMotionLinks: Codable, Equatable, Sendable {
 }
 
 extension WorkoutIndex {
-  /// The phone confirms a motion file only when this is true (Larry, 2026-12-04): its id is on one of this device's
-  /// rows in the saved workouts.json, or in the saved motion-links.json. Read from disk, so a relaunch that lost the
-  /// link finds none.
+  /// Checks disk so in-memory ownership alone cannot make a file eligible for a receipt.
   public static func savesMotion(_ id: String, root: URL) -> Bool {
     PendingMotionLinks.load(root: root).links[id] != nil
       || load(root: root).workouts.contains { $0.device == nil && $0.ownedMotionIDs.contains(id) }
