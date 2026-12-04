@@ -75,6 +75,14 @@ public struct UnlinkedMotion: Equatable, Sendable, Identifiable {
   /// The workout's start its header records; nil when the header cannot be read.
   public var workoutStart: Double?
   public var id: String { name }
+
+  public init(name: String, motionID: String, bytes: Int, since: Date, workoutStart: Double?) {
+    self.name = name
+    self.motionID = motionID
+    self.bytes = bytes
+    self.since = since
+    self.workoutStart = workoutStart
+  }
 }
 
 extension WorkoutMotionStore {
