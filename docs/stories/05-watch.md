@@ -1355,6 +1355,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **so that** counting can be tried later on workouts I have already done
 
 #### Acceptance Criteria:
+- **Scenario:** Every workout records by itself
+- **Given:** recording is on, as it is at first, in the phone's Settings (100)
+- **When:** I start a workout on the watch
+- **Then:** its motion records with nothing to turn on first; a call or a Live walk still records none
+
 - **Scenario:** A watch with the fast sensors
 - **Given:** a workout runs on a watch that says it supports Apple's batched sensors
 - **When:** the workout ends
@@ -1409,7 +1414,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Then:** recording stops at the tap, while Health is still finishing the workout
 
 - **Scenario:** The overlap check (debug builds only; built, not run on a watch)
-- **Given:** a workout runs, motion recording is off, and no set is being recorded
+- **Given:** a workout runs, motion recording is switched off in the phone's Settings, and no set is being recorded
 - **When:** I start the check
 - **Then:** for 10 s each it runs the normal motion sensor alone, the fast ones alone, both, then the normal one alone again, keeps no samples, and logs the rate each delivered; a set that starts stops the check first, and only then starts its own recording
 
@@ -1423,7 +1428,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** a set starts, or the workout ends
 - **Then:** the watch shows "Stopped before it finished", never a pass
 
-- **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Calls and walks started from Live heart rate record no motion; a damaged file is left untouched and a second one started, and each gap names its sensor (Larry, 2026-12-03; Igor may change these). A workout's motion goes by an id made at Start, not by its start time, which can move. Each workout's log has the watch's battery at start and end, its length, and whether motion was on. The recorder is in debug builds only, until the overlap check passes on a real watch. The watch without the fast sensors is not built: it has to share the one motion service 076 uses. Saving to disk every 5 seconds: Larry (2026-12-03).
+- **Notes:** Batched sensors need a running workout session, which this app already has; Apple named Series 8 and Ultra (WWDC23) and the app asks the watch instead of keeping a list. Which watch Igor wears is not known from the logs. Story 076's per-set files stay until this replaces them. Size, from invented motion only: about 18 MB an hour; real wrist noise decides. Measuring plan, on Igor's watch: two 60-minute workouts as alike as possible, one with motion on and one off, noting battery at start and end, file size, gaps and time to reach the phone. Calls and walks started from Live heart rate record no motion; a damaged file is left untouched and a second one started, and each gap names its sensor (Larry, 2026-12-03; Igor may change these). A workout's motion goes by an id made at Start, not by its start time, which can move. Each workout's log has the watch's battery at start and end, its length, and whether motion was on. Igor, 2026-12-04 (via Larry): "Let's do auto record assuming it gets to my phone. And the watch doesn't run out of space." So every workout records by itself, with those two as its guards: files reliably reach the phone (099, ea-8ct) and the watch never fills (the 500 MB limit and its resend, 099). Igor, 2026-12-04 (via Larry, 06:10): "No the normal app and let's get deployed on my phone." So it records in the normal app too, not only in debug builds; the device checks (ea-emk) are still to do, and he accepts them open. Only the overlap check stays in debug builds. The watch without the fast sensors is not built: it has to share the one motion service 076 uses. Saving to disk every 5 seconds: Larry (2026-12-03).
 
 - **Issues:** ea-w8o
 
@@ -1613,7 +1618,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 100:
 
 - **Summary:** I can turn motion recording off
-- **Status:** the switch on the watch and the total size in Settings are written and build (ea-w8o), not run; both are in debug builds only (the switch since `d1c9e6b`), and a normal build cannot record, until the overlap check has passed on a real watch
+- **Status:** the off switch is in the phone's Settings, on at first, and reaches the watch (ea-bgl); the watch's own switches are gone; the total size and unlinked motion in Settings (ea-w8o, ea-zib); in the normal app as well as debug builds, by Igor's call (098); not yet run on a device (ea-emk)
 
 #### Use Case:
 - **As a** lifter watching the battery
@@ -1621,29 +1626,33 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **so that** a long day's battery is mine to spend
 
 #### Acceptance Criteria:
+- **Scenario:** On at first
+- **Given:** I never touched the switch, or the watch has not heard from the phone
+- **When:** I start a workout
+- **Then:** it records motion (098)
+
 - **Scenario:** Off
-- **Given:** motion recording is off at first, and I turned it on
-- **When:** I turn it off
-- **Then:** the next workout records no motion, and files already kept stay
+- **Given:** recording is on
+- **When:** I turn "Record watch motion" off in the phone's Settings
+- **Then:** the watch hears it, the next workout records no motion, and files already kept stay
 
-- **Scenario:** On during a workout
-- **Given:** a workout runs without recording motion
-- **When:** I turn it on
-- **Then:** the watch applies the setting at the next workout start, subject to the [storage limit in story 099](#user-story-099)
+- **Scenario:** Changed during a workout
+- **Given:** a workout is running
+- **When:** I turn the switch off or on in the phone's Settings
+- **Then:** the watch applies it at the next workout start; the running workout goes on as it started, subject to the [storage limit in story 099](#user-story-099)
 
-- **Scenario:** Off during a workout
-- **Given:** a workout is recording motion
-- **When:** I turn it off
-- **Then:** recording stops at once and the file so far is kept
+- **Scenario:** No switch on the watch
+- **When:** I start or run a workout on the watch
+- **Then:** there is no motion switch to set on the wrist; the phone's Settings is the only off switch
 
 - **Scenario:** How much space motion takes
-- **Given:** a debug build, and the phone has motion files
+- **Given:** the phone has motion files
 - **When:** I open Settings on the phone
 - **Then:** it shows their total size
 
-- **Notes:** Phase 2, counting reps from these files, is story 101.
+- **Notes:** Phase 2, counting reps from these files, is story 101. Igor, 2026-12-04 (via Larry): recording is on by itself, with an off switch kept in Settings; a switch on the wrist is a possible follow-up if he wants one. Turning recording off is also how the overlap check (098) is run, since it needs no motion recording.
 
-- **Issues:** ea-w8o
+- **Issues:** ea-w8o, ea-bgl
 
 ---
 

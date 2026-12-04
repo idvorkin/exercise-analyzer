@@ -361,10 +361,7 @@ struct WatchContentView: View {
       .disabled(workout.phase == .starting)
       // The option (#332; Igor: "3 as well as an option"): the gym is wherever Start is tapped.
       Toggle("End when I leave", isOn: Bindable(workout).endWhenLeaving).font(.caption)
-      #if DEBUG
-        // Story 100: debug builds only, until the overlap check has passed on a real watch.
-        Toggle("Record motion", isOn: Bindable(workout).recordMotion).font(.caption)
-      #endif
+      // Motion records by itself (098); its off switch is in the phone's Settings (100).
     }
   }
 
@@ -443,7 +440,7 @@ struct WatchContentView: View {
       }
       .tint(.green)
       #if DEBUG
-        Toggle("Record motion", isOn: Bindable(workout).recordMotion).font(.caption)
+        // Runs only with motion recording off in the phone's Settings (098).
         Button("Check motion sensors") { workout.checkOverlap() }.disabled(!workout.canCheckOverlap)
         if let result = workout.overlapResult { Text(result).font(.caption).multilineTextAlignment(.center) }
       #endif

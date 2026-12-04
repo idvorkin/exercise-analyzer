@@ -132,6 +132,9 @@ public struct WatchStatus: Codable, Equatable, Sendable {
   /// Each exercise's last plates by raw value, where they are its newest weight (story 086): the wrist's by-hand
   /// picker opens on them before `bellKg`. Old payloads decode as empty.
   public var barbell: [String: BarbellLoad] = [:]
+  /// The phone's "Record watch motion" switch (stories 098, 100; ea-bgl): false stops the next workout recording
+  /// motion. Nil from an older phone, which leaves the watch as it was (on at first).
+  public var recordMotion: Bool? = nil
   /// The recorder rolls: a set is being written. The face and the rest count key off this, never off
   /// `recording` alone, so a Preview (camera live, nothing written) is not a set (043, 046, 047).
   public var rolling: Bool { recording && !viewfinder }
@@ -152,7 +155,7 @@ public struct WatchStatus: Codable, Equatable, Sendable {
 
   enum CodingKeys: String, CodingKey {
     case recording, frame, reps, phase, elapsed, camera, exercise, phoneActive, mode, zoom, zoomPresets, watchMode,
-      paused, lastSet, viewfinder, sentAt, bellKg, barbell
+      paused, lastSet, viewfinder, sentAt, bellKg, barbell, recordMotion
   }
 
   /// Whether the wrist should show this in place of `shown`: only when the phone sent it later. The same status
@@ -186,6 +189,7 @@ public struct WatchStatus: Codable, Equatable, Sendable {
     bellKg = try c.decodeIfPresent([String: Int].self, forKey: .bellKg) ?? [:]
     // Never fatal: plates on a bar this build does not know must not cost the wrist the whole status.
     barbell = (try? c.decodeIfPresent([String: BarbellLoad].self, forKey: .barbell)) ?? [:]
+    recordMotion = try c.decodeIfPresent(Bool.self, forKey: .recordMotion)
   }
 
   public static let idle = WatchStatus(

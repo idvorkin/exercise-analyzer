@@ -10,15 +10,9 @@ import Foundation
 import WatchKit
 
 final class WorkoutMotionRecorder: @unchecked Sendable {
-  static let enabledKey = "recordWorkoutMotion"
-  /// Only a debug build can record, whatever was once switched on, until the overlap check passes on a real watch.
-  static var enabled: Bool {
-    #if DEBUG
-      return UserDefaults.standard.bool(forKey: enabledKey)
-    #else
-      return false
-    #endif
-  }
+  /// Every workout records (Igor, 2026-12-04: "Let's do auto record", in the normal app too), unless the phone's
+  /// Settings last said off (ea-bgl).
+  static var enabled: Bool { MotionRecordingSetting.isOn(.standard) }
 
   private let manager = CMBatchedSensorManager()
   /// The writer is touched only here.
