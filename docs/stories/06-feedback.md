@@ -248,3 +248,39 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Then:** "Can't reach the Cockpit" as a copyable error with Retry; nothing is filed
 
 - **Notes:** BugKit's `BugKitUpdatesLink` reads `GET <Cockpit>/builds/index.json?bundle=com.idvorkin.exerciseanalyzer` from the Cockpit the Info.plist names (`BugKitCockpitURL`, the same one the workout sender uses; `SWING_COCKPIT_URL` names a stand-in for a test). It matches this build by `BugKitCommit` (`git describe --always --dirty`, a short hex commit) and reads each build's changes from its bundled `whats-new.json`.
+
+---
+
+### User Story 102:
+
+- **Summary:** Slow camera frames show up in the trace viewer, on by default
+- **Status:** implemented in [f20ac71](https://github.com/idvorkin/exercise-analyzer/commit/f20ac71) with BugKit 0.4.2 (bead ea-aup); verified by the host `just test` (`TraceSettingTests`: the Cockpit's host on port 8318, no Cockpit is off, a saved address wins and a cleared one stays off; bug-kit's `FrameSamplerTests` for the window) and `just build-sim` plus a Release simulator build; camera windows reaching the collector from the phone are to verify on device
+- **Why:** Igor, 2026-12-04 (via Larry, context-grabber bead context-grabber-9q7x): time every camera frame in memory, from capture to processed and the pose step, and per window send only the frames above P90 plus a few at P50 and P10, as BugKit already does for screen frames. On by default to the Cockpit's own host on port 8318; overridable in Settings; off with no Cockpit; a collector out of reach is fine.
+
+#### Use Case:
+- **As someone** who wants a slow live analysis found and fixed
+- **I want to** have the slow camera frames, and the pose step's, sent to the trace collector on my Cockpit's machine without setting anything
+- **so that** a stutter in the live count can be traced to the step that caused it
+
+#### Acceptance Criteria:
+- **Scenario:** Camera frames go to my Cockpit's collector by default
+- **Given:** no tracing address is saved, the app has a Cockpit, and the camera is analysing live
+- **When:** five seconds of frames have been analysed
+- **Then:** one camera window (capture to processed) and one pose window go to the Cockpit's host on port 8318, each with P50, P90 and P99 of all its frames, the frames slower than P90 (the slowest 20 at most), and two frames each near P50 and P10
+
+- **Scenario:** An address I set or clear wins
+- **Given:** I typed another collector address in Settings › Tracing, or cleared it
+- **When:** the app next opens and analyses camera frames
+- **Then:** the windows go only to the address I typed, or, cleared, to no collector
+
+- **Scenario:** No Cockpit, no tracing
+- **Given:** no tracing address is saved and the app has no Cockpit (a simulator not given one)
+- **When:** the camera analyses frames
+- **Then:** nothing goes to a collector, and a launch that names a collector for a test sends only there
+
+- **Scenario:** A collector out of reach changes nothing
+- **Given:** the collector doesn't answer
+- **When:** I record a set
+- **Then:** the count, the recording and the screen behave as without tracing; no error shows and nothing is filed
+
+- **Notes:** The windows are BugKitTracing's `FrameSampler` with a window of their own and no 16.7 ms budget (bug-kit story 075). Nothing about the lifter, the clip or the count goes out: only times, counts and the stage name. The setting's label and its off rule match Grabber's Settings › Tracing.
