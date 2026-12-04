@@ -61,15 +61,53 @@ extension WorkoutIndex {
   /// ids, in order. A link whose workout is missing, or is another device's, waits.
   @discardableResult
   public mutating func apply(_ pending: inout PendingMotionLinks) -> [String] {
-    var applied: [String] = []
+    let recovery = recover(&pending)
+    return (Array(recovery.attached.keys) + recovery.alreadyOwned).sorted()
+  }
+
+  /// Launch recovery (ea-ozd): each kept link put back on its workout, dropped because a workout of this device's
+  /// already owns its motion, or left waiting for a missing workout. Only a link put back needs the list written.
+  public mutating func recover(_ pending: inout PendingMotionLinks) -> MotionLinkRecovery {
+    var recovery = MotionLinkRecovery()
     for (motion, owner) in pending.links.sorted(by: { $0.key < $1.key }) {
-      if !workouts.contains(where: { $0.device == nil && $0.ownedMotionIDs.contains(motion) }) {
-        guard let i = workouts.firstIndex(where: { $0.id == owner && $0.device == nil }) else { continue }
+      if workouts.contains(where: { $0.device == nil && $0.ownedMotionIDs.contains(motion) }) {
+        recovery.alreadyOwned.append(motion)
+      } else if let i = workouts.firstIndex(where: { $0.id == owner && $0.device == nil }) {
         workouts[i].retainMotion([motion])
+        recovery.attached[motion] = owner
+      } else {
+        recovery.waiting[motion] = owner
+        continue
       }
       pending.links[motion] = nil
-      applied.append(motion)
     }
-    return applied
+    return recovery
+  }
+}
+
+/// What launch recovery did with the kept motion links (099, ea-ozd), each counted once.
+public struct MotionLinkRecovery: Equatable, Sendable {
+  /// Put back on their workout: motion id → workout id.
+  public var attached: [String: String] = [:]
+  /// Dropped: a workout of this device's already owned the motion on disk.
+  public var alreadyOwned: [String] = []
+  /// Their workout is not in the list, or is another device's.
+  public var waiting: [String: String] = [:]
+  /// Their workout is in the list, but the list could not be saved: kept apart for the next launch.
+  public var unsaved: [String: String] = [:]
+
+  public init() {}
+
+  /// Only a link put back changes the list.
+  public var needsListWrite: Bool { !attached.isEmpty }
+  /// The kept-links file changes when a link leaves it.
+  public var needsLinksWrite: Bool { !attached.isEmpty || !alreadyOwned.isEmpty }
+
+  /// The list could not be saved: the links put back are kept apart again, as not saved; the already-owned stay
+  /// dropped, since the list on disk names their owner.
+  public mutating func listSaveFailed(keeping pending: inout PendingMotionLinks) {
+    for (motion, owner) in attached { pending.links[motion] = owner }
+    unsaved.merge(attached) { $1 }
+    attached = [:]
   }
 }
