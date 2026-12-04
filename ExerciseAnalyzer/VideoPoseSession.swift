@@ -149,6 +149,10 @@ final class VideoPoseSession: NSObject {
   private var inferenceBusy = false
   private var liveInferenceEnabled = true
   private var pendingFrame: (time: Double, pixelBuffer: CVPixelBuffer)?
+  /// Story 102: when the newest camera frame was captured, on `FrameSampler`'s clock, and the one in flight's, so
+  /// capture to processed is timed when its result has been handled. Zero with tracing off.
+  private var lastCaptureStart: UInt64 = 0
+  private var pendingCaptureStart: UInt64?
   /// Live bells while recording (#69): previous frame's wrists for the wrist reserve (as the offline
   /// pass), one detector run at a time, and the per-recording counts for `camera_done`. `bellBusy` is
   /// main-confined: set in ingest, cleared on the main hop from the detector's completion.
@@ -1952,6 +1956,9 @@ final class VideoPoseSession: NSObject {
     }
     inferenceBusy = true
     pendingFrame = (time, pixelBuffer)
+    pendingCaptureStart = source == .camera ? lastCaptureStart : nil
+    // Story 102: the pose step of a live camera frame, timed on the inference queue only.
+    let timePose = source == .camera
     pendingBells = []
     pendingBellMs = nil
     pendingBellDropped = false
@@ -1976,7 +1983,9 @@ final class VideoPoseSession: NSObject {
         guard let self else { return }
         // `predict` runs Vision synchronously and calls the listeners before returning, so the busy flag can be
         // cleared here whether or not a result was delivered.
+        let poseStart = timePose ? CameraTiming.pose.begin() : 0
         predictor.predict(sampleBuffer: frameSample, onResultsListener: self, onInferenceTime: self)
+        if timePose { CameraTiming.pose.end(poseStart, stage: "pose") }
         Task { @MainActor in self.inferenceBusy = false }
       }
       return
@@ -1996,7 +2005,9 @@ final class VideoPoseSession: NSObject {
         group.leave()
         Task { @MainActor in self.bellBusy = false }
       }
+      let poseStart = timePose ? CameraTiming.pose.begin() : 0
       predictor.predict(sampleBuffer: frameSample, onResultsListener: catcher, onInferenceTime: self)
+      if timePose { CameraTiming.pose.end(poseStart, stage: "pose") }
       // The lease covers the bell run too: a late detector still holds the models after this frame gives up on it.
       group.notify(queue: .global(qos: .userInitiated)) { lease.release() }
       // The detector started with pose, so by now it is usually done; a late one loses this frame
@@ -2042,6 +2053,10 @@ final class VideoPoseSession: NSObject {
   private func handle(result: YOLOResult) {
     guard let pending = pendingFrame else { return }
     pendingFrame = nil
+    // Story 102: a camera frame is processed once its result has been handled, whichever way below.
+    let captureStart = pendingCaptureStart
+    pendingCaptureStart = nil
+    defer { if let captureStart { CameraTiming.camera.end(captureStart, stage: "camera") } }
     if paused || viewfinder {
       // While paused, and while framing in the viewfinder (047), the picture and the in-frame hint keep
       // refreshing, but nothing is counted, shown or logged per frame and the exercise detector sees nothing:
@@ -2512,8 +2527,19 @@ final class VideoPoseSession: NSObject {
     }
   }
 
+  /// Story 102: the capture's moment on `FrameSampler`'s clock. The camera stamps a frame on the host clock, so its
+  /// age is the host clock's now less that stamp; an age that can't be one (another clock) times from here instead.
+  private static func captureStart(pts: Double) -> UInt64 {
+    let now = CameraTiming.camera.begin()
+    guard now > 0 else { return 0 }
+    let age = CMClockGetTime(CMClockGetHostTimeClock()).seconds - pts
+    guard age > 0, age < 5 else { return now }
+    return now - min(now, UInt64(age * 1_000_000_000))
+  }
+
   private func cameraFrame(pixelBuffer: CVPixelBuffer, pts: Double) {
     guard source == .camera else { return }
+    lastCaptureStart = Self.captureStart(pts: pts)
     // The viewfinder has no elapsed time: the first frame must not start its clock (047).
     if !viewfinder, cameraFirstTime == nil {
       cameraFirstTime = pts

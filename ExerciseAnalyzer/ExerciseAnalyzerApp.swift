@@ -11,6 +11,8 @@ import SwiftUI
 @main
 struct ExerciseAnalyzerApp: App {
   init() {
+    // Story 102: tracing first, so the camera's samplers are made with it on or off for this launch.
+    AppTracing.start()
     // Starting weights apply to workouts begun after this build first ran (#374): past ones stay as recorded.
     StartingWeight.since = StartingWeight.cutoff(in: .standard, now: Date())
     // Never stop the lifter's music: mix with other audio and don't take over the session on playback.

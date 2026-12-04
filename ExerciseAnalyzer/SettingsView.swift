@@ -16,6 +16,7 @@ struct SettingsView: View {
   private static let updatesStandIn = WorkoutEventWire.cockpitOverride(
     environment: ProcessInfo.processInfo.environment)
   @Environment(\.dismiss) private var dismiss
+  @AppStorage(AppTracing.savedKey) private var savedTraceAddress: String?
   @State private var motionBytes = 0
   @State private var unlinked: [UnlinkedMotion] = []
   @State private var discarding: UnlinkedMotion?
@@ -143,6 +144,14 @@ struct SettingsView: View {
           } else {
             BugKitUpdatesLink(logger: session.bugLogger)
           }
+          // Story 102: where the camera's frame times go, as Grabber's Settings › Tracing.
+          NavigationLink {
+            TracingSettingsView()
+          } label: {
+            LabeledContent(
+              "Tracing", value: TraceSetting.state(AppTracing.address(saved: savedTraceAddress)) == .on ? "On" : "Off")
+          }
+          .accessibilityIdentifier("settings-tracing")
         }
       }
       .navigationTitle("Settings")

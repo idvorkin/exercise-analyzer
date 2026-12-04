@@ -10,6 +10,7 @@
 		5A1A00000000000000000012 /* UltralyticsYOLO in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1A00000000000000000011 /* UltralyticsYOLO */; };
 		5A1A00000000000000000022 /* ExerciseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1A00000000000000000021 /* ExerciseCore */; };
 		5B1A00000000000000000071 /* BugKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5B1A00000000000000000072 /* BugKit */; };
+		5B1A00000000000000000074 /* BugKitTracing in Frameworks */ = {isa = PBXBuildFile; productRef = 5B1A00000000000000000075 /* BugKitTracing */; };
 		5A1A0000000000000000003A /* ExerciseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1A00000000000000000039 /* ExerciseCore */; };
 		5A1A0000000000000000003F /* ExerciseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1A00000000000000000039 /* ExerciseCore */; };
 		5C1A00000000000000000061 /* ExerciseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5C1A00000000000000000060 /* ExerciseCore */; };
@@ -119,6 +120,7 @@
 				5A1A00000000000000000012 /* UltralyticsYOLO in Frameworks */,
 				5A1A00000000000000000022 /* ExerciseCore in Frameworks */,
 				5B1A00000000000000000071 /* BugKit in Frameworks */,
+				5B1A00000000000000000074 /* BugKitTracing in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -203,6 +205,7 @@
 				5A1A00000000000000000011 /* UltralyticsYOLO */,
 				5A1A00000000000000000021 /* ExerciseCore */,
 				5B1A00000000000000000072 /* BugKit */,
+				5B1A00000000000000000075 /* BugKitTracing */,
 			);
 			productName = ExerciseAnalyzer;
 			productReference = 5A1A0000000000000000000C /* ExerciseAnalyzer.app */;
@@ -969,7 +972,7 @@
 			repositoryURL = "https://github.com/idvorkin/bug-kit";
 			requirement = {
 				kind = exactVersion;
-				version = 0.4.1;
+				version = 0.4.2;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -996,6 +999,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5B1A00000000000000000070 /* XCRemoteSwiftPackageReference "bug-kit" */;
 			productName = BugKit;
+		};
+		5B1A00000000000000000075 /* BugKitTracing */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5B1A00000000000000000070 /* XCRemoteSwiftPackageReference "bug-kit" */;
+			productName = BugKitTracing;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
