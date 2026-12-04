@@ -30,7 +30,7 @@ jq -c 'select(.type=="watch_heartbeat" and .gap_ms > 2500)' <file>   # every hol
 `pull-logs` copies with `devicectl`; "No provider was found" lines are noise, and "socket was closed unexpectedly"
 means the phone was busy or locked, so run it again. An unreachable device is named but is not a failure: the log
 list printed below it is then from an earlier pull. The current session's file is copied as it stands. A device with no bug
-report yet still gives its logs and crash files (BugKit 0.3.23, bug-kit #167).
+report yet still gives its logs and crash files (since BugKit 0.3.23, bug-kit #167).
 
 ## Event catalogue
 
@@ -124,11 +124,11 @@ the numbers, then fix. Never ship a second guessed fix. Examples that paid off: 
    watches the listener itself: `listener_stale <age>` when `status.json` shows no poll started or completed for
    three intervals, `listener_missing` when there is no status at all, `listener_error <text>` when its last poll failed
    (`last_error` in `status.json`; reaching no device is not an error), `listener_ok` when it is back, so a dead or failing listener is not silence.
-   It keeps the count of inbox lines it has read in `monitor-exercise-analyzer.lines` next to the inbox, so a
-   re-arm first prints what was filed while no monitor ran; with no count yet it starts at the end.
-   It does not handle an inbox that was shortened or replaced (bug-kit bead bug-5mh). Shortened while no monitor
-   runs: the next re-arm skips the lines already in it. Shortened in place while a monitor runs: the monitor prints
-   the whole file again from the top. Both leave the saved count too high, so a later re-arm skips new lines.
+   It keeps what it has read in `monitor-exercise-analyzer.lines` next to the inbox (the count of lines, the ids of
+   the last 500 and a hash of them), so a re-arm first prints what was filed while no monitor ran; with no checkpoint
+   yet it starts at the end. Since BugKit 0.4.1 (bug-kit bead bug-5mh) an inbox that was shortened, replaced or
+   rewritten, with or without a monitor running, misses nothing: every line whose id it doesn't remember is printed
+   once, wherever it is, so a report older than the last 500 ids can be printed a second time. It needs `python3`.
    Replaced by another file while a monitor runs: that monitor prints nothing more. After any of these, stop the
    monitor, read the inbox by hand, delete `monitor-exercise-analyzer.lines` and re-arm.
 
