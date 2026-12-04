@@ -1069,7 +1069,9 @@ final class WorkoutMirror: NSObject {
     let message =
       "Could not save the watch motion link for workout \(source). "
       + "Motion \(motion) belongs to workout \(owner) in memory"
-      + (kept ? " and is kept to put back at the next launch. " : ", and keeping it apart failed too, so its file is not confirmed until a save holds the link. ")
+      + (kept
+        ? " and is kept to put back at the next launch. "
+        : ", and keeping it apart failed too, so its file is not confirmed until a save holds the link. ")
       + error.localizedDescription
     setMotionLinkProblem(
       message,
