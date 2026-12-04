@@ -94,9 +94,10 @@ public enum WristRepCounter {
     _ contents: MotionLogContents, sets: [ClosedRange<Double>]?, thresholds: Thresholds = Thresholds()
   ) -> Report {
     let signal = signal(contents, thresholds: thresholds)
-    guard signal.count > 0 else { return Report(source: signal.source, sets: []) }
     let ranges = sets ?? activeStretches(signal, thresholds: thresholds)
-    let gapRanges = contents.gaps.map { Double($0.startMicros) / 1e6...Double($0.endMicros) / 1e6 }
+    let stream: MotionStream = signal.source == .accelerometer ? .accelerometer : .deviceMotion
+    let gapRanges = contents.gaps.filter { $0.stream == nil || $0.stream == stream }
+      .map { Double($0.startMicros) / 1e6...Double($0.endMicros) / 1e6 }
     return Report(
       source: signal.source,
       sets: ranges.map { range in
@@ -235,16 +236,15 @@ public enum WristRepCounter {
     let lo = max(0, Int(((range.lowerBound - signal.start) / signal.step).rounded(.down)))
     let hi = min(signal.count - 1, Int(((range.upperBound - signal.start) / signal.step).rounded(.up)))
     var set = SetCount(
-      start: range.lowerBound, end: range.upperBound, reps: nil, period: nil, confidence: 0, hadGap: false)
+      start: range.lowerBound, end: range.upperBound, reps: nil, period: nil, confidence: 0, hadGap: true)
     guard hi > lo else { return set }
     let x = dominant(signal.channels.map { Array($0[lo...hi]) })
     set.hadGap = signal.present[lo...hi].contains(false)
     let rms = (x.reduce(0) { $0 + $1 * $1 } / Double(x.count)).squareRoot()
     let strength = min(1, rms / thresholds.strongRMS)
-    guard let (period, periodicity) = rhythm(x, thresholds: thresholds), periodicity >= thresholds.minPeriodicity
-    else {
-      let found = rhythm(x, thresholds: thresholds)?.periodicity ?? 0
-      set.confidence = Int((100 * max(0, found) * strength * 0.5).rounded())
+    let found = rhythm(x, thresholds: thresholds)
+    guard let (period, periodicity) = found, periodicity >= thresholds.minPeriodicity else {
+      set.confidence = Int((100 * max(0, found?.periodicity ?? 0) * strength * 0.5).rounded())
       return set
     }
     let reps = peaks(x, period: period, thresholds: thresholds)

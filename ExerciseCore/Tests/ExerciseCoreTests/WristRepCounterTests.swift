@@ -105,6 +105,40 @@ final class WristRepCounterTests: XCTestCase {
     XCTAssertEqual(report.sets.count, 2)
   }
 
+  /// A gap record marks a set only when it is on the stream counted, or on all sensors (MotionGap.stream nil).
+  func testOnlyAGapOnTheCountedStreamMarksASet() throws {
+    let (data, sets) = try SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)])
+      .file()
+    let clean = try MotionLog.read(data)
+    let set = try XCTUnwrap(sets.first)
+    let middle = Int64((set.lowerBound + 3) * 1e6)
+    func marked(_ stream: MotionStream?) -> Bool? {
+      var contents = clean
+      contents.gaps.append(MotionGap(startMicros: middle, endMicros: middle + 2_000_000, reason: "x", stream: stream))
+      return WristRepCounter.count(contents, sets: sets).sets.first?.hadGap
+    }
+    XCTAssertEqual(WristRepCounter.count(clean, sets: sets).sets.first?.hadGap, false)
+    XCTAssertEqual(marked(.accelerometer), false)
+    XCTAssertEqual(marked(.deviceMotion), true)
+    XCTAssertEqual(marked(nil), true)
+  }
+
+  /// Given set times on a file with no usable samples: one no-count, zero-confidence line a set, marked as a gap.
+  func testGivenSetsWithNoSamplesAreEachReportedAsAGap() throws {
+    let (data, sets) = try SyntheticMotion(parts: [
+      .rest(seconds: 15), .reps(5, period: 1.2), .rest(seconds: 40), .reps(5, period: 1.2), .rest(seconds: 15),
+    ]).file()
+    var contents = try MotionLog.read(data)
+    contents.batches = []
+    XCTAssertEqual(sets.count, 2)
+    let report = WristRepCounter.count(contents, sets: sets)
+    XCTAssertEqual(report.sets.map(\.start), sets.map(\.lowerBound))
+    XCTAssertEqual(report.sets.map(\.reps), [nil, nil])
+    XCTAssertEqual(report.sets.map(\.confidence), [0, 0])
+    XCTAssertEqual(report.sets.map(\.hadGap), [true, true])
+    XCTAssertEqual(WristRepCounter.count(contents, sets: nil).sets, [])
+  }
+
   func testAcceleromterOnlyCountsFromStrength() throws {
     var motion = SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)])
     motion.source = .accelerometer

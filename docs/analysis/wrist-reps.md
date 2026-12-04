@@ -17,7 +17,8 @@ Larry (2026-12-04): tune nothing, and ship nothing to the watch, until real reco
    instead (step 5). A file with acceleration only uses its strength minus 1 g. The file stores no gravity; if it
    ever does, it would only label the axis, never count (Larry, 2026-12-04).
 2. **Resample** to `sampleHz` (50). A grid point farther than `maxSampleGap` (0.1 s) from a recorded sample is
-   missing, not interpolated: a gap reads as zero and marks its set.
+   missing, not interpolated: a gap reads as zero and marks its set. So does a gap record on the stream counted
+   or on all sensors; one on the other stream does not. A given set with no samples is no count, confidence 0, a gap.
 3. **Band-pass**: subtract a `highPassSeconds` (1.6 s) moving average, then smooth with `smoothSeconds` (0.12 s).
 4. **Sets.** Given set times, count inside each. Without them, the wrist is active where the moving RMS of the
    unfiltered signal over `envelopeSeconds` (1.5 s) is above `activeFloor` (0.03 g); rests shorter than
