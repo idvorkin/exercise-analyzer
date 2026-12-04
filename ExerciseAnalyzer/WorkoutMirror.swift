@@ -881,9 +881,10 @@ final class WorkoutMirror: NSObject {
 
   /// The session that just ended, the wire it ended on and the row saved from it (ea-iwi): the wrist's ending
   /// message (Discard, an earlier end) may still be on its way.
-  private var justEnded: (
-    session: HKWorkoutSession, end: Date, live: WorkoutWire, id: String?, at: Date, motionOwner: String?
-  )?
+  private var justEnded:
+    (
+      session: HKWorkoutSession, end: Date, live: WorkoutWire, id: String?, at: Date, motionOwner: String?
+    )?
 
   /// The ending message that landed after the session's end (ea-iwi): it amends the row saved from the message
   /// before it, at most 30 s on; any other late message is still dropped (#344).
@@ -1013,7 +1014,8 @@ final class WorkoutMirror: NSObject {
   }
 
   private func reportMotionOwnershipSaveFailure(_ error: Error, source: String, owner: String, motion: String) {
-    let message = "Could not save the watch motion link for workout \(source). "
+    let message =
+      "Could not save the watch motion link for workout \(source). "
       + "Motion \(motion) belongs to workout \(owner) in memory. \(error.localizedDescription)"
     lastMotionOwnershipSaveFailure = message
     onEvent?(
@@ -1079,8 +1081,9 @@ extension WorkoutMirror: HKWorkoutSessionDelegate {
       }
       if wantsStatus { onStatusWanted?() }
       let startedAt = live?.standIn == true ? latest.startedAt : live?.startedAt ?? latest.startedAt
-      guard var last = WorkoutWire.latest(in: wires, matching: startedAt)
-        ?? WorkoutWire.latest(in: wires, matching: latest.startedAt)
+      guard
+        var last = WorkoutWire.latest(in: wires, matching: startedAt)
+          ?? WorkoutWire.latest(in: wires, matching: latest.startedAt)
       else { return }
       last.wantsStatus = nil
       // The ending message stands: an earlier message of the same workout arriving after it would undo its

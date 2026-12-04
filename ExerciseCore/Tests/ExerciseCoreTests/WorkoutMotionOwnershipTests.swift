@@ -72,7 +72,8 @@ final class WorkoutMotionOwnershipTests: XCTestCase {
 
   func testALateEndingAttachesMotionToTheTrimSurvivor() throws {
     var index = WorkoutIndex(workouts: [
-      workout("a", 0, 30, motion: "ma"), workout("b", 31, 60, motion: "mb"), workout("placeholder", 61, 90, motion: nil),
+      workout("a", 0, 30, motion: "ma"), workout("b", 31, 60, motion: "mb"),
+      workout("placeholder", 61, 90, motion: nil),
       workout("other", 600, 660, motion: "other-motion"),
     ])
     let first = index.trimEnd(index.sessions()[0], to: at(60.5), now: at(700), trackingMotionOf: "placeholder")
