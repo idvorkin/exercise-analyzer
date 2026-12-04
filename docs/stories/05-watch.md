@@ -1346,7 +1346,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 098:
 
 - **Summary:** The watch records all my wrist's motion for the whole workout
-- **Status:** not on the wrist yet (ea-w8o): the file format `2c90ff9`, its writer `32a0fb1`, and damaged files kept and gaps marked per sensor `78e28a0` verified on the host; damage in a record's contents `9a31dc4` or the header `cff717a` also starts a second file, verified on the host; the recorder `e6c247a` is in debug builds only, off until switched on (100); stable ids, kept through a restart, `c5fd0a5`; the overlap check's pass rule `7d7f755` verified on the host; not run on a watch
+- **Status:** not on the wrist yet (ea-w8o): the file format `2c90ff9`, its writer `32a0fb1`, and damaged files kept and gaps marked per sensor `78e28a0` verified on the host; damage in a record's contents `9a31dc4` or the header `cff717a` also starts a second file, verified on the host; the recorder `e6c247a`, in debug builds only and off until switched on, now records every workout in the normal app too, with its off switch in the phone's Settings (100; ea-bgl, host tests `MotionRecordingSettingTests`, the watch's wiring device-checked on ea-emk); stable ids, kept through a restart, `c5fd0a5`; the overlap check's pass rule `7d7f755` verified on the host; not run on a watch
 - **Why:** Igor, 2026-12-03 (via Larry): "Yeah, let's record all the motion sensors on the watch."
 
 #### Use Case:
@@ -1518,7 +1518,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** The link has no local owner after restart
 - **Given:** the phone saved a link separately, its workout is missing or belongs to another device, and no local workout already owns the motion
 - **When:** the app starts again
-- **Then:** the link waits and the motion stays on the phone. Any files already there still count in the Debug build's Watch motion total (100), and Settings shows a copyable problem with the waiting motion and workout IDs.
+- **Then:** the link waits and the motion stays on the phone. Any files already there still count in Settings' Watch motion total (100), and Settings shows a copyable problem with the waiting motion and workout IDs.
 
 - **Scenario:** A kept link whose motion a workout already owns
 - **Given:** a link was kept apart, and a saved workout of this phone's already owns its motion (a trim moved it)
