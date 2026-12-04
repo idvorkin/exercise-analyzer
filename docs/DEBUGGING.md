@@ -53,6 +53,14 @@ pending in memory. `saved` is false only if saving the workout list failed. In t
 write error and all pending IDs remain in `waiting`. `pending_message` holds any error updating
 `motion-links.json` after the list was saved. The event contains no motion samples.
 
+`workout_motion_bind` logs each motion file that arrived with no saved owner (ea-zib): the `motion_id`, the
+`result` (`bound` to one of this phone's workouts that started within a second of the file's header, `owned`
+already, `unmatched`, `ambiguous`, or `no_header`), the `workouts` it named (the one bound or owning it, those
+that started then but have other motion, or the several it could not choose between), and whether the file was
+`confirmed`. A bind whose save failed adds `saved: false` and `message`, and is not confirmed.
+`workout_motion_unlinked_discarded` logs Settings' Discard of unlinked motion: `motion_id`, `bytes`, and whether it
+was `deleted`.
+
 `workout_motion_received` reports receipt eligibility in `confirmed`. The phone checks for the motion ID in
 a local row in the saved `workouts.json` or an entry in `motion-links.json`. A recorded deletion also makes
 the file eligible for a receipt. See [story 099](stories/05-watch.md#user-story-099) for what the watch does with receipts.
