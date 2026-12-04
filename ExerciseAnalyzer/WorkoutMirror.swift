@@ -113,22 +113,26 @@ final class WorkoutMirror: NSObject {
     motionLinksAtLaunch = launch
     super.init()
     let recovery = launch.recovery
+    var problem: [String] = []
+    var extra: [String: JSONValue] = [:]
     if !recovery.unsaved.isEmpty {
       let (motion, owner) = recovery.unsaved.sorted { $0.key < $1.key }[0]
-      setMotionLinkProblem(
+      problem.append(
         "\(recovery.unsaved.count) watch motion link(s) found their workout, but the workout list could not be "
           + "saved; they are kept to try again at the next launch. First: motion \(motion), workout \(owner). "
-          + launch.listMessage,
-        extra: [
-          "unsaved": .string(recovery.unsaved.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ",")),
-          "error": .string(launch.listMessage),
-        ])
-    } else if !recovery.waiting.isEmpty {
+          + launch.listMessage)
+      extra["unsaved"] = .string(recovery.unsaved.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ","))
+      extra["error"] = .string(launch.listMessage)
+    }
+    if !recovery.waiting.isEmpty {
       let (motion, owner) = recovery.waiting.sorted { $0.key < $1.key }[0]
-      setMotionLinkProblem(
+      problem.append(
         "\(recovery.waiting.count) watch motion link(s) wait for a workout that is not in the list, so that motion "
-          + "is kept and still counted. First: motion \(motion), workout \(owner).",
-        extra: ["waiting": .string(recovery.waiting.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ","))])
+          + "is kept and still counted. First: motion \(motion), workout \(owner).")
+      extra["waiting"] = .string(recovery.waiting.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ","))
+    }
+    if !problem.isEmpty {
+      setMotionLinkProblem(problem.joined(separator: " "), extra: extra)
     }
     guard HKHealthStore.isHealthDataAvailable() else { return }
     store.workoutSessionMirroringStartHandler = { [weak self] session in
