@@ -64,12 +64,45 @@ final class WorkoutMirror: NSObject {
   /// What was wrong with workouts.json at launch, if anything; the session logs it.
   let indexDamage: IndexDamage?
 
+  /// Motion links put back at launch (099, ea-8ct), for the session to log: the ids restored, those still waiting
+  /// for their workout, and why saving them failed, if it did.
+  private(set) var motionLinksAtLaunch: (restored: [String], waiting: [String: String], failure: String?)
+
   init(root: URL? = nil) {
     self.root = root ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    let loaded = WorkoutIndex.load(root: self.root)
-    index = loaded
+    var loaded = WorkoutIndex.load(root: self.root)
     indexDamage = loaded.damage
+    // A motion link whose save failed before the app stopped goes back on its workout (ea-8ct).
+    var pending = PendingMotionLinks.load(root: self.root)
+    let kept = pending
+    let restored = loaded.apply(&pending)
+    var failure: String?
+    if !restored.isEmpty {
+      do {
+        try loaded.save(root: self.root)
+      } catch {
+        failure = "\(error)"
+        // Still in memory, so the next save keeps them; the file keeps every link until a launch saves them.
+        pending = kept
+      }
+      if failure == nil {
+        do {
+          try pending.save(root: self.root)
+        } catch {
+          failure = "\(error)"
+        }
+      }
+    }
+    index = loaded
+    motionLinksAtLaunch = (restored, pending.links, failure)
     super.init()
+    if !pending.links.isEmpty {
+      let (motion, owner) = pending.links.sorted { $0.key < $1.key }[0]
+      setMotionLinkProblem(
+        "\(pending.links.count) watch motion link(s) wait for a workout that is not in the list, so that motion "
+          + "is kept and still counted. First: motion \(motion), workout \(owner).",
+        extra: ["waiting": .string(pending.links.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ","))])
+    }
     guard HKHealthStore.isHealthDataAvailable() else { return }
     store.workoutSessionMirroringStartHandler = { [weak self] session in
       Task { @MainActor in self?.adopt(session) }
@@ -385,6 +418,12 @@ final class WorkoutMirror: NSObject {
   /// A workout deleted or discarded here: its own motion goes, and a file of it still on its way is not kept (099).
   private func forgetMotion(_ id: String?) {
     guard let id else { return }
+    // A link still waiting to be saved goes with its motion (ea-8ct).
+    var pending = PendingMotionLinks.load(root: root)
+    if pending.links[id] != nil {
+      pending.links[id] = nil
+      try? pending.save(root: root)
+    }
     do {
       try WatchBridge.removeWorkoutMotion(id)
     } catch {
@@ -1016,19 +1055,38 @@ final class WorkoutMirror: NSObject {
   }
 
   private func reportMotionOwnershipSaveFailure(_ error: Error, source: String, owner: String, motion: String) {
+    // Kept apart, in a file far smaller than the list, so the next launch puts it back (ea-8ct).
+    var pending = PendingMotionLinks.load(root: root)
+    pending.add(motion: motion, owner: owner)
+    var kept = true
+    do {
+      try pending.save(root: root)
+    } catch {
+      kept = false
+    }
     let message =
       "Could not save the watch motion link for workout \(source). "
-      + "Motion \(motion) belongs to workout \(owner) in memory. \(error.localizedDescription)"
-    let app = BugAppInfo.fromMainBundle(device: "")
-    lastMotionOwnershipSaveFailure = BugProblem(
-      message: message, context: "Settings.watchMotionLink", build: app.buildLine,
+      + "Motion \(motion) belongs to workout \(owner) in memory"
+      + (kept ? " and is kept to put back at the next launch. " : ", and keeping it apart failed too. ")
+      + error.localizedDescription
+    setMotionLinkProblem(
+      message,
       extra: [
         "workout_id": .string(source), "owner_id": .string(owner), "motion_id": .string(motion),
-        "error": .string("\(error)"),
+        "error": .string("\(error)"), "kept_apart": .bool(kept),
       ])
     onEvent?(
       "workout_motion_ownership_save_failed",
-      ["workout_id": source, "owner_id": owner, "motion_id": motion, "message": message, "error": "\(error)"])
+      [
+        "workout_id": source, "owner_id": owner, "motion_id": motion, "message": message, "error": "\(error)",
+        "kept_apart": kept,
+      ])
+  }
+
+  private func setMotionLinkProblem(_ message: String, extra: [String: JSONValue]) {
+    lastMotionOwnershipSaveFailure = BugProblem(
+      message: message, context: "Settings.watchMotionLink",
+      build: BugAppInfo.fromMainBundle(device: "").buildLine, extra: extra)
   }
 
   #if targetEnvironment(simulator)

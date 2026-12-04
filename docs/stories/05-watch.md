@@ -1490,6 +1490,16 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** the phone cannot write its workout list
 - **Then:** Settings shows the error with a Copy error button; the copy has the source workout, owner, motion ID and build, and the phone logs the failure
 
+- **Scenario:** The app restarts before the link is saved
+- **Given:** the phone could not save a new motion link
+- **When:** the app starts again
+- **Then:** the link is put back on its workout and saved, the log says so, and deleting that workout deletes the motion
+
+- **Scenario:** The link's workout is not there after the restart
+- **Given:** the phone could not save a new motion link, and its workout was not saved either
+- **When:** the app starts again
+- **Then:** the link waits, nothing is deleted, the motion still counts in the total size, and Settings shows the waiting link with a Copy error button
+
 - **Scenario:** A damaged file reaches the phone
 - **Given:** the watch has a damaged motion file
 - **When:** the phone gets exactly the bytes the watch has
@@ -1502,7 +1512,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 - **Notes:** The file stays on Igor's devices: nothing uploads it, and it leaves only when he exports it or it is pulled over a cable with the app's other files. Apple's file transfer cannot be tested in the Simulator; a real watch and phone must. The phone keeps a file until its workout is deleted, with today's confirmation, and Settings shows the total size (Larry, 2026-12-03; Igor may change it). Deleting a workout deletes only its own motion files. Trim end keeps the motion of a part it drops, since trimming can be undone; the workout left owns it (Larry's rule, kept until the workout is deleted). A workout whose file was damaged has more than one (story 098): all of them are its own, and each is sent, confirmed and deleted like the first. Known hole: the phone learns a workout's motion id only from the mirrored messages, so if none arrives its file is kept with no workout to delete it by. Follow-up ea-zib: send the id again with the file. Motion stays in debug builds until then (Larry, 2026-12-03).
 
-  Recovery of a motion link after a failed save and relaunch is tracked in ea-8ct and blocks enabling motion recording in Release (Larry, 2026-12-03).
+  A motion link the phone could not save is kept apart from the workout list and put back at the next launch (ea-8ct; it blocked enabling motion recording in Release, Larry, 2026-12-03).
 
 - **Issues:** ea-w8o, ea-zib, ea-8ct
 

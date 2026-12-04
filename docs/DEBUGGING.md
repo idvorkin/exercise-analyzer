@@ -44,7 +44,10 @@ from the workout's start, so it logs no more often than before; saving switches 
 `workout_saved` carries `levels`, how many changes were saved with the workout (`levels.json` in its folder).
 `workout_motion_ownership_save_failed` records a motion link held in memory after saving the workout index
 failed. It identifies the source `workout_id`, the `owner_id` after any trim, and the `motion_id`. The `message`
-is copyable in Settings, and `error` contains the write error.
+is copyable in Settings, and `error` contains the write error. `kept_apart` says whether the link was also written
+to `motion-links.json`, beside `workouts.json`, so the next launch puts it back. That launch logs
+`workout_motion_links_restored` with the motion ids `restored`, those `waiting` for a workout not in the list, and
+whether the list was `saved` (else `message`).
 `level_backfill` (#425) is one line per saved part with no `levels.json` whose page asked the Cockpit, once per
 launch: `workout_id`, `status` (the HTTP status, -1 offline) and `changes` (how many were kept; 0 means none saved),
 or `error` when the file could not be written. No line means no Cockpit is set (a simulator without

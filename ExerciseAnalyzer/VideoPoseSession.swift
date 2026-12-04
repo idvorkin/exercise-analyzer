@@ -380,6 +380,16 @@ final class VideoPoseSession: NSObject {
     if let damage = WorkoutMirror.shared.indexDamage {
       log.event("error", ["where": "workouts_index", "message": "\(damage)"])
     }
+    // Watch motion links put back at launch after a failed save (099, ea-8ct): ids only, never motion.
+    let links = WorkoutMirror.shared.motionLinksAtLaunch
+    if !links.restored.isEmpty || !links.waiting.isEmpty {
+      log.event(
+        "workout_motion_links_restored",
+        [
+          "restored": links.restored, "waiting": links.waiting.keys.sorted(), "saved": links.failure == nil,
+          "message": links.failure ?? "",
+        ])
+    }
     WorkoutLiveActivity.shared.onEvent = { [weak self] type, fields in self?.log.event(type, fields) }
     // The workout on the lock screen and in the Dynamic Island (#161), its sets by exercise from this store (#181).
     WorkoutLiveActivity.shared.install(mirror: .shared, recents: recents)
