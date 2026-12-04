@@ -387,7 +387,7 @@ final class VideoPoseSession: NSObject {
         "workout_motion_links_restored",
         [
           "restored": links.restored, "waiting": links.waiting.keys.sorted(), "saved": links.failure == nil,
-          "message": links.failure ?? "",
+          "message": links.failure ?? "", "pending_message": links.pendingFailure ?? "",
         ])
     }
     WorkoutLiveActivity.shared.onEvent = { [weak self] type, fields in self?.log.event(type, fields) }

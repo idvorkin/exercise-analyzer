@@ -36,14 +36,17 @@ public struct PendingMotionLinks: Codable, Equatable, Sendable {
 }
 
 extension WorkoutIndex {
-  /// Puts each waiting link on its workout, when it is this device's own and here; those leave `pending`. Returns
-  /// the motion ids put back, in order. A link whose workout is missing, or is another device's, waits.
+  /// Puts each waiting link on its workout, when it is this device's own and here; those leave `pending`, as do
+  /// links whose motion one of this device's workouts already owns (a trim may have moved it). Returns those motion
+  /// ids, in order. A link whose workout is missing, or is another device's, waits.
   @discardableResult
   public mutating func apply(_ pending: inout PendingMotionLinks) -> [String] {
     var applied: [String] = []
     for (motion, owner) in pending.links.sorted(by: { $0.key < $1.key }) {
-      guard let i = workouts.firstIndex(where: { $0.id == owner && $0.device == nil }) else { continue }
-      if !workouts[i].ownedMotionIDs.contains(motion) { workouts[i].retainMotion([motion]) }
+      if !workouts.contains(where: { $0.device == nil && $0.ownedMotionIDs.contains(motion) }) {
+        guard let i = workouts.firstIndex(where: { $0.id == owner && $0.device == nil }) else { continue }
+        workouts[i].retainMotion([motion])
+      }
       pending.links[motion] = nil
       applied.append(motion)
     }

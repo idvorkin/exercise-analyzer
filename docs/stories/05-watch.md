@@ -1432,7 +1432,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 099:
 
 - **Summary:** A workout's motion file reaches the phone by itself and stays with its workout
-- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; never run on a watch and phone
+- **Status:** sending, receipts and deleting with the workout are written (ea-w8o): the phone's store verified on the host, the rest only builds; a discarded workout's motion goes after the wrist's own confirm, and a late file of a deleted workout is dropped and confirmed (Larry, 2026-12-03), in `d1c9e6b`; damaged files kept and confirmed, `c5fd0a5`; whole-part trim in `09ffda2`, `2ec8c70` and review fixes, with host checks for motion ownership, storage totals, batched End selection and sync; a motion link that could not be saved is kept apart and put back at the next launch, `b18f25b` (ea-8ct), verified by host tests, phone and watch built in Debug and Release; never run on a watch and phone
 
 #### Use Case:
 - **As a** lifter who forgets about files

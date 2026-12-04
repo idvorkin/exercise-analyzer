@@ -65,8 +65,9 @@ final class WorkoutMirror: NSObject {
   let indexDamage: IndexDamage?
 
   /// Motion links put back at launch (099, ea-8ct), for the session to log: the ids restored, those still waiting
-  /// for their workout, and why saving them failed, if it did.
-  private(set) var motionLinksAtLaunch: (restored: [String], waiting: [String: String], failure: String?)
+  /// for their workout, why saving the list failed, and why updating motion-links.json failed, if either did.
+  private(set) var motionLinksAtLaunch:
+    (restored: [String], waiting: [String: String], failure: String?, pendingFailure: String?)
 
   init(root: URL? = nil) {
     self.root = root ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -77,6 +78,7 @@ final class WorkoutMirror: NSObject {
     let kept = pending
     let restored = loaded.apply(&pending)
     var failure: String?
+    var pendingFailure: String?
     if !restored.isEmpty {
       do {
         try loaded.save(root: self.root)
@@ -89,12 +91,12 @@ final class WorkoutMirror: NSObject {
         do {
           try pending.save(root: self.root)
         } catch {
-          failure = "\(error)"
+          pendingFailure = "\(error)"
         }
       }
     }
     index = loaded
-    motionLinksAtLaunch = (restored, pending.links, failure)
+    motionLinksAtLaunch = (restored, pending.links, failure, pendingFailure)
     super.init()
     if !pending.links.isEmpty {
       let (motion, owner) = pending.links.sorted { $0.key < $1.key }[0]

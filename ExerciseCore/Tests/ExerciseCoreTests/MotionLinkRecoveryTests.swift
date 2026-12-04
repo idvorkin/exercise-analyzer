@@ -64,6 +64,30 @@ final class MotionLinkRecoveryTests: XCTestCase {
     XCTAssertEqual(index.workouts[0].ownedMotionIDs, ["ma", "mb"])
   }
 
+  /// A kept link m→a, then a later save keeps a with m and Trim end drops a: b owns m, so after a relaunch nothing
+  /// waits and m stays with b.
+  func testALinkWhoseMotionATrimMovedDoesNotWait() throws {
+    let a = workout("a", motion: "ma")
+    var first = workout("b", motion: "mb")
+    first.end = Date(timeIntervalSince1970: 1500)
+    var second = a
+    second.start = Date(timeIntervalSince1970: 1550)
+    var index = WorkoutIndex(workouts: [first, second])
+    let line = index.sessions().first { $0.id == "b" || $0.id == "a" }!
+    index.trimEnd(line, to: Date(timeIntervalSince1970: 1520), now: Date(timeIntervalSince1970: 3000))
+    XCTAssertEqual(index.workouts.map(\.id), ["b"])
+    try index.save(root: root)
+    var links = PendingMotionLinks()
+    links.add(motion: "ma", owner: "a")
+    try links.save(root: root)
+
+    var loaded = WorkoutIndex.load(root: root)
+    var pending = PendingMotionLinks.load(root: root)
+    _ = loaded.apply(&pending)
+    XCTAssertEqual(pending.links, [:])
+    XCTAssertEqual(Set(loaded.ownMotionIDs(of: ["b"])), ["ma", "mb"])
+  }
+
   func testNoWaitingLinksLeavesNoFile() throws {
     var links = PendingMotionLinks()
     links.add(motion: "m", owner: "a")
