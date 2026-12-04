@@ -209,6 +209,33 @@ final class WorkoutMotionStoreTests: XCTestCase {
     XCTAssertTrue(WorkoutMotionStore.mayStart(kept: nil, root: watch, cap: 1000))
   }
 
+  /// A kept id whose recording never wrote a file is no recording to resume: past the cap, it records none (ea-s4c).
+  func testAKeptIDWithNoFileObeysTheCap() throws {
+    let watch = folder.appendingPathComponent("watch-kept")
+    try FileManager.default.createDirectory(at: watch, withIntermediateDirectories: true)
+    try Data(count: 1200).write(to: watch.appendingPathComponent(name(a)))
+    XCTAssertTrue(WorkoutMotionStore.mayStart(kept: a, root: watch, cap: 1000), "its own file: it resumes")
+    XCTAssertFalse(WorkoutMotionStore.mayStart(kept: b, root: watch, cap: 1000), "no file of its own: a new one")
+    let secondPart = WorkoutMotionID.fileName(b).replacingOccurrences(of: ".eamotion", with: "-2.eamotion")
+    try Data(count: 10).write(to: watch.appendingPathComponent(secondPart))
+    XCTAssertTrue(WorkoutMotionStore.mayStart(kept: b, root: watch, cap: 1000), "a second part is its own file")
+  }
+
+  /// Only a workout that recorded motion, or one the cap stopped, sends held files at its end (ea-s4c).
+  func testOnlyARecordingOrCappedWorkoutSendsAtItsEnd() {
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: false, capped: false, session: .light), .nothing, "a call sends nothing")
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: false, capped: false, session: .workout), .nothing,
+      "a workout with motion off sends nothing")
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: false, capped: true, session: .workout), .sendHeld,
+      "a capped workout sends the held files")
+    XCTAssertEqual(
+      WorkoutMotionEnd.action(recorded: true, capped: false, session: .workout), .closeAndSend,
+      "a recorded workout closes its file and sends")
+  }
+
   /// The public check uses 500 MB: a sparse file just under it starts, one byte more does not.
   func testThePublicCheckUses500MB() throws {
     let watch = folder.appendingPathComponent("watch-sparse")

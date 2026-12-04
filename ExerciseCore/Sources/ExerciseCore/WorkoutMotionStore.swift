@@ -56,6 +56,23 @@ public struct WorkoutMotionID: Sendable {
   public static func recovered(kept: String?) -> String { kept.flatMap { isID($0) ? $0 : nil } ?? make() }
 }
 
+/// What a session's end does with motion on the watch (099, ea-s4c): a workout that recorded closes its file and
+/// sends, one the cap stopped sends the held files so the backlog can drain, and a call, a Live session or a workout
+/// with motion off leaves them alone.
+public enum WorkoutMotionEnd: Equatable, Sendable {
+  case closeAndSend
+  case sendHeld
+  case nothing
+
+  public enum Session: Sendable { case workout, light }
+
+  public static func action(recorded: Bool, capped: Bool, session: Session) -> WorkoutMotionEnd {
+    guard session == .workout else { return .nothing }
+    if recorded { return .closeAndSend }
+    return capped ? .sendHeld : .nothing
+  }
+}
+
 public enum WorkoutMotionStore {
   public enum Refused: Error, Equatable {
     case badName
@@ -72,12 +89,18 @@ public enum WorkoutMotionStore {
   /// Unconfirmed motion the watch may hold before a new workout records none (Larry, 2026-12-03).
   public static let heldCap = 500_000_000
 
-  /// Recovery with a valid saved motion ID can start at any size. A start without one requires the held files to
-  /// be below the cap.
-  public static func mayStart(kept: String?, root: URL) -> Bool { mayStart(kept: kept, root: root, cap: heldCap) }
+  /// Resuming a recording already on the watch (a valid kept id with a file of its own) may go on at any size;
+  /// anything else, a kept id whose file was never written included, needs the held files below the cap (ea-s4c).
+  public static func mayStart(kept: String?, root: URL) -> Bool { admits(kept: kept, root: root, cap: heldCap) }
 
-  static func mayStart(kept: String?, root: URL, cap: Int) -> Bool {
-    kept.map(WorkoutMotionID.isID) == true || totalBytes(root: root) < cap
+  // Another limit is for tests only: a Release build has no way to pass one (ea-s4c).
+  #if DEBUG
+    static func mayStart(kept: String?, root: URL, cap: Int) -> Bool { admits(kept: kept, root: root, cap: cap) }
+  #endif
+
+  private static func admits(kept: String?, root: URL, cap: Int) -> Bool {
+    if let kept, WorkoutMotionID.isID(kept), names(root: root).contains(where: { id(of: $0) == kept }) { return true }
+    return totalBytes(root: root) < cap
   }
 
   private static let suffix = ".eamotion"

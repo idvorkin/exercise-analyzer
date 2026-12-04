@@ -153,10 +153,13 @@ final class WorkoutController: NSObject {
 
   /// This workout's motion id, once any of its motion was recorded: on every message to the phone (099).
   @ObservationIgnored private var motionID: String?
+  /// The cap stopped this workout recording (ea-s4c): its end sends the held files so the backlog can drain.
+  @ObservationIgnored private var motionCapped = false
 
   /// `recovered`: taken up after a restart, so the id kept at its start goes on.
   private func startWorkoutMotion(at start: Date, recovered: Bool = false) {
     motionOn = false
+    motionCapped = false
     motionID = recovered ? WorkoutMotionRecorder.keptID : nil
     var fields = WatchBattery.fields(motion: false)
     fields.merge(WorkoutMotionRecorder.support) { $1 }
@@ -165,6 +168,9 @@ final class WorkoutController: NSObject {
     let folder = WorkoutMotionRecorder.folder
     if !light, WorkoutMotionRecorder.enabled, !WorkoutMotionStore.mayStart(kept: motionID, root: folder) {
       // Unconfirmed motion held here passed the cap (099): this workout records none, and nothing held is deleted.
+      motionCapped = true
+      // A kept id with no recording of its own is not resumed: the next start makes a new one (ea-s4c).
+      motionID = nil
       let names = WorkoutMotionStore.names(root: folder)
       log(
         "workout_motion_capped",
@@ -203,12 +209,17 @@ final class WorkoutController: NSObject {
     fields["motion_to_end"] = motionOn
     fields["seconds"] = startedAt.map { Int(Date().timeIntervalSince($0)) } ?? 0
     log("workout_battery_end", fields)
-    if let motionID {
+    switch WorkoutMotionEnd.action(recorded: motionID != nil, capped: motionCapped, session: light ? .light : .workout)
+    {
+    case .closeAndSend:
       workoutMotion.stop(discarding: discarding ? motionID : nil) { [weak self] in self?.onMotionReady?() }
-    } else {
+    case .sendHeld:
       Task { @MainActor [weak self] in self?.onMotionReady?() }
+    case .nothing:
+      break
     }
     motionOn = false
+    motionCapped = false
     motionID = nil
     WorkoutMotionRecorder.keptID = nil
   }
