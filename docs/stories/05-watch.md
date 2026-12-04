@@ -1512,7 +1512,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 - **Scenario:** The file matches no workout, or more than one
 - **Given:** a file arrives that no saved workout owns
-- **When:** none of this phone's workouts with no motion started within a second of the file's start, or more than one did, or the only one is another device's or already has other motion
+- **When:** none of this phone's workouts with no motion started within a second of the file's start, or more than one did, or the only one is another device's or already has other motion, or the file's header names another motion ID than its file name
 - **Then:** nothing is linked, the phone keeps the file without confirming it, and the log says which, with the motion ID and any workout IDs it considered
 
 - **Scenario:** Unlinked motion after a few days
