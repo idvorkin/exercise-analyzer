@@ -129,8 +129,6 @@ the numbers, then fix. Never ship a second guessed fix. Examples that paid off: 
    yet it starts at the end. Since BugKit 0.4.1 (bug-kit bead bug-5mh) an inbox that was shortened, replaced or
    rewritten, with or without a monitor running, misses nothing: every line whose id it doesn't remember is printed
    once, wherever it is, so a report older than the last 500 ids can be printed a second time. It needs `python3`.
-   Replaced by another file while a monitor runs: that monitor prints nothing more. After any of these, stop the
-   monitor, read the inbox by hand, delete `monitor-exercise-analyzer.lines` and re-arm.
 
    ```
    Monitor(command: "just bugs-monitor", description: "issues the bug-kit listener filed for this app", persistent: true)
