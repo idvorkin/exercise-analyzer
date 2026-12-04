@@ -74,9 +74,11 @@ final class WorkoutMirror: NSObject {
     var listMessage = ""
     var linksWrite = "none"
     var linksMessage = ""
+    /// Files of deleted motion a failed delete left behind, removed now (ea-d1m).
+    var filesRemoved: [String] = []
     var isEmpty: Bool {
       recovery.attached.isEmpty && recovery.alreadyOwned.isEmpty && recovery.waiting.isEmpty
-        && recovery.unsaved.isEmpty
+        && recovery.unsaved.isEmpty && recovery.deleted.isEmpty && filesRemoved.isEmpty
     }
   }
 
@@ -86,9 +88,13 @@ final class WorkoutMirror: NSObject {
     indexDamage = loaded.damage
     // A motion link whose save failed before the app stopped goes back on its workout (ea-8ct); the list is
     // rewritten only when one was put back (ea-ozd).
+    // The deletion record decides (ea-d1m): a deleted motion's link is dropped, and its files a failed delete left
+    // behind go now.
     var pending = PendingMotionLinks.load(root: self.root)
     var launch = MotionLinksAtLaunch()
-    launch.recovery = loaded.recover(&pending)
+    launch.filesRemoved = WorkoutMotionStore.removeDeleted(
+      root: WatchBridge.workoutMotionRoot, isDeleted: WatchBridge.isMotionDeleted)
+    launch.recovery = loaded.recover(&pending, isDeleted: WatchBridge.isMotionDeleted)
     if launch.recovery.needsListWrite {
       do {
         try loaded.save(root: self.root)
@@ -449,16 +455,21 @@ final class WorkoutMirror: NSObject {
   /// A workout deleted or discarded here: its own motion goes, and a file of it still on its way is not kept (099).
   private func forgetMotion(_ id: String?) {
     guard let id else { return }
-    // A link still waiting to be saved goes with its motion (ea-8ct).
-    var pending = PendingMotionLinks.load(root: root)
-    if pending.links[id] != nil {
-      pending.links[id] = nil
-      try? pending.save(root: root)
-    }
+    // The deletion is recorded and the files go first; a file that cannot be removed now goes at the next launch
+    // (ea-d1m).
     do {
       try WatchBridge.removeWorkoutMotion(id)
     } catch {
-      onEvent?("error", ["where": "workout_motion_delete", "message": "\(error)"])
+      onEvent?("error", ["where": "workout_motion_delete", "motion_id": id, "message": "\(error)"])
+    }
+    // Then its waiting link (ea-8ct). If that rewrite fails, the deletion record keeps the link from coming back.
+    var pending = PendingMotionLinks.load(root: root)
+    guard pending.links[id] != nil else { return }
+    pending.links[id] = nil
+    do {
+      try pending.save(root: root)
+    } catch {
+      onEvent?("error", ["where": "workout_motion_link_delete", "motion_id": id, "message": "\(error)"])
     }
   }
 

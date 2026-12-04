@@ -1529,6 +1529,21 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** the app starts with kept links
 - **Then:** the log lists the links put back, those already owned, those waiting for a missing workout and those not saved, and for each file whether it was written, failed, or did not need writing
 
+- **Scenario:** A deleted motion's link never comes back
+- **Given:** I deleted a workout whose motion link was kept apart, and the phone could not rewrite the kept links (the disk was full)
+- **When:** the app starts again
+- **Then:** the link is dropped because that motion was deleted, it is not reported as waiting, and the log counts it as deleted
+
+- **Scenario:** A deleted motion's file could not be removed
+- **Given:** I deleted a workout, and its motion file could not be removed at the time
+- **When:** the app starts again
+- **Then:** the phone removes that file then, and keeps no link to it
+
+- **Scenario:** Deleting a motion whose link is waiting
+- **Given:** a workout's motion link is kept apart
+- **When:** I delete the workout
+- **Then:** its motion file goes first, then its link; if either cannot be written, the log says so and the next launch finishes the job
+
 - **Scenario:** The phone has not saved the link
 - **Given:** neither a saved local workout nor the separately saved links name that motion
 - **When:** that motion's file arrives

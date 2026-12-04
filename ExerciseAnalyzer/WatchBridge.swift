@@ -375,6 +375,9 @@ extension WatchBridge: WCSessionDelegate {
     UserDefaults.standard.stringArray(forKey: motionDeletedKey) ?? []
   }
 
+  /// Whether the deletion record names this motion: it decides over any kept link (ea-d1m).
+  nonisolated static func isMotionDeleted(_ id: String) -> Bool { motionDeleted.contains(id) }
+
   /// The workout with this motion id was deleted or discarded on this phone; the newest 500 are kept. Only an actual
   /// delete is listed: a workout the phone has not heard of yet is not one.
   nonisolated static func removeWorkoutMotion(_ id: String) throws {

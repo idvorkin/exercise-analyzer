@@ -52,7 +52,11 @@ to `Documents/motion-links.json`, beside `workouts.json`, for the next launch to
 example after a trim; dropped with no list write), `waiting` (its workout is missing or another device's) and
 `unsaved` (its workout is in the list, but the list could not be saved; kept for the next launch). `list_write`
 and `links_write` say, for `workouts.json` and `motion-links.json`, whether the write was `saved`, `failed`
-(with `list_message` / `links_message`) or `none` (nothing to write). The event contains no motion samples.
+(with `list_message` / `links_message`) or `none` (nothing to write). `deleted` lists links dropped because
+their motion was deleted (the deletion record decides, ea-d1m), and `files_removed` the deleted motion whose
+files a failed delete had left behind and this launch removed. The event contains no motion samples. Deleting a
+motion removes its files first, then its waiting link; a failure logs `error` where `workout_motion_delete` or
+`workout_motion_link_delete`, with the `motion_id`, and the next launch finishes the job.
 
 `workout_motion_bind` logs each motion file that arrived with no saved owner (ea-zib): the `motion_id`, the
 `result` (`bound` to one of this phone's workouts that started within a second of the file's header, `owned`

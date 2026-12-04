@@ -67,10 +67,15 @@ extension WorkoutIndex {
 
   /// Launch recovery (ea-ozd): each kept link put back on its workout, dropped because a workout of this device's
   /// already owns its motion, or left waiting for a missing workout. Only a link put back needs the list written.
-  public mutating func recover(_ pending: inout PendingMotionLinks) -> MotionLinkRecovery {
+  /// A link to a motion the deletion record names (`isDeleted`) is dropped first and never put back (ea-d1m).
+  public mutating func recover(
+    _ pending: inout PendingMotionLinks, isDeleted: (String) -> Bool = { _ in false }
+  ) -> MotionLinkRecovery {
     var recovery = MotionLinkRecovery()
     for (motion, owner) in pending.links.sorted(by: { $0.key < $1.key }) {
-      if workouts.contains(where: { $0.device == nil && $0.ownedMotionIDs.contains(motion) }) {
+      if isDeleted(motion) {
+        recovery.deleted.append(motion)
+      } else if workouts.contains(where: { $0.device == nil && $0.ownedMotionIDs.contains(motion) }) {
         recovery.alreadyOwned.append(motion)
       } else if let i = workouts.firstIndex(where: { $0.id == owner && $0.device == nil }) {
         workouts[i].retainMotion([motion])
@@ -95,13 +100,15 @@ public struct MotionLinkRecovery: Equatable, Sendable {
   public var waiting: [String: String] = [:]
   /// Their workout is in the list, but the list could not be saved: kept apart for the next launch.
   public var unsaved: [String: String] = [:]
+  /// Dropped: the motion was deleted, though the kept-links file still named it (ea-d1m).
+  public var deleted: [String] = []
 
   public init() {}
 
   /// Only a link put back changes the list.
   public var needsListWrite: Bool { !attached.isEmpty }
   /// The kept-links file changes when a link leaves it.
-  public var needsLinksWrite: Bool { !attached.isEmpty || !alreadyOwned.isEmpty }
+  public var needsLinksWrite: Bool { !attached.isEmpty || !alreadyOwned.isEmpty || !deleted.isEmpty }
 
   /// The list could not be saved: the links put back are kept apart again, as not saved; the already-owned stay
   /// dropped, since the list on disk names their owner.
