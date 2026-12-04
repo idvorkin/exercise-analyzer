@@ -16,31 +16,30 @@ struct SettingsView: View {
   private static let updatesStandIn = WorkoutEventWire.cockpitOverride(
     environment: ProcessInfo.processInfo.environment)
   @Environment(\.dismiss) private var dismiss
-  #if DEBUG
-    @State private var motionBytes = 0
-    @State private var unlinked: [UnlinkedMotion] = []
-    @State private var discarding: UnlinkedMotion?
+  @State private var motionBytes = 0
+  @State private var unlinked: [UnlinkedMotion] = []
+  @State private var discarding: UnlinkedMotion?
+  @State private var recordWatchMotion = MotionRecordingSetting.phoneSwitch(.standard)
 
-    /// Deletes it here and marks it deleted, so the watch's next send is confirmed and its copy goes (ea-zib).
-    private func discard(_ file: UnlinkedMotion) {
-      var fields: [String: Any] = ["motion_id": file.motionID, "bytes": file.bytes]
-      do {
-        try WatchBridge.removeWorkoutMotion(file.motionID)
-        fields["deleted"] = true
-      } catch {
-        fields["deleted"] = false
-        fields["message"] = "\(error)"
-      }
-      session.log.event("workout_motion_unlinked_discarded", fields)
-      discarding = nil
-      refreshMotion()
+  /// Deletes it here and marks it deleted, so the watch's next send is confirmed and its copy goes (ea-zib).
+  private func discard(_ file: UnlinkedMotion) {
+    var fields: [String: Any] = ["motion_id": file.motionID, "bytes": file.bytes]
+    do {
+      try WatchBridge.removeWorkoutMotion(file.motionID)
+      fields["deleted"] = true
+    } catch {
+      fields["deleted"] = false
+      fields["message"] = "\(error)"
     }
+    session.log.event("workout_motion_unlinked_discarded", fields)
+    discarding = nil
+    refreshMotion()
+  }
 
-    private func refreshMotion() {
-      motionBytes = WorkoutMotionStore.totalBytes(root: WatchBridge.workoutMotionRoot)
-      unlinked = WatchBridge.unlinkedMotion()
-    }
-  #endif
+  private func refreshMotion() {
+    motionBytes = WorkoutMotionStore.totalBytes(root: WatchBridge.workoutMotionRoot)
+    unlinked = WatchBridge.unlinkedMotion()
+  }
 
   var body: some View {
     NavigationStack {
@@ -88,42 +87,51 @@ struct SettingsView: View {
             "Finds the bell on a swing or get-up for its dot and colour; the pass over a video takes about twice as long."
           )
         }
-        #if DEBUG
-          // Story 100: what the watch's workout motion takes up here; it is turned on and off on the watch.
+        // Stories 098 and 100 (ea-bgl; Igor: "Let's do auto record"): every workout records the wrist's motion; this
+        // is its one off switch, and what it takes up here.
+        Section {
+          Toggle(
+            isOn: Binding(
+              get: { recordWatchMotion },
+              set: { on in
+                recordWatchMotion = on
+                session.setRecordWatchMotion(on)
+              })
+          ) {
+            Label("Record watch motion", systemImage: "applewatch.radiowaves.left.and.right")
+          }
+          LabeledContent("Kept on this phone") {
+            Text(motionBytes.formatted(.byteCount(style: .file)))
+          }
+        } header: {
+          Text("Watch motion")
+        } footer: {
+          Text("Each workout's wrist motion, kept until you delete the workout. Off takes effect at the next workout.")
+        }
+        // Story 099 (ea-zib): motion no workout claimed for 3 days, so it cannot sit in the watch's limit forever.
+        if !unlinked.isEmpty {
           Section {
-            LabeledContent {
-              Text(motionBytes.formatted(.byteCount(style: .file)))
-            } label: {
-              Label("Watch motion", systemImage: "applewatch.radiowaves.left.and.right")
-            }
-          } footer: {
-            Text("Kept until you delete the workout. Turn recording on or off in the watch app.")
-          }
-          // Story 099 (ea-zib): motion no workout claimed for 3 days, so it cannot sit in the watch's limit forever.
-          if !unlinked.isEmpty {
-            Section {
-              ForEach(unlinked) { file in
-                UnlinkedMotionRow(file: file, logger: session.bugLogger) {
-                  discarding = file
-                }
+            ForEach(unlinked) { file in
+              UnlinkedMotionRow(file: file, logger: session.bugLogger) {
+                discarding = file
               }
-            } header: {
-              Text("Unlinked watch motion")
-            } footer: {
-              Text("No workout claimed these for 3 days. Discard deletes them here and on the watch.")
             }
-            .confirmationDialog(
-              "Discard this watch motion?",
-              isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } }),
-              titleVisibility: .visible, presenting: discarding
-            ) { file in
-              Button("Discard", role: .destructive) { discard(file) }
-            } message: { file in
-              let size = file.bytes.formatted(.byteCount(style: .file))
-              Text("\(size) of motion with no workout. This cannot be undone.")
-            }
+          } header: {
+            Text("Unlinked watch motion")
+          } footer: {
+            Text("No workout claimed these for 3 days. Discard deletes them here and on the watch.")
           }
-        #endif
+          .confirmationDialog(
+            "Discard this watch motion?",
+            isPresented: Binding(get: { discarding != nil }, set: { if !$0 { discarding = nil } }),
+            titleVisibility: .visible, presenting: discarding
+          ) { file in
+            Button("Discard", role: .destructive) { discard(file) }
+          } message: { file in
+            let size = file.bytes.formatted(.byteCount(style: .file))
+            Text("\(size) of motion with no workout. This cannot be undone.")
+          }
+        }
         if let problem = WorkoutMirror.shared.lastMotionOwnershipSaveFailure {
           BugProblemView(problem: problem, logger: session.bugLogger)
         }
@@ -140,41 +148,39 @@ struct SettingsView: View {
       .navigationTitle("Settings")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-      #if DEBUG
-        .task { refreshMotion() }
-      #endif
+      .task { refreshMotion() }
+    }
+  }
+}
+
+/// One unlinked motion file (099, ea-zib): its details, copyable, and Discard.
+private struct UnlinkedMotionRow: View {
+  let file: UnlinkedMotion
+  let logger: BugLogger?
+  let discard: () -> Void
+
+  private var problem: BugProblem {
+    let start = file.workoutStart.map { Date(timeIntervalSince1970: $0).formatted() } ?? "unknown"
+    return BugProblem(
+      message: "Watch motion from a workout that started \(start) has no workout on this phone.",
+      context: "Settings.unlinkedMotion", build: BugAppInfo.fromMainBundle(device: "").buildLine,
+      extra: [
+        "motion_id": .string(file.motionID), "file": .string(file.name), "bytes": .int(file.bytes),
+        "since": .string(file.since.formatted(.iso8601)),
+        "workout_start": .string(file.workoutStart.map { String($0) } ?? "unknown"),
+      ],
+      autoFile: false)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      BugProblemView(problem: problem, logger: logger)
+      Button("Discard", role: .destructive, action: discard).font(.footnote)
     }
   }
 }
 
 #if DEBUG
-  /// One unlinked motion file (099, ea-zib): its details, copyable, and Discard.
-  private struct UnlinkedMotionRow: View {
-    let file: UnlinkedMotion
-    let logger: BugLogger?
-    let discard: () -> Void
-
-    private var problem: BugProblem {
-      let start = file.workoutStart.map { Date(timeIntervalSince1970: $0).formatted() } ?? "unknown"
-      return BugProblem(
-        message: "Watch motion from a workout that started \(start) has no workout on this phone.",
-        context: "Settings.unlinkedMotion", build: BugAppInfo.fromMainBundle(device: "").buildLine,
-        extra: [
-          "motion_id": .string(file.motionID), "file": .string(file.name), "bytes": .int(file.bytes),
-          "since": .string(file.since.formatted(.iso8601)),
-          "workout_start": .string(file.workoutStart.map { String($0) } ?? "unknown"),
-        ],
-        autoFile: false)
-    }
-
-    var body: some View {
-      VStack(alignment: .leading, spacing: 6) {
-        BugProblemView(problem: problem, logger: logger)
-        Button("Discard", role: .destructive, action: discard).font(.footnote)
-      }
-    }
-  }
-
   #Preview("Unlinked watch motion") {
     Form {
       UnlinkedMotionRow(

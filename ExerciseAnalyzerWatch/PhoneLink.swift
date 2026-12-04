@@ -491,6 +491,11 @@ final class PhoneLink: NSObject {
     guard next.replaces(status) else { return }
     let previous = status
     status = next
+    // The phone's "Record watch motion" switch (100, ea-bgl): kept for the next workout's start.
+    if let on = next.recordMotion, on != MotionRecordingSetting.isOn(.standard) {
+      logEvent("workout_motion_option", ["on": on, "via": channel])
+    }
+    MotionRecordingSetting.take(next, into: .standard)
     // Which channel ends a silence, and how long it was (#137): says whether the application context still
     // gets through when the phone's messages do not.
     if let last = receivedAt, Date().timeIntervalSince(last) >= WatchLink.maxStatusAge {

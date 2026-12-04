@@ -123,18 +123,6 @@ final class WorkoutController: NSObject {
   private var motionOn = false
 
   #if DEBUG
-    /// Record motion (story 100): the next workout's, and off at once in a running one; kept files stay.
-    var recordMotion = WorkoutMotionRecorder.enabled {
-      didSet {
-        UserDefaults.standard.set(recordMotion, forKey: WorkoutMotionRecorder.enabledKey)
-        log("workout_motion_option", ["on": recordMotion])
-        if !recordMotion, motionOn {
-          motionOn = false
-          workoutMotion.halt()
-        }
-      }
-    }
-
     /// The overlap check's line under its button.
     private(set) var overlapResult: String?
 

@@ -2221,7 +2221,16 @@ final class VideoPoseSession: NSObject {
       uniqueKeysWithValues: RecentEntry.lastPlates(recents.entries).map { ($0.key.rawValue, $0.value) })
     // No new field: phase is free when not recording, and the old watch app never reads it (045).
     if pass.awaitingLastSet { status.phase = "analyzing" }
+    // Settings' "Record watch motion" (100, ea-bgl): the watch keeps it for its next workout's start.
+    status.recordMotion = MotionRecordingSetting.phoneSwitch(.standard)
     watch.send(status, force: force || heartbeat)
+  }
+
+  /// Settings turned "Record watch motion" on or off (100): the watch hears it at once.
+  func setRecordWatchMotion(_ on: Bool) {
+    UserDefaults.standard.set(on, forKey: MotionRecordingSetting.phoneKey)
+    log.event("settings", ["item": "record_watch_motion", "on": on])
+    pushWatchStatus(force: true)
   }
 
   /// The wrist's Retry arrived by a road other than a message (#189): the status goes out again by all of them.
