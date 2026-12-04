@@ -171,6 +171,23 @@ public enum WorkoutMotionStore {
     }
   }
 
+  /// At launch (ea-d1m): removes the files of every motion the deletion record names that a failed delete left
+  /// behind. `removed` names the motion whose every file went; `left` the motion with a file that still cannot be
+  /// removed, which waits for the next launch.
+  @discardableResult
+  public static func removeDeleted(root: URL, isDeleted: (String) -> Bool) -> (removed: [String], left: [String]) {
+    lock.withLock {
+      var tried: Set<String> = []
+      var left: Set<String> = []
+      for name in names(root: root) {
+        guard let id = id(of: name), isDeleted(id) else { continue }
+        tried.insert(id)
+        if (try? FileManager.default.removeItem(at: root.appendingPathComponent(name))) == nil { left.insert(id) }
+      }
+      return (tried.subtracting(left).sorted(), left.sorted())
+    }
+  }
+
   public static func names(root: URL) -> [String] {
     ((try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []).filter(isName).sorted()
   }
