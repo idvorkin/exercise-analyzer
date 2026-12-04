@@ -139,6 +139,17 @@ final class WristRepCounterTests: XCTestCase {
     XCTAssertEqual(WristRepCounter.count(contents, sets: nil).sets, [])
   }
 
+  /// A given set that reaches past the recording at either end had no samples there, so it is a gap.
+  func testAGivenSetPastTheRecordingIsAGap() throws {
+    let (data, _) = try SyntheticMotion(parts: [.reps(10, period: 1.2), .rest(seconds: 15)]).file()
+    let contents = try MotionLog.read(data)
+    let first = Double(try XCTUnwrap(contents.batches.flatMap(\.times).min())) / 1e6
+    let last = Double(try XCTUnwrap(contents.batches.flatMap(\.times).max())) / 1e6
+    let report = WristRepCounter.count(
+      contents, sets: [first + 1...first + 12, first - 3...first + 12, last - 12...last + 3])
+    XCTAssertEqual(report.sets.map(\.hadGap), [false, true, true])
+  }
+
   func testAcceleromterOnlyCountsFromStrength() throws {
     var motion = SyntheticMotion(parts: [.rest(seconds: 15), .reps(10, period: 1.2), .rest(seconds: 15)])
     motion.source = .accelerometer

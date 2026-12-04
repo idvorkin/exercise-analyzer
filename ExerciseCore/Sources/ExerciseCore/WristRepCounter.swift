@@ -239,7 +239,10 @@ public enum WristRepCounter {
       start: range.lowerBound, end: range.upperBound, reps: nil, period: nil, confidence: 0, hadGap: true)
     guard hi > lo else { return set }
     let x = dominant(signal.channels.map { Array($0[lo...hi]) })
-    set.hadGap = signal.present[lo...hi].contains(false)
+    set.hadGap =
+      signal.present[lo...hi].contains(false)
+      || range.lowerBound < signal.start - thresholds.maxSampleGap
+      || range.upperBound > signal.time(signal.count - 1) + thresholds.maxSampleGap
     let rms = (x.reduce(0) { $0 + $1 * $1 } / Double(x.count)).squareRoot()
     let strength = min(1, rms / thresholds.strongRMS)
     let found = rhythm(x, thresholds: thresholds)
