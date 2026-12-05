@@ -732,8 +732,7 @@ final class WorkoutMirror: NSObject {
       if let end { return record.endDate > end }
       return type.map { record.workoutActivityType != $0 } ?? false
     }
-    // Route access is asked with the edit's when the page opens (078); asked here it would never show (#349). The
-    // check names that same ask: a route-only share set made Health abort the app (ea-91u, #452/#453).
+    // Check the same request the page makes on opening (078). Asking here can leave the sheet unseen (#349).
     let edit = HealthAccessRequest.edit
     let routeAsked =
       (try? await store.statusForAuthorizationRequest(toShare: edit.shareTypes, read: edit.readTypes))
@@ -794,8 +793,8 @@ final class WorkoutMirror: NSObject {
   }
 
   /// The old record's route, its fixes from `record`'s start to `until`, saved to `new` (094, ea-err). Returns the
-  /// new route and the old ones it replaces, or nil when there is none to carry or Health refused: the workout's
-  /// new record stays either way, the old route stays in Health, and `workout_route_carried` says why.
+  /// new route and the old ones it replaces for cleanup, or nil when copying was skipped or failed.
+  /// `workout_route_carried` records the outcome.
   private func carryRoute(
     from record: HKWorkout, to new: HKWorkout, until end: Date, asked: Bool
   ) async -> (new: HKWorkoutRoute, old: [HKWorkoutRoute])? {

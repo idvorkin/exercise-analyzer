@@ -1,5 +1,6 @@
-//  Every Health permission the phone and the watch ask for or check, in one place (ea-91u, #452/#453): Health
-//  aborts the app, an exception no `try` catches, when a share set names workout routes without workouts.
+//  The phone and watch use these sets for HealthKit authorization requests and request-status checks.
+//  A share set that includes workout routes must also include workouts. HealthKit raises an exception for
+//  a route-only share set that Swift `try` cannot catch (ea-91u, #452/#453; see HealthAccessTests).
 
 import Foundation
 
@@ -30,7 +31,7 @@ public struct HealthAccessRequest: Sendable {
       share: routed ? [.workouts, .routes] : [.workouts], read: [.heartRate, .activeEnergy, .restingHeartRate])
   }
 
-  /// Every ask and check the app makes, for the test of Health's rule.
+  /// The request sets covered by HealthAccessTests, including both watch variants.
   static let all: [HealthAccessRequest] = [
     mirror, edit, findRecords, watchWorkout(routed: false), watchWorkout(routed: true),
   ]
