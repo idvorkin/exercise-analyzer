@@ -185,7 +185,8 @@ final class WorkoutMirror: NSObject {
     guard store.authorizationStatus(for: .workoutType()) == .notDetermined else { return }
     guard UIApplication.shared.applicationState == .active else { return }  // retried on the next foreground
     authorizationRequested = true
-    store.requestAuthorization(toShare: [.workoutType()], read: [HKQuantityType(.heartRate)]) {
+    let ask = HealthAccessRequest.mirror
+    store.requestAuthorization(toShare: ask.shareTypes, read: ask.readTypes) {
       [weak self] granted, error in
       Task { @MainActor in
         self?.onEvent?("workout_auth", ["granted": granted, "message": error.map { "\($0)" } ?? ""])
@@ -204,8 +205,8 @@ final class WorkoutMirror: NSObject {
       guard HKHealthStore.isHealthDataAvailable(), UIApplication.shared.applicationState == .active else { return }
       // Routes too, so an edit keeps an outdoor workout's map (094, ea-err); a phone that answered before is asked
       // once more.
-      let share: Set<HKSampleType> = [.workoutType(), HKSeriesType.workoutRoute()]
-      let read: Set<HKObjectType> = [.workoutType(), HKQuantityType(.heartRate), HKSeriesType.workoutRoute()]
+      let share = HealthAccessRequest.edit.shareTypes
+      let read = HealthAccessRequest.edit.readTypes
       do {
         guard try await store.statusForAuthorizationRequest(toShare: share, read: read) == .shouldRequest else {
           return
@@ -416,8 +417,8 @@ final class WorkoutMirror: NSObject {
         do {
           // Finding the record needs reading workouts, which the mirror never asked for; Health prompts only for
           // what was not asked yet.
-          try await store.requestAuthorization(
-            toShare: [.workoutType()], read: [.workoutType(), HKQuantityType(.heartRate)])
+          let ask = HealthAccessRequest.findRecords
+          try await store.requestAuthorization(toShare: ask.shareTypes, read: ask.readTypes)
           // Health's heart rate for the last copy (ea-a6d), as a whole workout's summary reads it, while the
           // record is still there; a copy still waiting takes it when fuller.
           var fuller: [String: HeartRateSeries] = [:]
@@ -713,8 +714,8 @@ final class WorkoutMirror: NSObject {
   private func resaveHealth(
     _ session: StoredWorkout, endingAt end: Date? = nil, as type: HKWorkoutActivityType? = nil
   ) async throws -> Int {
-    try await store.requestAuthorization(
-      toShare: [.workoutType()], read: [.workoutType(), HKQuantityType(.heartRate)])
+    let ask = HealthAccessRequest.findRecords
+    try await store.requestAuthorization(toShare: ask.shareTypes, read: ask.readTypes)
     let family = Bundle.main.bundleIdentifier ?? "com.idvorkin.exerciseanalyzer"
     let query = HKSampleQueryDescriptor(
       predicates: [
@@ -731,9 +732,12 @@ final class WorkoutMirror: NSObject {
       if let end { return record.endDate > end }
       return type.map { record.workoutActivityType != $0 } ?? false
     }
-    // Route access is asked with the edit's when the page opens (078); asked here it would never show (#349).
-    let routes: Set<HKSampleType> = [HKSeriesType.workoutRoute()]
-    let routeAsked = (try? await store.statusForAuthorizationRequest(toShare: routes, read: routes)) == .unnecessary
+    // Route access is asked with the edit's when the page opens (078); asked here it would never show (#349). The
+    // check names that same ask: a route-only share set made Health abort the app (ea-91u, #452/#453).
+    let check = HealthAccessRequest.routeCheck
+    let routeAsked =
+      (try? await store.statusForAuthorizationRequest(toShare: check.shareTypes, read: check.readTypes))
+      == .unnecessary
     // The new records and their routes.
     var saved: [HKSample] = []
     var carriedRoutes: [HKWorkoutRoute] = []
