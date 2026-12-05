@@ -1331,11 +1331,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** the watch app restarts and takes the session up again (#190)
 - **Then:** the route goes on recording from then; End saves what Health kept
 
-- **Scenario:** Trim end and Change type keep the route (ea-err)
-- **Given:** an outdoor walk, run or hike with its route in Health, recorded on this phone's watch, and Health has let the phone read and save routes (asked with the edit permission when the page opens, 078)
+- **Scenario:** Trim end, Undo trim and Change type carry a route (ea-err, ea-91u)
+- **Given:** an outdoor walk, run or hike with its route in Health, recorded on this phone's watch
 - **When:** I trim its end (078), undo the trim, or change its type (082) on the phone
-- **Then:** the new Health record carries the old route: Change type all of it, Trim end only the fixes up to the new end, Undo trim what the last save kept (a trim's dropped fixes are gone, as its dropped sets are); the old route is deleted only once the new one is saved, and Fitness shows the map on the new record; the phone's log says `workout_route_carried` with the routes found, the fixes read and kept and whether it saved
-- **And:** when the route cannot be read or saved (route access not asked yet or refused, no fix inside the kept time, Health refusing it), the workout's new record is saved all the same, the old route stays in Health, and the log says `workout_route_carried` with why (no alert: the workout is what was asked for)
+- **Then:** the phone tries to copy the route once Health says the page's edit permission request has been answered. If Health lets the phone read and save the route, Fitness shows the map on the new workout. Change type keeps the whole route. Trim end keeps the fixes up to the new end. Undo trim keeps the fixes retained by the last save. The phone tries to delete the old route after saving the new route and deleting the old workout. The log says `workout_route_carried` with the routes found, the fixes read and kept and whether the save succeeded.
+- **And:** the edited workout can still be saved without a route if the request still needs an answer, access is denied, there are no fixes in the kept time, or Health cannot read or save the route. The phone logs the reason in `workout_route_carried` without showing a route error alert.
 
 - **Notes:** the route stays in Health: no location goes to the phone's events or to the Cockpit (which refuses one), and the record's shape on the wire does not change. Live heart rate's WALK records a route because it is the same outdoor walk in Health as Other…'s Walk (the call Igor can flip: a walk on a call around the house then maps the house). "Says once" is once per session, a line on the page, never a tap or an alert; the call Igor can flip is once ever. Battery: location runs only while an outdoor session runs, at Core Location's fitness setting (standard best accuracy, not navigation), and stops on End, Discard or a failed session. Trim end and Change type (078, 082) save the workout again; until ea-err the new record had no route, and the map was gone.
 

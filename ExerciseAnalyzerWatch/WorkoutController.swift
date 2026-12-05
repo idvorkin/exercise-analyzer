@@ -308,12 +308,11 @@ final class WorkoutController: NSObject {
     phase = .starting
     lastError = nil
     // Resting heart rate is the line "Looks like you're done" reads the heart against (#330).
-    let read: Set<HKObjectType> = [
-      Self.heartRateType, HKQuantityType(.activeEnergyBurned), HKQuantityType(.restingHeartRate),
-    ]
     // Routes only for a session that records one (094): a gym hour never brings Health's sheet back for them.
     let routed = WorkoutRoute.records(kind: kind, outdoor: outdoor)
-    let share: Set<HKSampleType> = routed ? [.workoutType(), HKSeriesType.workoutRoute()] : [.workoutType()]
+    let ask = HealthAccessRequest.watchWorkout(routed: routed)
+    let read = ask.readTypes
+    let share = ask.shareTypes
     // The ask: Health shows its sheet for anything never answered. A permission once turned off is never asked
     // again (HealthKit's rule), so then the wrist says where to turn it back on (ea-690, #351/#352).
     store.requestAuthorization(toShare: share, read: read) { [weak self] granted, error in
