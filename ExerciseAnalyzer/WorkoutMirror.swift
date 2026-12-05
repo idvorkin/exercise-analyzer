@@ -734,9 +734,9 @@ final class WorkoutMirror: NSObject {
     }
     // Route access is asked with the edit's when the page opens (078); asked here it would never show (#349). The
     // check names that same ask: a route-only share set made Health abort the app (ea-91u, #452/#453).
-    let check = HealthAccessRequest.routeCheck
+    let edit = HealthAccessRequest.edit
     let routeAsked =
-      (try? await store.statusForAuthorizationRequest(toShare: check.shareTypes, read: check.readTypes))
+      (try? await store.statusForAuthorizationRequest(toShare: edit.shareTypes, read: edit.readTypes))
       == .unnecessary
     // The new records and their routes.
     var saved: [HKSample] = []

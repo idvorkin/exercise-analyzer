@@ -12,14 +12,18 @@ import XCTest
 
 final class HealthAccessTests: XCTestCase {
   func testEveryAskThatSharesRoutesSharesWorkouts() {
-    for request in HealthAccessRequest.all {
-      XCTAssertTrue(request.isValid, "shares routes without workouts: \(request)")
-      if request.share.contains(.routes) { XCTAssertTrue(request.share.contains(.workouts), "\(request)") }
+    func sharesWorkoutsWhenSharingRoutes(_ request: HealthAccessRequest) -> Bool {
+      !request.share.contains(.routes) || request.share.contains(.workouts)
     }
+
+    for request in HealthAccessRequest.all {
+      XCTAssertTrue(sharesWorkoutsWhenSharingRoutes(request), "shares routes without workouts: \(request)")
+    }
+    let oldTrimRequest = HealthAccessRequest(share: [.routes], read: [.routes])
+    XCTAssertFalse(sharesWorkoutsWhenSharingRoutes(oldTrimRequest))
   }
 
-  func testTheRouteCheckIsThePagesEditAsk() {
-    XCTAssertEqual(HealthAccessRequest.routeCheck, .edit)
+  func testTheEditAskSharesAndReadsWorkoutRoutes() {
     XCTAssertEqual(HealthAccessRequest.edit.share, [.workouts, .routes])
     XCTAssertEqual(HealthAccessRequest.edit.read, [.workouts, .heartRate, .routes])
   }
@@ -27,11 +31,6 @@ final class HealthAccessTests: XCTestCase {
   func testTheWatchSharesRoutesOnlyForARoutedSession() {
     XCTAssertEqual(HealthAccessRequest.watchWorkout(routed: false).share, [.workouts])
     XCTAssertEqual(HealthAccessRequest.watchWorkout(routed: true).share, [.workouts, .routes])
-  }
-
-  func testTheRuleItself() {
-    XCTAssertFalse(HealthAccessRequest(share: [.routes], read: [.routes]).isValid)
-    XCTAssertTrue(HealthAccessRequest(share: [], read: [.routes]).isValid)
   }
 
   #if canImport(HealthKit)

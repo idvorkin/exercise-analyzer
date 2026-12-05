@@ -8,22 +8,14 @@ import Foundation
 #endif
 
 /// One Health data type the app asks about.
-public enum HealthAccess: String, CaseIterable, Sendable {
+public enum HealthAccess: Hashable, Sendable {
   case workouts, routes, heartRate, activeEnergy, restingHeartRate
 }
 
 /// One ask (or status check): what to share, what to read.
-public struct HealthAccessRequest: Equatable, Sendable {
+public struct HealthAccessRequest: Sendable {
   public let share: Set<HealthAccess>
   public let read: Set<HealthAccess>
-
-  public init(share: Set<HealthAccess>, read: Set<HealthAccess>) {
-    self.share = share
-    self.read = read
-  }
-
-  /// Health's rule, from its exception: sharing routes needs sharing workouts in the same ask.
-  public var isValid: Bool { !share.contains(.routes) || share.contains(.workouts) }
 
   /// The phone, when a mirrored workout first arrives (or a page asks to read, #239).
   public static let mirror = HealthAccessRequest(share: [.workouts], read: [.heartRate])
@@ -32,9 +24,6 @@ public struct HealthAccessRequest: Equatable, Sendable {
     share: [.workouts, .routes], read: [.workouts, .heartRate, .routes])
   /// Inside Delete, Trim end and Change type: finding the wrist's records (asks nothing once `edit` was answered).
   public static let findRecords = HealthAccessRequest(share: [.workouts], read: [.workouts, .heartRate])
-  /// Trim end's check whether routes were asked: the page's own edit ask, so "asked" means that ask was answered.
-  public static let routeCheck = edit
-
   /// The watch's workout: routes only for a session that records one (094).
   public static func watchWorkout(routed: Bool) -> HealthAccessRequest {
     HealthAccessRequest(
@@ -42,8 +31,8 @@ public struct HealthAccessRequest: Equatable, Sendable {
   }
 
   /// Every ask and check the app makes, for the test of Health's rule.
-  public static let all: [HealthAccessRequest] = [
-    mirror, edit, findRecords, routeCheck, watchWorkout(routed: false), watchWorkout(routed: true),
+  static let all: [HealthAccessRequest] = [
+    mirror, edit, findRecords, watchWorkout(routed: false), watchWorkout(routed: true),
   ]
 }
 
