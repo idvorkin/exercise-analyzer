@@ -1,32 +1,10 @@
-//  Story 102 (ea-aup): the trace collector's address, as Grabber reads its own (context-grabber story 1920). What Igor
-//  saved, else the Cockpit's own host on port 8318. A copy of Grabber's rule; bead context-grabber-jh9z moves it into
-//  BugKitTracing.
+//  Story 102 (ea-aup): the trace setting's own rules. The collector's address (what Igor saved, else the
+//  Cockpit's own host on port 8318) is BugKitTracing's TraceCollector (bead context-grabber-jh9z).
 
 import Foundation
 
 public enum TraceSetting {
   public enum State: Equatable, Sendable { case off, on, wrong }
-
-  /// Where the Cockpit's machine serves the collector's OTLP/HTTP intake.
-  public static let collectorPort = 8318
-
-  /// An address Igor cleared stays cleared, so nothing saved (nil) and an empty one differ.
-  public static func address(saved: String?, cockpit: URL?) -> String {
-    (saved ?? defaultAddress(cockpit: cockpit)).trimmingCharacters(in: .whitespacesAndNewlines)
-  }
-
-  /// The Cockpit's host with its port swapped: empty with no https Cockpit, or only an `.invalid` one.
-  public static func defaultAddress(cockpit: URL?) -> String {
-    guard let cockpit, cockpit.scheme?.lowercased() == "https", let host = cockpit.host?.lowercased(), !host.isEmpty,
-      !host.hasSuffix(".invalid")
-    else { return "" }
-    var parts = URLComponents()
-    parts.scheme = "https"
-    parts.host = host
-    parts.port = collectorPort
-    parts.path = "/v1/traces"
-    return parts.string ?? ""
-  }
 
   /// The collector a launch sends to. A simulator build is a test's: only an address its launch names counts.
   public static func collector(hook: String?, testBuild: Bool, setting: String) -> String {
