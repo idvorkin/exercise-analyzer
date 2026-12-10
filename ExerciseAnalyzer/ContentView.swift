@@ -874,7 +874,8 @@ private struct PlayerRouteView: View {
       // A cardio workout's strip (ea-6zv) wears its type's figure and name and no "0 sets"; the type is the
       // joined running page's, the page a tap opens.
       if let live = workouts.shownLive {
-        let sets = workouts.setsInLiveWorkout(session.recents.entries).count
+        let workout = WorkoutMirror.soFar(live)
+        let sets = session.recents.entries.filter(workout.contains).count
         let face = LiveWorkoutFace(kind: live.kind)
         Button {
           if let page = workouts.liveWorkout { backToWorkout(page) }

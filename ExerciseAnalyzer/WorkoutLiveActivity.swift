@@ -82,7 +82,8 @@ final class WorkoutLiveActivity {
       return
     }
     if let activity, activity.attributes.startedAt != live.startDate { end(reason: "replaced") }
-    let glance = WorkoutGlance(live).with(sets: recents?.entries ?? [], since: live.startDate)
+    let workout = WorkoutMirror.soFar(live)
+    let glance = WorkoutGlance(live).with(sets: recents?.entries ?? [], in: workout)
     guard let activity else {
       start(live, glance)
       return

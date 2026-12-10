@@ -197,9 +197,9 @@ public struct WorkoutGlance: Equatable, Sendable {
 
   public var face: LiveWorkoutFace { LiveWorkoutFace(kind: kind) }
 
-  /// This glance with the phone's sets recorded or typed since `start`: a set typed by hand ends at its save.
-  public func with(sets entries: [RecentEntry], since start: Date) -> WorkoutGlance {
-    let inside = entries.filter { $0.span.lowerBound >= start }.sorted { $0.span.lowerBound < $1.span.lowerBound }
+  /// This glance with the phone's sets inside `workout`: a set typed by hand ends at its save.
+  public func with(sets entries: [RecentEntry], in workout: StoredWorkout) -> WorkoutGlance {
+    let inside = entries.filter(workout.contains).sorted { $0.span.lowerBound < $1.span.lowerBound }
     var glance = self
     glance.exercises = []
     for entry in inside {
@@ -334,6 +334,8 @@ public struct StoredWorkout: Codable, Hashable, Identifiable, Sendable {
 
   /// The workout covers the date: a set recorded then belongs to it.
   public func contains(_ date: Date) -> Bool { date >= start && date <= end }
+
+  public func contains(_ entry: RecentEntry) -> Bool { contains(entry.span.lowerBound) }
 }
 
 /// The phone's list of ended workouts, one JSON file, newest last.

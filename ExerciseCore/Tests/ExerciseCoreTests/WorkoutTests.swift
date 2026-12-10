@@ -79,6 +79,7 @@ final class WorkoutTests: XCTestCase {
   /// end starts the rest clock; sets from before the workout stay out, and a new set shows at once.
   func testTheGlanceCountsTheWorkoutsSetsByExerciseAndKnowsTheLast() {
     let start = Date(timeIntervalSince1970: 10_000)
+    let workout = StoredWorkout(start: start, end: start.addingTimeInterval(720))
     func set(
       _ id: String, _ kind: ExerciseKind, reps: Int, at offset: TimeInterval, length: TimeInterval = 30
     ) -> RecentEntry {
@@ -94,7 +95,7 @@ final class WorkoutTests: XCTestCase {
       set("g1", .turkishGetUp, reps: 2, at: 300, length: 120),
       set("s2", .kettlebellSwing, reps: 12, at: 600),
     ]
-    let glance = WorkoutGlance(heartRate: 140, sets: 3, reps: 24).with(sets: sets, since: start)
+    let glance = WorkoutGlance(heartRate: 140, sets: 3, reps: 24).with(sets: sets, in: workout)
     XCTAssertEqual(
       glance.exercises,
       [
@@ -104,10 +105,10 @@ final class WorkoutTests: XCTestCase {
     XCTAssertEqual(
       glance.last, LastSetTally(exercise: .kettlebellSwing, reps: 12, endedAt: start.addingTimeInterval(630)))
     let typed = HandSet(exercise: .pullUp, reps: 8, at: start.addingTimeInterval(700).timeIntervalSince1970).entry
-    let next = glance.with(sets: sets + [typed], since: start)
+    let next = glance.with(sets: sets + [typed], in: workout)
     XCTAssertEqual(next.last?.endedAt, start.addingTimeInterval(700))
     XCTAssertTrue(WorkoutGlance.shouldShow(next, over: glance, shownAt: start, now: start.addingTimeInterval(1)))
-    XCTAssertTrue(WorkoutGlance(heartRate: 140, sets: 3, reps: 24).with(sets: [], since: start).exercises.isEmpty)
+    XCTAssertTrue(WorkoutGlance(heartRate: 140, sets: 3, reps: 24).with(sets: [], in: workout).exercises.isEmpty)
   }
 
   /// Rest starts when Done stopped the recording, not where the kept clip ends (Codex's review of PR #187): a
@@ -116,6 +117,7 @@ final class WorkoutTests: XCTestCase {
   func testRestStartsWhenTheRecordingStoppedWhateverTheClipKept() {
     let start = Date(timeIntervalSince1970: 1_000)
     let stopped = start.addingTimeInterval(160)
+    let workout = StoredWorkout(start: start, end: stopped)
     func recorded(clipStartedAt: Date?) -> RecentEntry {
       RecentEntry(
         id: "r", analyzedAt: stopped.addingTimeInterval(5), recordedAt: stopped, duration: 30, repCount: 10,
@@ -124,9 +126,9 @@ final class WorkoutTests: XCTestCase {
     }
     let glance = WorkoutGlance(heartRate: 140, sets: 1, reps: 10)
     let trimmed = recorded(clipStartedAt: start.addingTimeInterval(110))  // kept 1110–1140 of 1100–1160
-    XCTAssertEqual(glance.with(sets: [trimmed], since: start).last?.endedAt, stopped)
+    XCTAssertEqual(glance.with(sets: [trimmed], in: workout).last?.endedAt, stopped)
     let paused = recorded(clipStartedAt: nil)
-    XCTAssertEqual(glance.with(sets: [paused], since: start).last?.endedAt, stopped)
+    XCTAssertEqual(glance.with(sets: [paused], in: workout).last?.endedAt, stopped)
   }
 
   /// The wrist's Retry rides the workout's wire (#189): an old watch app's wire has no such key and asks nothing.

@@ -595,6 +595,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** I look at the strip under the count
 - **Then:** it reads "[elliptical figure] Elliptical 12:03 · ♥ 131 ›", the type's figure and name in place of the lifter and "Workout", and no "0 sets"; once a set is recorded inside it, "· 1 set" follows the heart rate as on any workout; VoiceOver reads "Elliptical on the watch, heart rate 131". The type is the running page's: a workout joined to a strength hour before it (#238) reads as that page does, strength (080) (Igor, on the elliptical: "When I'm elliptical do not set reps")
 
+- **Scenario:** The strip counts sets from the joined workout (ea-6zv)
+- **Given:** a saved workout with a recorded set has joined the workout running now (#238), and there is a saved clip dated tomorrow
+- **When:** I look at the strip or listen with VoiceOver
+- **Then:** its count includes the set from the earlier part of the joined workout and excludes the future-dated clip.
+
 - **Notes:** This story is the home screen's contract. It supersedes the start card (025) and the Workouts sheet
   with its collapsed summary (038, #58): the log is the one place the app starts from. Anything that loads a clip (a picker, Files, the Photos strip, an
   instrumented run, a hook) puts the player on screen; the camera cancelled or the set deleted takes it away. The rule is

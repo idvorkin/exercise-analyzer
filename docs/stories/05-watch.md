@@ -23,7 +23,7 @@ state and is not in the table.
 | liveRun | an outdoor run (093): RUN in green over the session clock and "♥ 152 BPM", then "End saves the run to Health"; no Record, Preview, Set by hand, pickers or machine rows | End (green), Discard (red, asks first) | 093 |
 | liveWalkNoRoute | an outdoor walk with location off (094): liveWalk's page with "No route: location is off for Exercise Analyzer" in grey under "End saves the walk to Health" | End (green), Discard (red, asks first) | 094 |
 | kindPicker | Other…'s tiles over the idle page, two across, 52 pt each: Elliptical, Run (the runner, the treadmill run), Outdoor run (the runner in a circle), Walk (the walker), Treadmill (the walker on a treadmill), Hike (the hiker), Bike, Row, Stairs, HIIT, Yoga | a tile (starts that workout and closes) | 081, 091, 093 |
-| workoutMachine | an elliptical workout: ELLIPTICAL in green over the session clock and "♥ 128 BPM", then the machine rows, full width and at least 44 pt: "Incline 6" outlined green with the Crown and "Intensity 8", − and + either side of each, and under them (a Crown turn down) "Elliptical" with a chevron | Incline and Intensity (a tap gives the row the Crown; − and + step it), the machine row (opens the machine tiles), then the workout page's buttons as workout but no "+ Set by hand" (ea-6zv) | 059, 085 |
+| workoutMachine | an elliptical workout: ELLIPTICAL in green over the session clock and "♥ 128 BPM", with the session clock still large after a set, then the machine rows, full width and at least 44 pt: "Incline 6" outlined green with the Crown and "Intensity 8", − and + either side of each, and under them (a Crown turn down) "Elliptical" with a chevron | Incline and Intensity (a tap gives the row the Crown; − and + step it), the machine row (opens the machine tiles), then the workout page's buttons as workout but no "+ Set by hand" (ea-6zv) | 050, 059, 085 |
 | setByHand | the count page over the workout page, three full-width rows of at least 44 pt on a 40 mm face unscrolled: the exercise (its drawing and name), the reps outlined green starting at the last set's count (9) with − and + either side (44 pt), the weight ("kg 24"); the sheet's close button and the green checkmark at top right | the exercise row (opens the drawings), the weight row (a first tap gives it the Crown, a second opens the bell tiles and "Bar" under them; on plates, "lb 155" and a tap opens the plates page), Save (the checkmark); no Cancel: the close button cancels; the Crown steps the green row, the count by one, 1…200 | 059, 066 |
 | setByHandBarbell | the plates page over the count page, opened on the last split squat's 155 lb: "155 lb" large over "45/side", the bars as three tiles (45, 58, 65, the 65 green), the plates one per row, each a tile of at least 44 pt with a 44 pt "−" beside it, the first row ("45 ×1" with its "−" solid) on a 40 mm face unscrolled, the rest a Crown turn down with their "−" faded, the sheet's close button and the green checkmark at top right | a bar, a plate (a tap puts one on each side, a press and hold takes one off), "−" (one of that plate off each side), Save (the checkmark) | 086 |
 | setByHandBarbellEnd | the same page on 45, 45 and 10 a side on the 65 lb bar (265 lb), scrolled to its bottom: the 10 row "×1" with its "−" solid, then "Empty bar" and "Bells instead" | "−", "Empty bar" (every plate off), "Bells instead" (back to the bell tiles) | 086 (ea-71t) |
@@ -31,7 +31,7 @@ state and is not in the table.
 | workoutEnd | the bottom of the workout page: the exercise picker's tail, then "End writes one workout to Health" under the buttons | End workout (green), Discard (red, asks first) | 048 |
 | workoutRecording | as recording, with a "♥ 141" chip between the count and the time | as recording | 048 |
 | viewfinder (Preview) | the picture filling the face, a PREVIEW chip, beside it a "REST 1:45" chip while a rest is counting (orange past the rest length), both whole inside the face, the in-frame capsule | Record (red) · Camera · Cancel; no Pause, no Done | 047, 050 |
-| workoutViewfinder | as viewfinder, with a "♥ 128" chip on a line of its own under the PREVIEW and REST chips | as viewfinder | 047, 048 |
+| workoutViewfinder | as viewfinder, with a "♥ 128" chip on a line of its own under PREVIEW, and the REST chip only during a strength workout's rest | as viewfinder | 047, 048, 050 |
 | live | the picture filling the face, small rep and time chips right under the clock line, the green "IN FRAME" capsule above the row; chips, capsule and buttons whole inside the face and covering as little of the picture as 40 pt targets allow | Pause · Camera · Done · Cancel along the bottom edge, translucent glass except Done (green); second page: Cancel, the watch-mode toggle | 016, 017, 042 |
 | recording | as live, with the count (6) and the time (0:42) and a red "FEET CUT OFF" capsule when cut off | as live | 016, 017, 042 |
 | answersLost | as recording, with an orange "PHONE NOT ANSWERING · TAPS STILL REACH IT" capsule in place of the framing hint (the phone reads reachable but has not answered past the wake grace, #137) | as recording: Pause · Camera · Done · Cancel still send | 018 |
@@ -544,7 +544,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** My heart rate while I frame the next set
 - **Given:** a workout is running on the wrist (048) and the sensor reads 128
 - **When:** I tap Preview
-- **Then:** a "♥ 128" chip sits under the PREVIEW and REST chips, the same chip the recording page carries, so the rest and the heart that say "go again" are both on the picture; outside a workout there is no chip
+- **Then:** a "♥ 128" chip sits under PREVIEW, the same chip the recording page carries. If a strength workout is resting, REST sits beside PREVIEW (050). Outside a workout there is no heart-rate chip.
 
 - **Notes:** Wire: `WatchStatus.viewfinder` (`recording` stays "the camera is live"; `rolling` is
   `recording && !viewfinder`, the recorder is writing) and `WatchCommand.viewfinder`. On the phone,
@@ -626,7 +626,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 ### User Story 050:
 
 - **Summary:** Rest time stays on the wrist in Preview and beside the workout clock
-- **Status:** implemented in [bda4c00](https://github.com/idvorkin/exercise-analyzer/commit/bda4c00); verified on the watch simulator (`just watch-screens`: viewfinder, workout, workoutStart); on the watch since 2026-09-18, Igor's check pending; the drop from the last set's peak (#195) built on `feat/2026-10-17-heart-now-194-195` (Igor picked build on the 2026-10-17 decisions page): the peak is `SetHeartPeak` in ExerciseCore (`SetHeartPeakTests`, host), fed by `WorkoutController`, with the resting screenshot states seeded at a 157 peak; the line made one text after the 49 mm face wrapped the drop and the 40 mm truncated it, verified on the watch simulator (`just watch-screens`, the workout state on the 49 mm and the 40 mm: "128 · −29 BPM · 42:13" on one line)
+- **Status:** implemented in [bda4c00](https://github.com/idvorkin/exercise-analyzer/commit/bda4c00); verified on the watch simulator (`just watch-screens`: viewfinder, workout, workoutStart); on the watch since 2026-09-18, Igor's check pending; the drop from the last set's peak (#195) built on `feat/2026-10-17-heart-now-194-195` (Igor picked build on the 2026-10-17 decisions page): the peak is `SetHeartPeak` in ExerciseCore (`SetHeartPeakTests`, host), fed by `WorkoutController`, with the resting screenshot states seeded at a 157 peak; the line made one text after the 49 mm face wrapped the drop and the 40 mm truncated it, verified on the watch simulator (`just watch-screens`, the workout state on the 49 mm and the 40 mm: "128 · −29 BPM · 42:13" on one line); the cardio rest rule (ea-6zv) on `cardio-live-surfaces-6zv`, verified on the host (`LiveWorkoutFaceTests`), watch check pending
 - **Why:** Igor, 2026-09-18, from the gym: "When in watch preview keep time since last rep on small. On watch. Include time since last rep not just total work out time."
 
 #### Use Case:
@@ -636,24 +636,29 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 
 #### Acceptance Criteria:
 - **Scenario:** Rest rides along in Preview
-- **Given:** a set ended 1:42 ago and the rest length is 90 s
+- **Given:** a set ended 1:42 ago outside a workout or during a strength workout, and the rest length is 90 s
 - **When:** I tap Preview on the wrist
 - **Then:** a small "REST 1:42" chip sits beside PREVIEW, counting, orange because it is past 90 s, and whole inside the face; Record clears it as it clears the rest count today (046)
 
 - **Scenario:** Rest on the workout page
-- **Given:** a workout is running and a set ended 1:42 ago
+- **Given:** a strength workout is running and a set ended 1:42 ago
 - **When:** I look at the workout page
 - **Then:** the head reads "REST · 1:30" over "1:42", large, orange because it is past the rest length (white before it), and under it "♥ 128 BPM · 42:13" with the workout clock small and green; there is no second rest line further down
 
 - **Scenario:** How far the heart has come down from the set (#195)
-- **Given:** a workout is running, the last recorded set peaked at 157 and ended 1:42 ago, and the wrist reads 128 now
+- **Given:** a strength workout is running, the last recorded set peaked at 157 and ended 1:42 ago, and the wrist reads 128 now
 - **When:** I look at the workout page's rest head
 - **Then:** its heart line reads "♥ 128 · −29 BPM · 42:13": the rate now and its drop from that set's peak, so the wrist tells me how recovered I am the way the phone's row says "♥ 157 · −8" afterwards (053); before the first recorded set, while a set records, and when the heart is not below the peak (it has risen since, or sits on it), the line is the plain "♥ 128 BPM" of 048; a set typed by hand changes no peak (Igor, 2026-10-05: "Heart rate in watch shown delta from last set peak")
 
 - **Scenario:** No rest, no flip
-- **Given:** a workout is running and no set has ended yet, or a set is recording, or the workout is ending
+- **Given:** a strength workout is running and no set has ended yet, or a set is recording, or the workout is ending
 - **When:** I look at the workout page
 - **Then:** the head is WORKOUT over the session clock, as in story 048, and ENDING… while the workout is ending
+
+- **Scenario:** The session clock stays large on cardio (ea-6zv)
+- **Given:** an elliptical or another cardio workout is running, and I have just finished recording a set
+- **When:** I look at the workout page and open Preview
+- **Then:** the head keeps the workout name, session clock and heart rate. Preview keeps the heart-rate chip and its camera controls. The wrist shows no set-rest clock or REST chip and schedules no rest alert for that set.
 
 - **Notes:** The rest is the timer of story 046, which starts at Done, a few seconds after the last rep; no second clock, and watch only. Igor picked 91B on the board of 2026-09-18 ("agreed"): between sets the rest is the number acted on, so it is the large one; 91A kept it small on the heart-rate line. Outside a workout the idle page keeps its "Rest 1:42" line under the buttons (046). The set's peak for the drop (#195) would be the wrist's own: the highest reading from Record to 30 s after Done (the phone's rule for a set's peak, 053), kept until the next Record; the watch already keeps the workout's max for Health.
 
@@ -739,9 +744,14 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Then:** there is no add-a-set button: a set typed on the wrist belongs to a workout, so Start workout comes first and the button appears with the workout page
 
 - **Scenario:** No set by hand on a cardio workout (ea-6zv)
-- **Given:** an elliptical (or any type but strength picked under Other…) is running on the wrist
-- **When:** I turn the Crown down its page, on any of the idle pages (ready, not connected, phone in the background, workout only)
-- **Then:** there is no "+ Set by hand": the page has its machine rows (085), the buttons it has as a workout otherwise, and End and Discard; a strength workout keeps the button where it is (Igor, on the elliptical: "When I'm elliptical do not set reps")
+- **Given:** an elliptical or another indoor cardio workout from Other… is running on the wrist
+- **When:** I turn the Crown down the ready, not-connected, phone-in-background or workout-only page
+- **Then:** I see the controls for that page, End and Discard, and machine rows only for a workout with a machine (085). Yoga has no machine rows. A strength workout alone offers "+ Set by hand" (Igor, on the elliptical: "When I'm elliptical do not set reps").
+
+- **Scenario:** An outdoor workout uses the light-session page (ea-6zv)
+- **Given:** an outdoor run, walk or hike is running on the wrist
+- **When:** I look at the workout page
+- **Then:** the light-session page shows the clock, heart rate, End and Discard. It offers no "+ Set by hand" or machine rows.
 
 - **Scenario:** The phone out of reach
 - **Given:** a workout is running and the phone does not answer (in the background, locked or out of range)
@@ -837,6 +847,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** I correct that set to 5 reps on the phone or delete it
 - **Then:** the lock screen and expanded Dynamic Island show 5 reps in both the total and the exercise breakdown after the correction, and both lines disappear after deletion
 
+- **Scenario:** A future-dated import does not count in the running session (ea-6zv)
+- **Given:** an elliptical workout is running on the wrist
+- **When:** I save the analysis for a Photos clip dated tomorrow
+- **Then:** its set stays out of the Live Activity's headline, exercise breakdown and last set. The bounds are the wrist session's start through now.
+
 - **Scenario:** The workout ends
 - **Given:** the activity is up
 - **When:** I end or discard the workout on the wrist
@@ -852,8 +867,9 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
   every 30 s), end on `ending` or nil. The clock is `Text(timerInterval:)` from the start, so it needs no update.
   `WorkoutActivityAttributes` is declared in the app and in the Controls extension with the same name and shape
   (ActivityKit matches by name; the extension cannot link the app). Since #181 the extension links ExerciseCore and
-  compiles `Shared/` (the exercise drawings and colours) with the app; the reps by exercise and the last set come
-  from the phone's own sets since the start (`WorkoutGlance.with(sets:since:)`), not the wrist; the view is
+  compiles `Shared/` (the exercise drawings and colours) with the app. The reps by exercise, last set and cardio
+  headline come from the phone's sets that started within the wrist session (`WorkoutGlance.with(sets:in:)`). The
+  watch uses the same cardio rest rule for its workout clock and Preview (050). The view is
   `WorkoutActivityWidget` in `ControlsBundle`. `NSSupportsLiveActivities` in Info.plist. Launch leaves an
   activity from a previous run alone until the mirror hears of the workout (its first nil is not an end). Log:
   `live_activity` (action: start, end with reason ended / discarded / replaced, deferred, disabled, failed).
@@ -998,7 +1014,7 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **Scenario:** An elliptical's page has no sets to add (#356)
 - **Given:** an elliptical workout (or any type but strength) with no sets recorded inside it, on the phone or the iPad, still running on the wrist or saved (#371; Igor, on the elliptical: "When I'm elliptical do not set reps")
 - **When:** I open its page and tap the heart-rate chart
-- **Then:** the page shows its times, heart rate and chart, with its type's sign at top right once it is saved (Change type, 082; while it runs the page has no sign, ea-elliptical-sign, Igor's call); no "0 sets · 0 reps · work 0:00 · rest 0:00" line, no "No sets were recorded inside this workout." and no kg; a tap on the chart opens no "Add a set" sheet, so no weight is asked; a set that was recorded during it still shows as on any workout (Igor, 2026-11-10: "If it's an elliptical workout don't let me set weights and put the little icon in the corner for elliptical"). While it runs, the lock screen and the Dynamic Island (064) and the phone's Now bar (058) say its type, not WORKOUT, sets and reps, and the wrist offers no "+ Set by hand" (059) (ea-6zv)
+- **Then:** the page shows its times, heart rate and chart, with its type's sign at top right once it is saved (Change type, 082; while it runs the page has no sign, ea-elliptical-sign, Igor's call); no "0 sets · 0 reps · work 0:00 · rest 0:00" line, no "No sets were recorded inside this workout." and no kg; a tap on the chart opens no "Add a set" sheet, so no weight is asked; a set that was recorded during it still shows as on any workout (Igor, 2026-11-10: "If it's an elliptical workout don't let me set weights and put the little icon in the corner for elliptical"). While it runs, the lock screen and Dynamic Island (064) show the wrist session's type, and the Now bar follows the joined page's type (058). The wrist keeps the session clock after a set, omits the Preview REST chip (050), and offers no "+ Set by hand" (059) (ea-6zv).
 
 - **Issues:** [#333](https://github.com/idvorkin/exercise-analyzer/issues/333), [#356](https://github.com/idvorkin/exercise-analyzer/issues/356), [#371](https://github.com/idvorkin/exercise-analyzer/issues/371)
 

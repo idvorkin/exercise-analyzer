@@ -244,8 +244,7 @@ struct WatchContentView: View {
   /// Between sets the head flips (050): the rest is the number acted on, so it is the large one, white until the
   /// rest length and orange after, and the session clock goes small and green beside the heart rate.
   private var workoutHeader: some View {
-    // A call or a walk (090) has no rest between sets: its head is always the session clock.
-    let resting = workout.phase == .ending || workout.light ? nil : phone.rest.restEnded
+    let resting = workout.phase == .ending ? nil : phone.restEndedAt
     let drop = resting == nil ? nil : workout.setPeak.drop(now: workout.heartRate)
     // A continued workout (#238) shows from its first part: that clock, those sets with this session's.
     let tally = workout.shownTally
@@ -507,7 +506,7 @@ struct WatchContentView: View {
             .font(.system(size: 15, weight: .semibold, design: .rounded))
             .padding(.horizontal, 8).padding(.vertical, 2)
             .background(.ultraThinMaterial, in: Capsule())
-          if let restEnded = phone.rest.restEnded {
+          if let restEnded = phone.restEndedAt {
             (Text("REST ") + Text(restEnded, style: .timer))
               .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
               .foregroundStyle(restIsOver(restEnded) ? .orange : .primary)
@@ -697,7 +696,7 @@ struct WatchContentView: View {
 
   /// Rest since Done, counting up; orange past the rest length (story 046). The 2 s clock above refreshes it.
   @ViewBuilder private var restStatus: some View {
-    if let restEnded = phone.rest.restEnded {
+    if let restEnded = phone.restEndedAt {
       (Text("Rest ") + Text(restEnded, style: .timer))
         .font(.headline).monospacedDigit()
         .foregroundStyle(restIsOver(restEnded) ? .orange : .primary)
