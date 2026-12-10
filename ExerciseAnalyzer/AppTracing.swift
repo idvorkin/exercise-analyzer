@@ -10,7 +10,7 @@ enum AppTracing {
   /// The Cockpit the workout sender and Updates use, whose host the default collector is on.
   static var cockpit: URL? { CockpitWorkoutSender.cockpit }
   static var address: String { address(saved: UserDefaults.standard.string(forKey: savedKey)) }
-  static func address(saved: String?) -> String { TraceSetting.address(saved: saved, cockpit: cockpit) }
+  static func address(saved: String?) -> String { TraceCollector.address(saved: saved, cockpit: cockpit) }
 
   static var isSimulator: Bool {
     #if targetEnvironment(simulator)
