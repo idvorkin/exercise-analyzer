@@ -228,8 +228,9 @@ struct WatchContentView: View {
   }
 
   /// A set done without Record (059): only inside a workout, which it belongs to; the count page does the rest.
+  /// Never on a cardio workout (ea-6zv; Igor, on the elliptical: "When I'm elliptical do not set reps").
   @ViewBuilder private var setByHandButton: some View {
-    if workout.running {
+    if workout.running, workout.kind.takesSets {
       Button {
         countingSet = true
       } label: {

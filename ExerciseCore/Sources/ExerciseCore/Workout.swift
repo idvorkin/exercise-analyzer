@@ -179,16 +179,23 @@ public struct WorkoutGlance: Equatable, Sendable {
   /// recording's end starts the rest clock (#182; Igor picked "the end of the recording" on 2026-10-01).
   public var exercises: [ExerciseTally] = []
   public var last: LastSetTally?
+  /// What the wrist records it as; nil is strength. A cardio workout's face says its type, not sets (ea-6zv).
+  public var kind: WorkoutKind?
 
   public static let heartRateEvery: TimeInterval = 30
 
-  public init(heartRate: Int?, sets: Int, reps: Int) {
+  public init(heartRate: Int?, sets: Int, reps: Int, kind: WorkoutKind? = nil) {
     self.heartRate = heartRate
     self.sets = sets
     self.reps = reps
+    self.kind = kind
   }
 
-  public init(_ wire: WorkoutWire) { self.init(heartRate: wire.heartRate, sets: wire.sets, reps: wire.reps) }
+  public init(_ wire: WorkoutWire) {
+    self.init(heartRate: wire.heartRate, sets: wire.sets, reps: wire.reps, kind: wire.kind)
+  }
+
+  public var face: LiveWorkoutFace { LiveWorkoutFace(kind: kind) }
 
   /// This glance with the phone's sets recorded or typed since `start`: a set typed by hand ends at its save.
   public func with(sets entries: [RecentEntry], since start: Date) -> WorkoutGlance {
@@ -220,7 +227,7 @@ public struct WorkoutGlance: Equatable, Sendable {
   public static func shouldShow(_ next: WorkoutGlance, over shown: WorkoutGlance?, shownAt: Date, now: Date) -> Bool {
     guard let shown else { return true }
     if next.sets != shown.sets || next.reps != shown.reps { return true }
-    if next.exercises != shown.exercises || next.last != shown.last { return true }
+    if next.exercises != shown.exercises || next.last != shown.last || next.face != shown.face { return true }
     return next.heartRate != shown.heartRate && now.timeIntervalSince(shownAt) >= heartRateEvery
   }
 }

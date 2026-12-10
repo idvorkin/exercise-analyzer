@@ -196,7 +196,7 @@ private struct WorkoutPageView: View {
   private var workout: StoredWorkout { snapshot.workout }
   /// An elliptical, a run, any type but strength (#356; Igor: "If it's an elliptical workout don't let me set
   /// weights"): no set is added from its chart, and with none recorded it carries no sets lines.
-  private var cardio: Bool { (workout.kind ?? .strength) != .strength }
+  private var cardio: Bool { !WorkoutKind.takesSets(workout.kind) }
   /// The rows' pictures by set id, read once (see `.task`).
   @State private var thumbnails: [String: UIImage] = [:]
   /// The chart's window in seconds (#125): the whole workout until a pinch narrows it, never under a minute.

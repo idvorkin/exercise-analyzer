@@ -871,20 +871,25 @@ private struct PlayerRouteView: View {
       // inside it. One strip under the count, gone when the workout ends.
       // The Now bar (story 058): on a set, one tap to the running workout's page; on the camera it only reads,
       // a tap there must not walk away from a recording.
+      // A cardio workout's strip (ea-6zv) wears its type's figure and name and no "0 sets"; the type is the
+      // joined running page's, the page a tap opens.
       if let live = workouts.shownLive {
         let sets = workouts.setsInLiveWorkout(session.recents.entries).count
+        let face = LiveWorkoutFace(kind: live.kind)
         Button {
           if let page = workouts.liveWorkout { backToWorkout(page) }
         } label: {
           HStack(spacing: 6) {
-            Image(systemName: "figure.strengthtraining.traditional").font(.caption2)
-            Text("Workout").font(.caption.bold())
+            Image(systemName: face.symbol).font(.caption2)
+            Text(face.title(lastEndedAt: nil)).font(.caption.bold())
             Text(live.startDate, style: .timer).font(.caption.bold()).monospacedDigit()
             Text("·").opacity(0.5)
             Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.red)
             Text(live.heartRate.map(String.init) ?? "--").font(.caption.bold()).monospacedDigit()
-            Text("·").opacity(0.5)
-            Text("\(sets) set\(sets == 1 ? "" : "s")").font(.caption).monospacedDigit()
+            if let line = face.setsLine(sets) {
+              Text("·").opacity(0.5)
+              Text(line).font(.caption).monospacedDigit()
+            }
             Spacer()
             if session.source == .file { Image(systemName: "chevron.right").font(.caption2.bold()) }
           }
@@ -894,8 +899,7 @@ private struct PlayerRouteView: View {
         }
         .buttonStyle(.plain)
         .disabled(session.source != .file)
-        .accessibilityLabel(
-          "Workout on the watch, \(sets) sets, heart rate \(live.heartRate.map(String.init) ?? "unknown")")
+        .accessibilityLabel(face.accessibilityLabel(sets: sets, heartRate: live.heartRate))
       }
       HStack(spacing: 5) {
         ForEach(definition.phases, id: \.id) { phase in
