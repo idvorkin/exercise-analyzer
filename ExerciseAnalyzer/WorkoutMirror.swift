@@ -148,12 +148,6 @@ final class WorkoutMirror: NSObject {
     }
   }
 
-  /// Sets recorded inside the running workout, from the app's own store.
-  func setsInLiveWorkout(_ entries: [RecentEntry]) -> [RecentEntry] {
-    guard let live = shownLive else { return [] }
-    return entries.filter { $0.start >= live.startDate }
-  }
-
   private func adopt(_ session: HKWorkoutSession) {
     self.session = session
     session.delegate = self
@@ -375,7 +369,7 @@ final class WorkoutMirror: NSObject {
 
   nonisolated static func soFar(_ live: WorkoutWire) -> StoredWorkout {
     var workout = StoredWorkout(
-      id: liveID, start: live.startDate, end: Date(), heartRateAverage: live.heartRateAverage,
+      id: liveID, start: live.startDate, end: max(live.startDate, Date()), heartRateAverage: live.heartRateAverage,
       heartRateMax: live.heartRateMax, sets: live.sets, reps: live.reps)
     workout.kind = live.kind
     return workout

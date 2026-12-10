@@ -168,9 +168,9 @@ public enum WorkoutKind: String, Codable, Sendable, CaseIterable {
   }
 }
 
-/// What the workout's Live Activity shows beside its self-running clock (#161): the wrist's heart rate, sets and
-/// reps. The wire brings heart rate every few seconds; the activity follows a new set or rep at once and heart
-/// rate at most every `heartRateEvery`, so the lock screen is current without an update per beat.
+/// What the workout's Live Activity shows beside its self-running clock (#161): heart rate, sets and reps.
+/// The wire brings heart rate every few seconds; the activity follows a new set or rep at once and heart rate
+/// at most every `heartRateEvery`, so the lock screen is current without an update per beat.
 public struct WorkoutGlance: Equatable, Sendable {
   public var heartRate: Int?
   public var sets: Int
@@ -179,20 +179,27 @@ public struct WorkoutGlance: Equatable, Sendable {
   /// recording's end starts the rest clock (#182; Igor picked "the end of the recording" on 2026-10-01).
   public var exercises: [ExerciseTally] = []
   public var last: LastSetTally?
+  /// What the wrist records it as; nil means strength.
+  public var kind: WorkoutKind?
 
   public static let heartRateEvery: TimeInterval = 30
 
-  public init(heartRate: Int?, sets: Int, reps: Int) {
+  public init(heartRate: Int?, sets: Int, reps: Int, kind: WorkoutKind? = nil) {
     self.heartRate = heartRate
     self.sets = sets
     self.reps = reps
+    self.kind = kind
   }
 
-  public init(_ wire: WorkoutWire) { self.init(heartRate: wire.heartRate, sets: wire.sets, reps: wire.reps) }
+  public init(_ wire: WorkoutWire) {
+    self.init(heartRate: wire.heartRate, sets: wire.sets, reps: wire.reps, kind: wire.kind)
+  }
 
-  /// This glance with the phone's sets recorded or typed since `start`: a set typed by hand ends at its save.
-  public func with(sets entries: [RecentEntry], since start: Date) -> WorkoutGlance {
-    let inside = entries.filter { $0.span.lowerBound >= start }.sorted { $0.span.lowerBound < $1.span.lowerBound }
+  public var face: LiveWorkoutFace { LiveWorkoutFace(kind: kind) }
+
+  /// This glance with the phone's sets inside `workout`: a set typed by hand ends at its save.
+  public func with(sets entries: [RecentEntry], in workout: StoredWorkout) -> WorkoutGlance {
+    let inside = entries.filter(workout.contains).sorted { $0.span.lowerBound < $1.span.lowerBound }
     var glance = self
     glance.exercises = []
     for entry in inside {
@@ -205,6 +212,10 @@ public struct WorkoutGlance: Equatable, Sendable {
     }
     glance.last = inside.max { Self.ended($0) < Self.ended($1) }.map {
       LastSetTally(exercise: $0.exerciseKind, reps: $0.repCount, endedAt: Self.ended($0))
+    }
+    if !WorkoutKind.takesSets(kind) {
+      glance.sets = inside.count
+      glance.reps = glance.exercises.reduce(0) { $0 + $1.reps }
     }
     return glance
   }
@@ -220,7 +231,7 @@ public struct WorkoutGlance: Equatable, Sendable {
   public static func shouldShow(_ next: WorkoutGlance, over shown: WorkoutGlance?, shownAt: Date, now: Date) -> Bool {
     guard let shown else { return true }
     if next.sets != shown.sets || next.reps != shown.reps { return true }
-    if next.exercises != shown.exercises || next.last != shown.last { return true }
+    if next.exercises != shown.exercises || next.last != shown.last || next.face != shown.face { return true }
     return next.heartRate != shown.heartRate && now.timeIntervalSince(shownAt) >= heartRateEvery
   }
 }
@@ -323,6 +334,8 @@ public struct StoredWorkout: Codable, Hashable, Identifiable, Sendable {
 
   /// The workout covers the date: a set recorded then belongs to it.
   public func contains(_ date: Date) -> Bool { date >= start && date <= end }
+
+  public func contains(_ entry: RecentEntry) -> Bool { contains(entry.span.lowerBound) }
 }
 
 /// The phone's list of ended workouts, one JSON file, newest last.

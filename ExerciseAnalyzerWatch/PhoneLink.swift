@@ -53,6 +53,8 @@ final class PhoneLink: NSObject {
   /// Rest since the last set ended; driven by recording transitions below, cleared on Record. Assigned right
   /// after `super.init` (its closure captures `self`), so it cannot be a `let`.
   private(set) var rest: RestTimer!
+  private var canRestBetweenSets: Bool { !workout.running || workout.kind.takesSets }
+  var restEndedAt: Date? { canRestBetweenSets ? rest.restEnded : nil }
   /// The workout on the wrist (story 048): its own HealthKit session, fed the set transitions heard here.
   private(set) var workout: WorkoutController!
 
@@ -438,7 +440,7 @@ final class PhoneLink: NSObject {
     handSet = set
     lastTyped = set
     workout.setAnalyzed(reps: set.reps, exercise: exercise)
-    rest.setEnded()
+    startRestAfterSet()
     // Two sets once left the wrist and never reached the phone (#197): the queue's length at the save and the
     // transfer's end (`set_by_hand_sent`) say whether the set left at all.
     let session = WCSession.default
@@ -522,7 +524,7 @@ final class PhoneLink: NSObject {
     }
     // The rest counts sets, not previews: a cancelled Preview ended nothing (046, 047).
     if previous.rolling, !next.rolling, isLive {
-      rest.setEnded()
+      startRestAfterSet()
     } else if next.rolling, !previous.rolling {
       rest.clear()
       handSet = nil  // the phone drops its last set here too (045)
@@ -533,6 +535,10 @@ final class PhoneLink: NSObject {
     if next.rolling, !previous.rolling { workout.setBegan(exercise: next.exercise) }
     if previous.rolling, !next.rolling { workout.setEnded() }
     if let last = next.lastSet { workout.setAnalyzed(last) }
+  }
+
+  private func startRestAfterSet() {
+    if canRestBetweenSets { rest.setEnded() }
   }
 
   /// Mirrors the set into the shared container for the face complication (story 043); what changes and when

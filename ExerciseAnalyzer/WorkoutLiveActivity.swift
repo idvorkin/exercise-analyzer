@@ -23,6 +23,9 @@ struct WorkoutActivityAttributes: ActivityAttributes {
     var exercises: [ExerciseCount]?
     var last: ExerciseCount?
     var lastEndedAt: Date?
+    /// The workout's type by its raw value (WorkoutKind), with nil meaning strength (ea-6zv): cardio shows its name
+    /// and figure, never REST or "0 sets · 0 reps". Optional, so an activity a previous build left up still decodes.
+    var kind: String?
   }
 
   /// An exercise by its raw value (ExerciseKind), with its sets and reps.
@@ -79,7 +82,8 @@ final class WorkoutLiveActivity {
       return
     }
     if let activity, activity.attributes.startedAt != live.startDate { end(reason: "replaced") }
-    let glance = WorkoutGlance(live).with(sets: recents?.entries ?? [], since: live.startDate)
+    let workout = WorkoutMirror.soFar(live)
+    let glance = WorkoutGlance(live).with(sets: recents?.entries ?? [], in: workout)
     guard let activity else {
       start(live, glance)
       return
@@ -112,7 +116,8 @@ final class WorkoutLiveActivity {
       onEvent?(
         "live_activity",
         [
-          "action": "start", "started_at": live.startedAt, "sets": glance.sets, "reps": glance.reps,
+          "action": "start", "started_at": live.startedAt, "kind": glance.face.kind.rawValue, "sets": glance.sets,
+          "reps": glance.reps,
           "exercises": glance.exercises.map { "\($0.exercise.rawValue):\($0.reps)" }.joined(separator: ","),
           "last": glance.last.map { "\($0.exercise.rawValue):\($0.reps)" } ?? "",
         ])
@@ -127,7 +132,12 @@ final class WorkoutLiveActivity {
     self.activity = nil
     let final = shown.map(Self.state) ?? activity.content.state
     shown = nil
-    onEvent?("live_activity", ["action": "end", "reason": reason, "sets": final.sets, "reps": final.reps])
+    onEvent?(
+      "live_activity",
+      [
+        "action": "end", "reason": reason, "kind": LiveWorkoutFace(raw: final.kind).kind.rawValue, "sets": final.sets,
+        "reps": final.reps,
+      ])
     Task { await activity.end(ActivityContent(state: final, staleDate: nil), dismissalPolicy: .immediate) }
   }
 
@@ -136,6 +146,6 @@ final class WorkoutLiveActivity {
       heartRate: glance.heartRate, sets: glance.sets, reps: glance.reps,
       exercises: glance.exercises.map { .init(exercise: $0.exercise.rawValue, sets: $0.sets, reps: $0.reps) },
       last: glance.last.map { .init(exercise: $0.exercise.rawValue, sets: 1, reps: $0.reps) },
-      lastEndedAt: glance.last?.endedAt)
+      lastEndedAt: glance.last?.endedAt, kind: glance.kind?.rawValue)
   }
 }

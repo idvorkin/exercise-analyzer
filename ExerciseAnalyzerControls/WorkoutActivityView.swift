@@ -5,7 +5,8 @@
 //  workout clock small beside it, then the reps of each exercise by its drawing and the last set. Before the first
 //  set it shows WORKOUT and the workout clock as before. The Dynamic Island shows the last exercise's drawing and
 //  the rest clock, and the same lines when pressed. Both clocks run by themselves. A tap opens the app. The app
-//  (WorkoutLiveActivity) starts, updates and ends it.
+//  (WorkoutLiveActivity) starts, updates and ends it. A cardio workout (ea-6zv) shows its name and figure over the
+//  workout clock instead, never REST and no "0 sets · 0 reps" (`LiveWorkoutFace`).
 
 import ActivityKit
 import ExerciseCore
@@ -22,6 +23,7 @@ struct WorkoutActivityAttributes: ActivityAttributes {
     var exercises: [ExerciseCount]?
     var last: ExerciseCount?
     var lastEndedAt: Date?
+    var kind: String?
   }
 
   struct ExerciseCount: Codable, Hashable {
@@ -37,19 +39,21 @@ struct WorkoutActivityAttributes: ActivityAttributes {
 struct WorkoutActivityWidget: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
+      let face = Self.face(context.state)
       VStack(alignment: .leading, spacing: 8) {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
           VStack(alignment: .leading, spacing: 0) {
-            Text(context.state.lastEndedAt == nil ? "WORKOUT" : "REST").font(.caption.bold()).foregroundStyle(.green)
+            Text(face.title(lastEndedAt: context.state.lastEndedAt).uppercased())
+              .font(.caption.bold()).foregroundStyle(.green)
             mainClock(context).font(.system(size: 34, weight: .bold, design: .rounded))
           }
           Spacer(minLength: 8)
           VStack(alignment: .trailing, spacing: 2) {
             heart(context.state.heartRate).font(.title3.bold())
-            if context.state.lastEndedAt != nil {
+            if face.resting(lastEndedAt: context.state.lastEndedAt) {
               clock(context.attributes.startedAt).font(.subheadline).foregroundStyle(.secondary)
-            } else {
-              Text(tally(context.state)).font(.subheadline).foregroundStyle(.secondary)
+            } else if let tally = face.tally(sets: context.state.sets, reps: context.state.reps) {
+              Text(tally).font(.subheadline).foregroundStyle(.secondary)
             }
           }
         }
@@ -59,9 +63,10 @@ struct WorkoutActivityWidget: Widget {
       .activityBackgroundTint(Color.black.opacity(0.75))
       .activitySystemActionForegroundColor(.green)
     } dynamicIsland: { context in
-      DynamicIsland {
+      let face = Self.face(context.state)
+      return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          Label(context.state.lastEndedAt == nil ? "Workout" : "Rest", systemImage: "figure.strengthtraining.traditional")
+          Label(face.title(lastEndedAt: context.state.lastEndedAt), systemImage: face.symbol)
             .font(.caption.bold()).foregroundStyle(.green)
         }
         DynamicIslandExpandedRegion(.trailing) {
@@ -72,33 +77,42 @@ struct WorkoutActivityWidget: Widget {
             HStack(alignment: .firstTextBaseline) {
               mainClock(context).font(.system(size: 30, weight: .bold, design: .rounded))
               Spacer()
-              if context.state.lastEndedAt != nil {
+              if face.resting(lastEndedAt: context.state.lastEndedAt) {
                 clock(context.attributes.startedAt).frame(width: 64).font(.subheadline).foregroundStyle(.secondary)
-              } else {
-                Text(tally(context.state)).font(.headline)
+              } else if let tally = face.tally(sets: context.state.sets, reps: context.state.reps) {
+                Text(tally).font(.headline)
               }
             }
             tallies(context.state)
           }
         }
       } compactLeading: {
-        if let kind = context.state.last.flatMap({ ExerciseKind(rawValue: $0.exercise) }) {
+        // A strength hour's last set by its drawing; a cardio workout's own figure (ea-6zv).
+        if face.takesSets, let kind = context.state.last.flatMap({ ExerciseKind(rawValue: $0.exercise) }) {
           ExerciseGlyph(kind: kind, size: 20)
             .accessibilityElement().accessibilityLabel("Last set, \(kind.repWord(2))")
         } else {
-          Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(.green)
+          Image(systemName: face.symbol).foregroundStyle(.green)
+            .accessibilityLabel(face.title(lastEndedAt: nil))
         }
       } compactTrailing: {
         mainClock(context).frame(width: 52).font(.caption.bold())
       } minimal: {
-        Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(.green)
+        Image(systemName: face.symbol).foregroundStyle(.green)
       }
     }
   }
 
-  /// The rest since the last set's end once there is a set, else the workout's clock.
+  /// The workout's face by its type (ea-6zv): strength, or a cardio workout's name and figure.
+  private static func face(_ state: WorkoutActivityAttributes.ContentState) -> LiveWorkoutFace {
+    LiveWorkoutFace(raw: state.kind)
+  }
+
+  /// The rest since the last set's end once a strength hour has a set, else the workout's clock.
   private func mainClock(_ context: ActivityViewContext<WorkoutActivityAttributes>) -> some View {
-    clock(context.state.lastEndedAt ?? context.attributes.startedAt)
+    clock(
+      Self.face(context.state).mainClockStart(
+        workoutStart: context.attributes.startedAt, lastEndedAt: context.state.lastEndedAt))
   }
 
   /// Counts up from `start` with no update from the app.
@@ -161,9 +175,5 @@ struct WorkoutActivityWidget: Widget {
     .fixedSize()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Last set, \(last.reps) \(kind?.repWord(last.reps) ?? "reps")")
-  }
-
-  private func tally(_ state: WorkoutActivityAttributes.ContentState) -> String {
-    "\(state.sets) set\(state.sets == 1 ? "" : "s") · \(state.reps) reps"
   }
 }
