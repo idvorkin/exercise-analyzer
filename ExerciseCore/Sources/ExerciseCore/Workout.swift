@@ -168,9 +168,9 @@ public enum WorkoutKind: String, Codable, Sendable, CaseIterable {
   }
 }
 
-/// What the workout's Live Activity shows beside its self-running clock (#161): the wrist's heart rate, sets and
-/// reps. The wire brings heart rate every few seconds; the activity follows a new set or rep at once and heart
-/// rate at most every `heartRateEvery`, so the lock screen is current without an update per beat.
+/// What the workout's Live Activity shows beside its self-running clock (#161): heart rate, sets and reps.
+/// The wire brings heart rate every few seconds; the activity follows a new set or rep at once and heart rate
+/// at most every `heartRateEvery`, so the lock screen is current without an update per beat.
 public struct WorkoutGlance: Equatable, Sendable {
   public var heartRate: Int?
   public var sets: Int
@@ -179,7 +179,7 @@ public struct WorkoutGlance: Equatable, Sendable {
   /// recording's end starts the rest clock (#182; Igor picked "the end of the recording" on 2026-10-01).
   public var exercises: [ExerciseTally] = []
   public var last: LastSetTally?
-  /// What the wrist records it as; nil is strength. A cardio workout's face says its type, not sets (ea-6zv).
+  /// What the wrist records it as; nil means strength.
   public var kind: WorkoutKind?
 
   public static let heartRateEvery: TimeInterval = 30
@@ -212,6 +212,10 @@ public struct WorkoutGlance: Equatable, Sendable {
     }
     glance.last = inside.max { Self.ended($0) < Self.ended($1) }.map {
       LastSetTally(exercise: $0.exerciseKind, reps: $0.repCount, endedAt: Self.ended($0))
+    }
+    if !WorkoutKind.takesSets(kind) {
+      glance.sets = inside.count
+      glance.reps = glance.exercises.reduce(0) { $0 + $1.reps }
     }
     return glance
   }

@@ -832,6 +832,11 @@ being up, the phone app's state, no videos), held as a table in `WatchPageTests`
 - **When:** I wake the phone, or look at the Dynamic Island
 - **Then:** the lock screen carries ELLIPTICAL (the type's name) in green with the workout clock large and ♥ 131 beside it, and no "0 sets · 0 reps"; the Dynamic Island shows the elliptical's figure, not the lifter, with the workout clock, and pressed, "Elliptical", ♥ and the clock; it never shows REST, so its large clock is always the workout's; a set recorded during it still shows its drawing and reps, and its sets · reps, as on any workout (080, #356). The type is the one the wrist is recording: an elliptical started under 30 minutes after a strength hour reads ELLIPTICAL here, though its page, joined to the hour (#238), reads strength (080) (Igor, on the elliptical: "When I'm elliptical do not set reps")
 
+- **Scenario:** A recorded cardio set is corrected or deleted (ea-6zv)
+- **Given:** my running elliptical workout's Live Activity shows one recorded set with 8 reps
+- **When:** I correct that set to 5 reps on the phone or delete it
+- **Then:** the lock screen and expanded Dynamic Island show 5 reps in both the total and the exercise breakdown after the correction, and both lines disappear after deletion
+
 - **Scenario:** The workout ends
 - **Given:** the activity is up
 - **When:** I end or discard the workout on the wrist

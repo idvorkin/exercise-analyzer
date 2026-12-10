@@ -31,8 +31,8 @@ public struct LiveWorkoutFace: Equatable, Sendable {
 
   /// "Workout", "Rest" once a set has ended, or the cardio's name ("Elliptical"), never "Rest".
   public func title(lastEndedAt: Date?) -> String {
-    guard takesSets else { return kind.name }
-    return lastEndedAt == nil ? "Workout" : "Rest"
+    if resting(lastEndedAt: lastEndedAt) { return "Rest" }
+    return takesSets ? "Workout" : kind.name
   }
 
   /// Whether the large clock is the rest since the last set (strength after its first set) or the workout's own.
@@ -45,8 +45,7 @@ public struct LiveWorkoutFace: Equatable, Sendable {
 
   /// "6 sets · 47 reps", or nil for cardio with no set.
   public func tally(sets: Int, reps: Int) -> String? {
-    guard takesSets || sets > 0 else { return nil }
-    return "\(sets) set\(sets == 1 ? "" : "s") · \(reps) reps"
+    setsLine(sets).map { "\($0) · \(reps) reps" }
   }
 
   /// The Now bar's "6 sets", or nil for cardio with no set.
@@ -57,8 +56,9 @@ public struct LiveWorkoutFace: Equatable, Sendable {
 
   /// What VoiceOver reads for the Now bar.
   public func accessibilityLabel(sets: Int, heartRate: Int?) -> String {
+    let workout = "\(title(lastEndedAt: nil)) on the watch"
+    let setCount = setsLine(sets).map { "\($0), " } ?? ""
     let heart = "heart rate \(heartRate.map(String.init) ?? "unknown")"
-    guard let line = setsLine(sets) else { return "\(kind.name) on the watch, \(heart)" }
-    return "\(title(lastEndedAt: nil)) on the watch, \(line), \(heart)"
+    return "\(workout), \(setCount)\(heart)"
   }
 }

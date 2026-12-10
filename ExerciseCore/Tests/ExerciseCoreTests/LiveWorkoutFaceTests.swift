@@ -60,9 +60,46 @@ final class LiveWorkoutFaceTests: XCTestCase {
     XCTAssertEqual(face.accessibilityLabel(sets: 1, heartRate: 140), "Run on the watch, 1 set, heart rate 140")
   }
 
+  func testCardioGlanceFollowsPhoneSetCorrectionsAndDeletion() {
+    let recorded = RecentEntry(
+      id: "swing", analyzedAt: setEnd, recordedAt: setEnd, duration: 30, repCount: 8, bestScore: nil,
+      source: .file(name: "clip.mov"), thumbnail: nil, exercise: .kettlebellSwing, originalName: nil,
+      clipStartedAt: setEnd.addingTimeInterval(-30))
+    let earlier = HandSet(exercise: .pullUp, reps: 3, at: start.timeIntervalSince1970 - 60).entry
+    var wire = WorkoutWire(startedAt: start.timeIntervalSince1970, sets: 1, reps: 8)
+    wire.kind = .elliptical
+    let wrist = WorkoutGlance(wire)
+
+    let original = wrist.with(sets: [recorded, earlier], since: start)
+    XCTAssertEqual(original.face.tally(sets: original.sets, reps: original.reps), "1 set · 8 reps")
+
+    let corrected = recorded.keptByHand(exercise: .kettlebellSwing, reps: 5)
+    let edited = wrist.with(sets: [corrected, earlier], since: start)
+    XCTAssertEqual(edited.face.tally(sets: edited.sets, reps: edited.reps), "1 set · 5 reps")
+    XCTAssertEqual(edited.exercises, [ExerciseTally(exercise: .kettlebellSwing, sets: 1, reps: 5)])
+    XCTAssertEqual(edited.last?.reps, 5)
+    XCTAssertTrue(WorkoutGlance.shouldShow(edited, over: original, shownAt: start, now: start))
+
+    let deleted = wrist.with(sets: [earlier], since: start)
+    XCTAssertEqual(deleted.sets, 0)
+    XCTAssertEqual(deleted.reps, 0)
+    XCTAssertNil(deleted.face.tally(sets: deleted.sets, reps: deleted.reps))
+    XCTAssertTrue(deleted.exercises.isEmpty)
+    XCTAssertNil(deleted.last)
+    XCTAssertTrue(WorkoutGlance.shouldShow(deleted, over: edited, shownAt: start, now: start))
+
+    for kind: WorkoutKind? in [nil, .strength] {
+      wire.kind = kind
+      let strength = WorkoutGlance(wire).with(sets: [corrected], since: start)
+      XCTAssertEqual(strength.sets, 1)
+      XCTAssertEqual(strength.reps, 8)
+    }
+  }
+
   func testRawValueFromTheActivityAndUnknownIsStrength() {
     XCTAssertEqual(LiveWorkoutFace(raw: "elliptical").kind, .elliptical)
     XCTAssertEqual(LiveWorkoutFace(raw: nil).kind, .strength)
+    XCTAssertEqual(LiveWorkoutFace(raw: "strength").kind, .strength)
     XCTAssertEqual(LiveWorkoutFace(raw: "a-kind-from-a-later-build").kind, .strength)
   }
 

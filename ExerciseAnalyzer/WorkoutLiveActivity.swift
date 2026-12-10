@@ -23,7 +23,7 @@ struct WorkoutActivityAttributes: ActivityAttributes {
     var exercises: [ExerciseCount]?
     var last: ExerciseCount?
     var lastEndedAt: Date?
-    /// The workout's type by its raw value (WorkoutKind), nil for strength (ea-6zv): a cardio workout shows its name
+    /// The workout's type by its raw value (WorkoutKind), with nil meaning strength (ea-6zv): cardio shows its name
     /// and figure, never REST or "0 sets · 0 reps". Optional, so an activity a previous build left up still decodes.
     var kind: String?
   }
@@ -145,6 +145,6 @@ final class WorkoutLiveActivity {
       heartRate: glance.heartRate, sets: glance.sets, reps: glance.reps,
       exercises: glance.exercises.map { .init(exercise: $0.exercise.rawValue, sets: $0.sets, reps: $0.reps) },
       last: glance.last.map { .init(exercise: $0.exercise.rawValue, sets: 1, reps: $0.reps) },
-      lastEndedAt: glance.last?.endedAt, kind: glance.face.takesSets ? nil : glance.face.kind.rawValue)
+      lastEndedAt: glance.last?.endedAt, kind: glance.kind?.rawValue)
   }
 }
