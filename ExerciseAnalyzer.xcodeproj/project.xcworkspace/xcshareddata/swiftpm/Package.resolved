@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/idvorkin/bug-kit",
       "state" : {
-        "revision" : "51d2f502859fb93f8c63a03d9d1042ba9273d98e",
-        "version" : "0.4.3"
+        "revision" : "3d622fa69ce6d85c6f6b9d0431d7c312936e0ad6",
+        "version" : "0.4.5"
       }
     },
     {

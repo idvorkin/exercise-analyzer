@@ -1,6 +1,9 @@
 # Exercise Analyzer build helpers.
 
-sim := env("SIM", "iPhone 17")
+# This repo's own simulators (ea-0gr): the Mac's are shared with the other apps by BugKit's rule, and "iPhone 17" is
+# Context Grabber's. scripts/own-sim.sh makes them once and holds them for a check.
+sim := env("SIM", "exercise-analyzer-iphone")
+watch_sim := env("WATCH_SIM", "exercise-analyzer-watch")
 # The phone's UDID lives in scripts/phone-udid, read by the scripts too; DEVICE=<udid> overrides it.
 device := env("DEVICE", `cat scripts/phone-udid`)
 bundle := "com.idvorkin.exerciseanalyzer"
@@ -59,11 +62,11 @@ reports filter="TuningReports|DetectionReport|SwingThresholdSweep":
 
 # Rung 2: simulator smoke run of every sample clip; checks detection and rep counts from the session log.
 test-sim: build-sim
-    bash scripts/sim-smoke.sh "{{sim}}" {{bundle}} {{sim_app}}
+    bash scripts/own-sim.sh "{{sim}}" iPhone-17 -- bash scripts/sim-smoke.sh "{{sim}}" {{bundle}} {{sim_app}}
 
 # Rung 2b: every watch state on the watch simulator, screenshotted from a fixed status (no phone).
-watch-screens watch="Apple Watch Ultra 4 (49mm)": build-sim
-    bash scripts/watch-screens.sh "{{watch}}"
+watch-screens watch=watch_sim: build-sim
+    bash scripts/own-sim.sh "{{watch}}" Apple-Watch-Ultra-4-49mm -- bash scripts/watch-screens.sh "{{watch}}"
 
 # Rung 3 is the phone: just run-device, then use the app and just pull-logs.
 
@@ -82,6 +85,7 @@ build-sim:
     #!/usr/bin/env bash
     set -uo pipefail
     mkdir -p Build
+    bash scripts/own-sim.sh "{{sim}}" iPhone-17 || exit 1  # the build's destination names it
     xcodebuild -project ExerciseAnalyzer.xcodeproj -scheme ExerciseAnalyzer \
       -derivedDataPath Build/ -destination "platform=iOS Simulator,name={{sim}}" \
       CODE_SIGNING_ALLOWED=NO BUGKIT_COMMIT="$(git describe --always --dirty --exclude='*')" build 2>&1 \
@@ -195,7 +199,7 @@ file-bugs:
 
 # Capture README screenshots from the simulator build (docs/screenshots/), see docs/TESTING.md.
 screenshots: build-sim
-    bash scripts/screenshots.sh "{{sim}}" {{bundle}} {{sim_app}}
+    bash scripts/own-sim.sh "{{sim}}" iPhone-17 -- bash scripts/screenshots.sh "{{sim}}" {{bundle}} {{sim_app}}
 
 # Rung 1.5: run the pose model on a clip on the Mac and analyze it like the phone (no simulator).
 # Usage: just analyze path/to/clip.mov [--exercise kettlebell-swing] [--fixture ExerciseCore/Tests/ExerciseCoreTests/Fixtures/name.json]

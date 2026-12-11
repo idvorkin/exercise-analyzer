@@ -35,9 +35,11 @@ carry only what was decided.
   (~20 fps); it has no camera, no HDR, no taps: drive it with `SIMCTL_CHILD_SWING_*` hooks and wait on log events
   ([TESTING.md](docs/TESTING.md)). Never run `just test-sim` while another `xcodebuild` (a signed device or
   watch build) is running: the checks' startup waits fail under contention and a check can read the previous
-  clip's result; treat such a run as failed and rerun it once the build is done. **Only one simulator on this Mac
-  at a time** (Igor, 2026-10-11): before booting, check `xcrun simctl list devices booted` and wait until it is
-  empty; shut yours down when done, failed runs included. A paired watch and phone count as two. The no-mistakes
+  clip's result; treat such a run as failed and rerun it once the build is done. **The Mac's simulators are shared by lock** (bug-kit's rule, ea-0gr; it replaced "one simulator at a time"
+  of 2026-10-11): this repo uses only its own simulators, `exercise-analyzer-iphone` and `exercise-analyzer-watch`
+  (never "iPhone 17", Context Grabber's), and boots them only through `scripts/own-sim.sh <name> <type> -- <cmd>`
+  (`just test-sim`, `watch-screens` and `screenshots` do), which holds the simulator's lock, waits for room under the
+  Mac's cap and shuts it down after, failed runs included. Never shut down a simulator another repo holds. The no-mistakes
   test agent boots nothing (`test.instructions` in `.no-mistakes.yaml` keeps it on the host rung): live checks are
   the driving session's, once, in its build turn, recorded in the PR body. A new
   model (a detector, a bigger pose model) is tried on the Mac first with Core ML over the sample clips
