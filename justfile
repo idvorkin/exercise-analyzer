@@ -64,6 +64,24 @@ reports filter="TuningReports|DetectionReport|SwingThresholdSweep":
 test-sim: build-sim
     bash scripts/own-sim.sh "{{sim}}" iPhone-17 -- bash scripts/sim-smoke.sh "{{sim}}" {{bundle}} {{sim_app}}
 
+# Rung 2c: the UI tests (ExerciseAnalyzerUITests), real taps on the simulator. Built first, then run with the
+# simulator held through own-sim.sh; `just test-ui ExerciseMenuTapUITests 5` runs one class five times.
+test-ui only="" iterations="1":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    mkdir -p Build
+    bash scripts/own-sim.sh "{{sim}}" iPhone-17 || exit 1
+    xcodebuild -project ExerciseAnalyzer.xcodeproj -scheme ExerciseAnalyzer -derivedDataPath Build/ \
+      -destination "platform=iOS Simulator,name={{sim}}" CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 \
+      | tee Build/build-ui.log | {{beautify}}
+    grep -q "TEST BUILD SUCCEEDED" Build/build-ui.log || exit 1
+    filter=""; [ -n "{{only}}" ] && filter="-only-testing:ExerciseAnalyzerUITests/{{only}}"
+    repeat=""; [ "{{iterations}}" -gt 1 ] && repeat="-test-iterations {{iterations}}"  # xcodebuild refuses 1
+    bash scripts/own-sim.sh "{{sim}}" iPhone-17 -- bash -c "xcodebuild -project ExerciseAnalyzer.xcodeproj \
+      -scheme ExerciseAnalyzer -derivedDataPath Build/ -destination \"platform=iOS Simulator,id=\$SIM_UDID\" \
+      CODE_SIGNING_ALLOWED=NO $repeat $filter test-without-building 2>&1 \
+      | tee Build/test-ui.log | {{beautify}}; grep -q 'TEST EXECUTE SUCCEEDED' Build/test-ui.log"
+
 # Rung 2b: every watch state on the watch simulator, screenshotted from a fixed status (no phone).
 watch-screens watch=watch_sim: build-sim
     bash scripts/own-sim.sh "{{watch}}" Apple-Watch-Ultra-4-49mm -- bash scripts/watch-screens.sh "{{watch}}"

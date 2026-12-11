@@ -2336,6 +2336,26 @@ final class VideoPoseSession: NSObject {
       height: current.height + (target.height - current.height) * a)
   }
 
+  #if targetEnvironment(simulator)
+    /// Test hook (ea-uwf, #394): made-up frames at `hz` a second while the session is empty, each one count higher,
+    /// so the HUD re-renders as it does under the camera. The simulator has no camera; a UI test taps the exercise
+    /// menu while these stream in. Simulator builds only.
+    func runFrameTickHook(hz: Double) {
+      log.event("frame_tick", ["hz": hz])
+      Task { @MainActor in
+        var tick = 0
+        while !Task.isCancelled, source == .none, clipOperations.current == nil {
+          tick += 1
+          let analysis = ExerciseFrameResult(phase: "", repCount: tick, metrics: [:], completedRep: nil)
+          latestFrame = FrameRecord(
+            time: Double(tick) / hz, imageSize: CGSize(width: 1080, height: 1920), pose: nil, box: nil,
+            analysis: analysis)
+          try? await Task.sleep(for: .seconds(1 / hz))
+        }
+      }
+    }
+  #endif
+
   private func show(_ frame: FrameRecord) {
     latestFrame = pipeline.track.drawn(frame)  // the Bulgarian's latched legs (#131)
     if let phase = frame.analysis?.phase, phase != lastLoggedPhase {

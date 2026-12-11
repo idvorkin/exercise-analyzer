@@ -73,7 +73,7 @@ final class MotionLinkRecoveryTests: XCTestCase {
     var second = a
     second.start = Date(timeIntervalSince1970: 1550)
     var index = WorkoutIndex(workouts: [first, second])
-    let line = index.sessions().first { $0.id == "b" || $0.id == "a" }!
+    let line = try XCTUnwrap(index.sessions().first { $0.id == "b" || $0.id == "a" })
     index.trimEnd(line, to: Date(timeIntervalSince1970: 1520), now: Date(timeIntervalSince1970: 3000))
     XCTAssertEqual(index.workouts.map(\.id), ["b"])
     try index.save(root: root)

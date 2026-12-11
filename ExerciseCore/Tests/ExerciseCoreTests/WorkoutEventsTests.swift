@@ -260,7 +260,7 @@ final class WorkoutEventsTests: XCTestCase {
   }
 
   func testTheStandInIsNeverOnTheWristsWire() throws {
-    let wrist = String(decoding: try JSONEncoder().encode(wire()), as: UTF8.self)
+    let wrist = try XCTUnwrap(String(bytes: try JSONEncoder().encode(wire()), encoding: .utf8))
     XCTAssertFalse(wrist.contains("standIn"))
   }
 

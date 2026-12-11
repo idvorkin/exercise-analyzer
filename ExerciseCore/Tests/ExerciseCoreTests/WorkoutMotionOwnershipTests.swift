@@ -98,13 +98,15 @@ final class WorkoutMotionOwnershipTests: XCTestCase {
     let saved = try JSONEncoder().encode(workout("a", 0, 60, motion: "ma"))
     XCTAssertEqual(try JSONDecoder().decode(StoredWorkout.self, from: saved).motionID, "ma")
     let older = try JSONEncoder().encode(workout("a", 0, 60, motion: nil))
-    XCTAssertFalse(String(decoding: older, as: UTF8.self).contains("motionID"))
+    let json = try XCTUnwrap(String(bytes: older, encoding: .utf8))
+    XCTAssertFalse(json.contains("motionID"))
     XCTAssertNil(try JSONDecoder().decode(StoredWorkout.self, from: older).motionID)
   }
 
   func testTheIDTravelsOnTheWire() throws {
     var wire = WorkoutWire(startedAt: 1000)
-    XCTAssertFalse(String(decoding: try JSONEncoder().encode(wire), as: UTF8.self).contains("motionID"))
+    let json = try XCTUnwrap(String(bytes: try JSONEncoder().encode(wire), encoding: .utf8))
+    XCTAssertFalse(json.contains("motionID"))
     wire.motionID = "ma"
     XCTAssertEqual(try JSONDecoder().decode(WorkoutWire.self, from: JSONEncoder().encode(wire)).motionID, "ma")
   }

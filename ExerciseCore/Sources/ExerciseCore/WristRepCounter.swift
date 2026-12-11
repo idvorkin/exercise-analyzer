@@ -190,7 +190,7 @@ public enum WristRepCounter {
   static func movingAverage(_ values: [Double], window: Int) -> [Double] {
     guard window > 1, !values.isEmpty else { return values }
     var sums = [0.0]
-    for v in values { sums.append(sums.last! + v) }
+    for (i, v) in values.enumerated() { sums.append(sums[i] + v) }
     let half = window / 2
     return values.indices.map { i in
       let lo = max(0, i - half)
@@ -271,7 +271,8 @@ public enum WristRepCounter {
       let isPeak = (k == 0 || strengths[k - 1] <= s) && (k == strengths.count - 1 || strengths[k + 1] <= s)
       if isPeak { return (Double(minLag + k) / hz, s) }
     }
-    return (Double(minLag + strengths.firstIndex(of: best)!) / hz, best)
+    guard let bestIndex = strengths.firstIndex(of: best) else { return nil }
+    return (Double(minLag + bestIndex) / hz, best)
   }
 
   static func pearson(_ x: [Double], lag: Int) -> Double {

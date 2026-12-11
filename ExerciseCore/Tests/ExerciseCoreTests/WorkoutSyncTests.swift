@@ -48,7 +48,10 @@ final class FakeCockpit: @unchecked Sendable {
     lock.lock()
     defer { lock.unlock() }
     requests.append(request)
-    let url = request.url!
+    guard let url = request.url else {
+      XCTFail("The Cockpit request has no URL")
+      return (404, Data(), nil)
+    }
     let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
     func param(_ name: String) -> String? { query.first { $0.name == name }?.value }
     if request.httpMethod == "GET", url.path.hasSuffix("/workout/have") {
@@ -60,8 +63,9 @@ final class FakeCockpit: @unchecked Sendable {
       }
       let limit = min(Int(param("limit") ?? "") ?? 200, pageLimit)
       let page = Array(rows.prefix(limit))
+      let next = rows.count > limit ? page.last?.id : nil
       let json: [String: Any] = [
-        "ok": true, "next": rows.count > limit ? page.last!.id : NSNull(),
+        "ok": true, "next": next ?? NSNull(),
         "workouts": page.map { row -> [String: Any] in
           [
             "workout_id": row.id, "started_at": WorkoutEventWire.iso(row.start), "ended": true,
@@ -151,7 +155,8 @@ final class WorkoutSyncTests: XCTestCase {
     let gets = fake.requests.filter { $0.httpMethod == "GET" }
     XCTAssertEqual(gets.count, 2, "pages of two, until next is null")
     XCTAssertEqual(gets.first?.value(forHTTPHeaderField: "Origin"), "https://cockpit.example:8443")
-    let query = try XCTUnwrap(URLComponents(url: gets[1].url!, resolvingAgainstBaseURL: false)?.queryItems)
+    let secondURL = try XCTUnwrap(gets.dropFirst().first?.url)
+    let query = try XCTUnwrap(URLComponents(url: secondURL, resolvingAgainstBaseURL: false)?.queryItems)
     XCTAssertEqual(query.first { $0.name == "after" }?.value, "c2")
     XCTAssertEqual(query.first { $0.name == "since" }?.value, WorkoutEventWire.iso(at(3600)))
   }

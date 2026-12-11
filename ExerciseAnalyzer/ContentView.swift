@@ -784,6 +784,7 @@ private struct PlayerRouteView: View {
             .monospacedDigit()
             .frame(height: 28)
             .alignmentGuide(.top, computeValue: Self.capTop(Self.countFont))
+            .accessibilityIdentifier("hud_count")  // the UI test reads it moving (ea-uwf)
         }
         exerciseMenu
           .alignmentGuide(.top, computeValue: Self.capTop(.preferredFont(forTextStyle: .subheadline)))
@@ -1406,6 +1407,7 @@ struct ExerciseMenu: View {
     }
     .foregroundStyle(.white)
     .accessibilityLabel("Exercise: \(session.exercise.definition.name)")
+    .accessibilityValue(session.exerciseMode == .auto ? Text("Auto-detect") : Text(""))
   }
 
   /// A row's tap reached its action (#394): the log shows the pick, where a cancelled touch shows nothing.
@@ -1445,6 +1447,14 @@ extension ContentView {
         session.log.event("ui", ["action": "landscape_failed", "error": $0.localizedDescription])
       }
     }
+    #if targetEnvironment(simulator)
+      // Test hook (ea-uwf, #394): the player's HUD up with nothing loaded, made-up frames ticking at this many a
+      // second, as the camera's would; the UI test taps the exercise menu under them.
+      if let hz = env["SWING_FRAME_TICK"].flatMap(Double.init), hz > 0 {
+        showPlayer(fromLog: true)
+        session.runFrameTickHook(hz: hz)
+      }
+    #endif
     if env["SWING_SHOW_GALLERY"] == "1" { showGallery = true }
     // Test hook (088): the Settings sheet open, as a tap on the gear would, for a screenshot.
     if env["SWING_SETTINGS"] == "1" { showSettings = true }

@@ -32,8 +32,8 @@ carry only what was decided.
   main checkout's database. No beads git hooks: the no-mistakes gate owns the commits.
 - **Test ladder**: host `just test` (~1 s) → simulator `just test-sim` (5–8 min) → phone `just run-device`. Verify on
   the cheapest rung that can see the change and say which rung you used. The simulator runs the model on the CPU
-  (~20 fps); it has no camera, no HDR, no taps: drive it with `SIMCTL_CHILD_SWING_*` hooks and wait on log events
-  ([TESTING.md](docs/TESTING.md)). Never run `just test-sim` while another `xcodebuild` (a signed device or
+  (~20 fps); it has no camera, no HDR, and a script cannot tap it: drive it with `SIMCTL_CHILD_SWING_*` hooks and
+  wait on log events ([TESTING.md](docs/TESTING.md)); a tap that must land is a UI test, `just test-ui` (rung 2c). Never run `just test-sim` while another `xcodebuild` (a signed device or
   watch build) is running: the checks' startup waits fail under contention and a check can read the previous
   clip's result; treat such a run as failed and rerun it once the build is done. **The Mac's simulators are shared by lock** (bug-kit's rule, ea-0gr; it replaced "one simulator at a time"
   of 2026-10-11): this repo uses only its own simulators, `exercise-analyzer-iphone` and `exercise-analyzer-watch`
