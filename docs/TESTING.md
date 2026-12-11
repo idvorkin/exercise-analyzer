@@ -319,6 +319,9 @@ with the phone app in front, terminated, and brought back). `watch_retry` and `w
 skip the target. `just test-ui [class] [iterations]` prepares `exercise-analyzer-iphone` by default, runs
 `build-for-testing`, then runs `test-without-building` under the simulator lock through `own-sim.sh`. The build
 log is `Build/build-ui.log` and the test log is `Build/test-ui.log`. Omit both arguments to run the suite once.
+It refuses an iteration count that is not a positive whole number before building anything (`five` once ran a
+single pass and reported success), and it fails when no test ran, so a misspelled class can never pass by
+selecting nothing (ea-b5h).
 
 The exercise menu regression test (#394, ea-uwf) launches with `SWING_FRAME_TICK=30` and `-exerciseMode auto`.
 It checks that `hud_count` changes before and after a 0.3 s press on the Pistol Squat row and checks that the
