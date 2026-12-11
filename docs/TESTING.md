@@ -213,7 +213,7 @@ read from the environment (pass them through `simctl` as `SIMCTL_CHILD_<name>`):
 | `SWING_CLIP_MISSING=<id>` | opens that set as if its clip were gone after the player was pushed (a Photos clip no longer there). With `SWING_OPEN_RECENT=1,2`, `ONLY=clip_missing just test-sim` asks that `clip_not_here` says the player left: it kept the previous set on screen (#303) |
 | `SWING_BUG=text` | BugKit's launch hook: save a bug report 2 s after launch; `first\|second` saves two from the one picture, as "Log it and another" does (#212), and the `bug_again` smoke check reads both lines of bugs.jsonl for the id, the screenshot, `frame.jpg` among `files`, the typed context and two distinct folders |
 | `SWING_SHAKE_AFTER=8` | BugKit's launch hook: open the report sheet 8 s after launch, for a screenshot of its buttons (#212) |
-| `SWING_FRAME_TICK=30` | simulator-only: the player's HUD on launch with nothing loaded, and made-up frames at that many a second for as long as the app runs, each one count higher, so the HUD re-renders as it does under the camera (`frame_tick` in the log). `ExerciseMenuTapUITests` taps the exercise menu under it (#394, ea-uwf) |
+| `SWING_FRAME_TICK=30` | simulator-only: the player's HUD on launch with nothing loaded, and made-up frames at that many a second until a clip or camera operation starts. The count rises by one per frame, so the HUD re-renders as it does under the camera (`frame_tick` in the log). `ExerciseMenuTapUITests` taps the exercise menu under it (#394, ea-uwf) |
 | `SWING_SHOW_GALLERY=1` | open the rep gallery sheet on launch (gallery screenshots, #61) |
 | `SWING_SETTINGS=1` | open Settings (the gear on Workouts) on launch, for a screenshot of its switches and the Larry status line (story 088) |
 | `SWING_PLATES=safety-squat:45,45,10` | open the plates sheet on that bar and those plates per side at launch, no set needed (its Use saves nothing), for a screenshot of the "−" buttons, "Empty bar" and a full side (083, #387) |
@@ -322,9 +322,9 @@ for what only a real touch can show: a launch hook cannot tell whether a row tak
 
 `ExerciseMenuTapUITests` is #394's regression test (ea-uwf). It launches with `SWING_FRAME_TICK=30` and the mode
 reset to Auto, checks that the HUD's count is moving, opens the exercise menu and presses Pistol Squat for 0.3 s,
-then waits for the menu's label to read Pistol Squat while the count keeps moving; it ends by picking Auto again
-from the menu, so the persisted mode never leaks into a later run (a `defaults delete` from outside does not reach
-the app's cached defaults). Measured 2026-12-10 on main:
+then waits for the menu's label to read Pistol Squat while the count keeps moving. Teardown picks Auto again from
+the menu and checks the mode through its accessibility value, even when an assertion fails after the pick
+(a `defaults delete` from outside does not reach the app's cached defaults). Measured 2026-12-10 on main:
 5 of 5 runs pass, 16–21 s each. With the menu put back inline in the HUD, as before #395, it fails: the open
 menu never lets the app go idle (each XCUITest step waits out its 60 s idle limit, 140–200 s a run), the row has
 no hit point, and the press did not land in any of 4 completed runs (a fifth ended in a test-runner restart); a

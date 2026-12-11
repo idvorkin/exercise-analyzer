@@ -66,9 +66,11 @@ test-sim: build-sim
 
 # Rung 2c: the UI tests (ExerciseAnalyzerUITests), real taps on the simulator. Built first, then run with the
 # simulator held through own-sim.sh; `just test-ui ExerciseMenuTapUITests 5` runs one class five times.
-test-ui only="" iterations="1": build-sim
+test-ui only="" iterations="1":
     #!/usr/bin/env bash
     set -uo pipefail
+    mkdir -p Build
+    bash scripts/own-sim.sh "{{sim}}" iPhone-17 || exit 1
     xcodebuild -project ExerciseAnalyzer.xcodeproj -scheme ExerciseAnalyzer -derivedDataPath Build/ \
       -destination "platform=iOS Simulator,name={{sim}}" CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 \
       | tee Build/build-ui.log | {{beautify}}

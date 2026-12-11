@@ -33,6 +33,19 @@ final class ExerciseMenuTapUITests: XCTestCase {
     menu.tap()
     let row = app.buttons["Pistol Squat"]
     XCTAssertTrue(row.waitForExistence(timeout: 5), "the menu did not open on Pistol Squat's row")
+
+    // Leave the simulator on Auto, as it was: the pick persisted, and a later smoke or screenshot run on this
+    // simulator would otherwise analyze every clip as a pistol squat. Through the menu, because a `defaults delete`
+    // from outside does not reach the app's cached defaults.
+    addTeardownBlock {
+      let auto = app.buttons["Auto-detect"]
+      if !auto.exists { menu.tap() }
+      XCTAssertTrue(auto.waitForExistence(timeout: 5), "the menu did not open on Auto-detect")
+      auto.press(forDuration: 0.3)
+      let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Auto-detect"), object: menu)
+      XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed, "the menu did not return to Auto-detect")
+    }
+
     // A finger's touch, not a synthesized blip: a 0.3 s press outlasts ten frames, as a tap at the gym did. A bare
     // `tap()` slipped through the broken menu once in three runs (2026-12-10).
     row.press(forDuration: 0.3)
@@ -48,13 +61,5 @@ final class ExerciseMenuTapUITests: XCTestCase {
     XCTAssertEqual(
       XCTWaiter.wait(for: [expectation(for: stillMoving, evaluatedWith: count)], timeout: 5), .completed,
       "the count stopped moving")
-
-    // Leave the simulator on Auto, as it was: the pick persisted, and a later smoke or screenshot run on this
-    // simulator would otherwise analyze every clip as a pistol squat. Through the menu, because a `defaults delete`
-    // from outside does not reach the app's cached defaults.
-    menu.tap()
-    let auto = app.buttons["Auto-detect"]
-    XCTAssertTrue(auto.waitForExistence(timeout: 5), "the menu did not open on Auto-detect")
-    auto.press(forDuration: 0.3)
   }
 }
