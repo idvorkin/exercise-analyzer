@@ -35,7 +35,7 @@ launch() {  # simulator, then VAR=value pairs for SIMCTL_CHILD_*
 }
 file_sets() { jq '[.[] | select(.source.byHand == null)] | length' "$(docs "$1")/recents/index.json" 2>/dev/null || echo 0; }
 
-# A phone simulator with no sets yet (a fresh one, kept apart from the pipeline's "iPhone 17") analyzes one clip
+# A phone simulator with no sets yet (a fresh one, kept apart from `just test-sim`'s exercise-analyzer-iphone) analyzes one clip
 # first, so there is something to mirror.
 SAMPLES=${SAMPLES:-$HOME/tmp/agent/swing-samples}
 if [ "$(file_sets "$PHONE")" -eq 0 ]; then
