@@ -69,7 +69,12 @@ test-sim: build-sim
 test-ui only="" iterations="1":
     #!/usr/bin/env bash
     set -uo pipefail
+    # A count that is not a positive whole number is refused before anything builds: "five" once ran one pass and
+    # reported success (ea-b5h).
+    [[ "{{iterations}}" =~ ^[1-9][0-9]*$ ]] ||
+      { echo "test-ui: iterations must be a positive whole number, not '{{iterations}}'" >&2; exit 2; }
     mkdir -p Build
+    rm -f Build/test-ui.log  # never judge this run by the last one's log
     bash scripts/own-sim.sh "{{sim}}" iPhone-17 || exit 1
     xcodebuild -project ExerciseAnalyzer.xcodeproj -scheme ExerciseAnalyzer -derivedDataPath Build/ \
       -destination "platform=iOS Simulator,name={{sim}}" CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 \
@@ -80,7 +85,10 @@ test-ui only="" iterations="1":
     bash scripts/own-sim.sh "{{sim}}" iPhone-17 -- bash -c "xcodebuild -project ExerciseAnalyzer.xcodeproj \
       -scheme ExerciseAnalyzer -derivedDataPath Build/ -destination \"platform=iOS Simulator,id=\$SIM_UDID\" \
       CODE_SIGNING_ALLOWED=NO $repeat $filter test-without-building 2>&1 \
-      | tee Build/test-ui.log | {{beautify}}; grep -q 'TEST EXECUTE SUCCEEDED' Build/test-ui.log"
+      | tee Build/test-ui.log | {{beautify}}; grep -q 'TEST EXECUTE SUCCEEDED' Build/test-ui.log" || exit $?
+    # Xcode's banner alone is not a pass: a class name that matches nothing runs zero tests and still "succeeds".
+    grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' Build/test-ui.log ||
+      { echo "test-ui: no test ran; is '{{only}}' a class in ExerciseAnalyzerUITests?" >&2; exit 1; }
 
 # Rung 2b: every watch state on the watch simulator, screenshotted from a fixed status (no phone).
 watch-screens watch=watch_sim: build-sim
