@@ -116,7 +116,7 @@ extension WorkoutMotionStore {
     guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
     defer { try? handle.close() }
     guard let head = try? handle.read(upToCount: 9), head.count == 9,
-      String(decoding: head.prefix(4), as: UTF8.self) == "EAMO",
+      head.starts(with: "EAMO".utf8),
       let length = MotionLog.uint32([UInt8](head), 5), length <= MotionLog.maxPayload,
       let json = try? handle.read(upToCount: Int(length)), json.count == Int(length),
       let header = try? JSONDecoder().decode(MotionLogHeader.self, from: json)

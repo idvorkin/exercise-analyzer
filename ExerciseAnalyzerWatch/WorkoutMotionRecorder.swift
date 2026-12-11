@@ -165,7 +165,7 @@ final class WorkoutMotionRecorder: @unchecked Sendable {
   static var support: [String: Any] {
     var system = utsname()
     uname(&system)
-    let model = withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    let model = withUnsafeBytes(of: &system.machine) { String(bytes: $0.prefix { $0 != 0 }, encoding: .utf8) ?? "" }
     return [
       "watch": model, "fast_accelerometer": CMBatchedSensorManager.isAccelerometerSupported,
       "fast_motion": CMBatchedSensorManager.isDeviceMotionSupported,

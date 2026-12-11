@@ -10,7 +10,7 @@ import XCTest
 final class ProgressionSeriesTests: XCTestCase {
   private var calendar: Calendar = {
     var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
+    calendar.timeZone = .gmt
     calendar.firstWeekday = 2  // Monday
     return calendar
   }()

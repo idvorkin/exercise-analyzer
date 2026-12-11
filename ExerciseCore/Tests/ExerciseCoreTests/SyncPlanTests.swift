@@ -34,7 +34,7 @@ final class SyncPlanTests: XCTestCase {
     SyncPlan.jobs(
       sets: sets, workouts: workouts, deletedSets: deleted, deletedWorkouts: [:], ledger: ledger, me: me,
       encoder: encoder
-    ) { row, _ in String(decoding: row, as: UTF8.self) }.jobs
+    ) { row, _ in row.base64EncodedString() }.jobs
   }
 
   /// What the other device reads out of the container: the rows the jobs wrote.
@@ -113,7 +113,7 @@ final class SyncPlanTests: XCTestCase {
     let result = SyncPlan.jobs(
       sets: [], workouts: [workout], deletedSets: [:], deletedWorkouts: ["w0": t0], ledger: [:], me: phone,
       encoder: encoder
-    ) { row, of in
+    ) { _, of in
       printedFor.append(of)
       return "p"
     }

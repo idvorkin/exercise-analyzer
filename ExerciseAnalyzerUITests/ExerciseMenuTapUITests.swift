@@ -42,7 +42,8 @@ final class ExerciseMenuTapUITests: XCTestCase {
       if !auto.exists { menu.tap() }
       XCTAssertTrue(auto.waitForExistence(timeout: 5), "the menu did not open on Auto-detect")
       auto.press(forDuration: 0.3)
-      let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Auto-detect"), object: menu)
+      let restored = XCTNSPredicateExpectation(
+        predicate: NSPredicate(format: "value == %@", "Auto-detect"), object: menu)
       XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 5), .completed, "the menu did not return to Auto-detect")
     }
 
