@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Prints the BugKit checkout whose scripts this repo's recipes run (ota, pull-logs, bugs-check, bugs-monitor,
-# symbolicate, the signing guard): the SwiftPM checkout a build leaves under Build/ (the pinned revision), else
-# ~/gits/bug-kit; BUG_KIT overrides both. A checkout counts only when it has the scripts the recipes call
-# (ota-build.sh and inbox-monitor.sh arrived in v0.3.22, signing-guard.sh in v0.3.3, inbox-follow.py in v0.4.1), so
-# one left by an older pin is skipped. Exit 2 with a hint when there is none.
+# symbolicate, the signing guard). BUG_KIT overrides both automatic candidates: the SwiftPM checkout under
+# Build/SourcePackages/checkouts/bug-kit, then ~/gits/bug-kit. Automatic candidates qualify by script presence,
+# so a cached checkout can lag the package pin. Exit 2 with a hint when neither candidate qualifies.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 KIT=${BUG_KIT:-}
