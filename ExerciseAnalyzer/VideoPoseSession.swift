@@ -81,6 +81,10 @@ final class VideoPoseSession: NSObject {
   /// Whether the last missing clip was a Photos clip, for the page to say why.
   private(set) var clipMissInPhotos = false
   private(set) var latestFrame: FrameRecord?
+  #if targetEnvironment(simulator)
+    /// `latestFrame` is the frame-tick hook's made-up one (ea-xvk): the next clip operation clears it.
+    @ObservationIgnored private var frameTickRunning = false
+  #endif
   private(set) var reps: [RepRecord] = []
   private(set) var lastQuality: RepQuality?
   private(set) var fps = 0.0
@@ -233,6 +237,9 @@ final class VideoPoseSession: NSObject {
     loadRetry?.cancel()
     activity = .idle
     liveInferenceEnabled = true
+    #if targetEnvironment(simulator)
+      endFrameTick()
+    #endif
     let operation = clipOperations.begin(entryID: entryID, origin: origin)
     exporter?.run(reason: "set_left")  // the set left behind goes to Photos (070, step 3)
     return operation
@@ -2342,9 +2349,10 @@ final class VideoPoseSession: NSObject {
     /// menu while these stream in. Simulator builds only.
     func runFrameTickHook(hz: Double) {
       log.event("frame_tick", ["hz": hz])
+      frameTickRunning = true
       Task { @MainActor in
         var tick = 0
-        while !Task.isCancelled, source == .none, clipOperations.current == nil {
+        while !Task.isCancelled, frameTickRunning, source == .none, clipOperations.current == nil {
           tick += 1
           let analysis = ExerciseFrameResult(phase: "", repCount: tick, metrics: [:], completedRep: nil)
           latestFrame = FrameRecord(
@@ -2353,6 +2361,16 @@ final class VideoPoseSession: NSObject {
           try? await Task.sleep(for: .seconds(1 / hz))
         }
       }
+    }
+
+    /// A clip or the camera is claiming the session (ea-xvk): stop the made-up frames and take the last one down
+    /// before the new operation's first frame, so a set still downloading or waiting for the model shows no
+    /// made-up count. Synchronous, ahead of any real frame, so it never erases one.
+    private func endFrameTick() {
+      guard frameTickRunning else { return }
+      frameTickRunning = false
+      latestFrame = nil
+      log.event("frame_tick_end", [:])
     }
   #endif
 
