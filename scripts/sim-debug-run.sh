@@ -2,13 +2,13 @@
 # Rung 2 for the instrumented run (story 036): put one set in the simulator's Workouts by analyzing a sample clip,
 # relaunch with SWING_DEBUG_RUN=1, and check that the run starts, shows its banner (a screenshot lands in
 # ~/tmp/agent/sim/), goes through the set with the detector on, and ends with the held-bell numbers in the log.
-# Usage: sim-debug-run.sh <simulator name> <bundle id> <app path>
+# Usage: scripts/own-sim.sh <simulator name> iPhone-17 -- scripts/sim-debug-run.sh <simulator name> <bundle id> <app path>
+# (own-sim.sh holds and boots the simulator, and shuts it down after; this script never boots it.)
 set -uo pipefail
 SIM=$("$(dirname "$0")/sim-udid.sh" "$1") BUNDLE=$2 APP=$3  # one device, whatever runtimes share the name
 SAMPLES=$HOME/tmp/agent/swing-samples
 SHOTS=$HOME/tmp/agent/sim
 mkdir -p "$SHOTS"
-xcrun simctl boot "$SIM" >/dev/null 2>&1 || true
 xcrun simctl install "$SIM" "$APP"
 LOGS="$(xcrun simctl get_app_container "$SIM" "$BUNDLE" data)/Documents/logs"
 newest_log() { ls -t "$LOGS"/*.jsonl 2>/dev/null | head -1; }

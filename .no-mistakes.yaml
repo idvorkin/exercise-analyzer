@@ -14,15 +14,17 @@ test:
     Host rung only: run the touched module's host tests (`cd ExerciseCore && swift test --filter
     <suite>`) and read the diff. Do not build for, create, or boot a simulator, and do not run
     xcodebuild against a simulator or device; the driving session owns live evidence under the build
-    turn (one simulator or build on this Mac at a time). List what only the simulator or phone can
+    turn (one build on this Mac at a time). List what only the simulator or phone can
     show as "to verify live" in the report. Do not re-run `just test`: the gate already ran it.
     docs/TESTING.md says which rung sees which change.
     If a check ever does need a simulator (Igor, 2026-10-17: test agents that left simulators booted
-    slowed the Mac four times since Oct 4): only one simulator on this Mac at a time, so before
-    booting, check `xcrun simctl list devices booted` and wait until it is empty. When done, pass or
-    fail, `xcrun simctl shutdown` and `xcrun simctl delete` every device you created, and make sure
-    no `xcodebuild` or `xctest` you started is still running. Bound every `xcodebuild test` with a
-    timeout.
+    slowed the Mac four times since Oct 4): the Mac's simulators are shared by lock (ea-0gr), so use
+    only this repo's own simulators, `exercise-analyzer-iphone` and `exercise-analyzer-watch`, never
+    another repo's (e.g. "iPhone 17"), and boot one only through
+    `scripts/own-sim.sh <name> <type> -- <cmd>`, which holds its lock, waits for room under the Mac's
+    cap and shuts it down after, pass or fail. Never shut down a simulator you did not boot that way.
+    Make sure no `xcodebuild` or `xctest` you started is still running. Bound every `xcodebuild test`
+    with a timeout.
 
 # No GitHub workflows in this repo; `just test` and `just lint` are the whole automated suite.
 no_ci: true
