@@ -193,7 +193,7 @@ still succeeds, but the app launches with no predictor: one `model_missing` even
 times out (2026-09-13).
 
 `just run-sim [clip]` builds, installs and launches the app on the simulator for a look by hand (the clip, if
-given, loads through `SWING_VIDEO`). The simulator cannot be tapped from a script, so the app has **launch hooks**
+given, loads through `SWING_VIDEO`); it holds the simulator through `own-sim.sh` until Enter, then shuts it down. The simulator cannot be tapped from a script, so the app has **launch hooks**
 read from the environment (pass them through `simctl` as `SIMCTL_CHILD_<name>`):
 
 | Hook | Effect |
@@ -274,8 +274,9 @@ Sample clips live outside the repo in `~/tmp/agent/swing-samples/` (`$SAMPLES`);
 Simulator names are not unique: every Xcode update leaves the previous runtime's "iPhone 17" behind, and
 `simctl` by name can boot one device and launch on another. The scripts (`sim-smoke.sh`, `screenshots.sh`,
 `sim-debug-run.sh`, `watch-screens.sh`) resolve the name through `scripts/sim-udid.sh` (the newest available
-runtime) before touching the device; pass a UDID to skip it. The justfile's own `run-sim` and `pull-logs-sim`
-hand the name straight to `simctl`, so give them a UDID (`SIM=<udid> just run-sim`) when two runtimes share it.
+runtime) before touching the device; pass a UDID to skip it. The justfile's own `pull-logs-sim` hands the name
+straight to `simctl`, so give it a UDID (`SIM=<udid> just pull-logs-sim`) when two runtimes share it.
+`sim-debug-run.sh` never boots: run it under `scripts/own-sim.sh <name> iPhone-17 -- …` like the recipes.
 
 ## Rung 2b: the watch simulator
 

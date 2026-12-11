@@ -92,13 +92,14 @@ build-sim:
       | tee Build/build-sim.log | {{beautify}}
     grep -q "BUILD SUCCEEDED" Build/build-sim.log
 
-# Build, install, and launch on the simulator; pass a video path to auto-load it.
+# Build, install, and launch on the simulator; pass a video path to auto-load it. The simulator stays held (its lock)
+# until Enter, then shuts down.
 run-sim video="": build-sim
-    xcrun simctl boot "{{sim}}" 2>/dev/null || true
-    open -a Simulator
-    xcrun simctl install "{{sim}}" {{sim_app}}
-    xcrun simctl terminate "{{sim}}" {{bundle}} 2>/dev/null || true
-    SIMCTL_CHILD_SWING_VIDEO="{{video}}" xcrun simctl launch "{{sim}}" {{bundle}}
+    bash scripts/own-sim.sh "{{sim}}" iPhone-17 -- bash -c 'open -a Simulator && \
+      xcrun simctl install "$SIM_UDID" {{sim_app}} && \
+      { xcrun simctl terminate "$SIM_UDID" {{bundle}} 2>/dev/null; \
+        SIMCTL_CHILD_SWING_VIDEO="{{video}}" xcrun simctl launch "$SIM_UDID" {{bundle}}; } && \
+      read -rp "Press Enter to shut the simulator down. "'
 
 build-device:
     #!/usr/bin/env bash
