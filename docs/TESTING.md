@@ -12,6 +12,7 @@ camera, a display, or a wrist goes higher.
 | 1.5 Mac model | `posetrack`: the pose model plus the analyzers on a clip; `scripts/model-trials/` for candidate models | `just analyze clip.mov`, `scripts/model-trials/*.py` | ~clip length ÷ 4 | what the phone would count for any clip on the Mac (AirDropped or sample); makes fixtures without the phone; whether a new model (a bell detector) works at all |
 | 2 Simulator | the app, driven by env hooks, judged from its log | `just test-sim` | 5–8 min | loading, offline pose pass, analysis in the app, trim (`AVAssetExportSession`), player start, Recents |
 | 2b Watch simulator | the watch app, one fixed status per state, judged by eye | `just watch-screens` | ~1 min | what every watch page and button looks like without a phone; which page shows is a host test (`WatchPageTests`, the #74 class) |
+| 2c UI tests | the app on the simulator, tapped by XCUITest (`ExerciseAnalyzerUITests`) | `just test-ui [class] [iterations]` | a few minutes | a control that must take a real tap: the exercise menu's rows while frames stream in (#394) |
 | 3 Phone | the app on the iPhone, a human at the gym | `just run-device` then `just pull-logs` | minutes + a person | Neural Engine speed, camera and recorder, HDR playback, Photos, the watch, everything visual |
 
 ## What kind of test goes where
@@ -30,6 +31,7 @@ camera, a display, or a wrist goes higher.
 | Anything in `AnalysisPipeline` (re-analysis, shifting after a trim, runs of reps and their join, #83) | Host | `PoseTrackTests`, `RepCountTests`, `TrimRunsTests` |
 | Offline pose pass, import, analysis wiring in the app | Simulator | `check <clip> <exercise> <reps>` in [`sim-smoke.sh`](../scripts/sim-smoke.sh) |
 | Trim (export session, keyframe alignment, player start) | Simulator, then one phone trim on an HDR clip | `check_trim` in `sim-smoke.sh`; phone: tap Done after a recording, read `trim`/`display_frame` events |
+| A HUD control that must take a tap while the HUD re-renders with every frame (the exercise menu, #394) | Simulator UI test | [`ExerciseMenuTapUITests`](../ExerciseAnalyzerUITests/ExerciseMenuTapUITests.swift) under `SWING_FRAME_TICK`, `just test-ui ExerciseMenuTapUITests`; the camera's own frames are the phone's (`exercise_menu` in the log) |
 | Player, overlay, HUD, gallery layout | Simulator screenshots, then phone | [`screenshots.sh`](../scripts/screenshots.sh) for the eye; the phone for HDR and real frames |
 | What each camera command (Record, Preview, switch, zoom, Pause, Resume, Done, Cancel) does in each camera stage | Host | [`CameraCommandsTests.swift`](../ExerciseCore/Tests/ExerciseCoreTests/CameraCommandsTests.swift), every cell of `CameraCommands`; the phone only shows the actions happen |
 | How many camera frames wait for the main thread, which are skipped, and the once-a-second skip count (#94) | Host | [`FrameBacklogTests.swift`](../ExerciseCore/Tests/ExerciseCoreTests/FrameBacklogTests.swift); the simulator has no camera, so that a stall no longer reaches the recording is phone-only: `live_frames_skipped` lines and no `capture_gap` with `OutOfBuffers` |
@@ -193,7 +195,7 @@ still succeeds, but the app launches with no predictor: one `model_missing` even
 times out (2026-09-13).
 
 `just run-sim [clip]` builds, installs and launches the app on the simulator for a look by hand (the clip, if
-given, loads through `SWING_VIDEO`); it holds the simulator through `own-sim.sh` until Enter, then shuts it down. The simulator cannot be tapped from a script, so the app has **launch hooks**
+given, loads through `SWING_VIDEO`); it holds the simulator through `own-sim.sh` until Enter, then shuts it down. The smoke scripts cannot tap the simulator (only the UI tests do, rung 2c below), so the app has **launch hooks**
 read from the environment (pass them through `simctl` as `SIMCTL_CHILD_<name>`):
 
 | Hook | Effect |
@@ -211,6 +213,7 @@ read from the environment (pass them through `simctl` as `SIMCTL_CHILD_<name>`):
 | `SWING_CLIP_MISSING=<id>` | opens that set as if its clip were gone after the player was pushed (a Photos clip no longer there). With `SWING_OPEN_RECENT=1,2`, `ONLY=clip_missing just test-sim` asks that `clip_not_here` says the player left: it kept the previous set on screen (#303) |
 | `SWING_BUG=text` | BugKit's launch hook: save a bug report 2 s after launch; `first\|second` saves two from the one picture, as "Log it and another" does (#212), and the `bug_again` smoke check reads both lines of bugs.jsonl for the id, the screenshot, `frame.jpg` among `files`, the typed context and two distinct folders |
 | `SWING_SHAKE_AFTER=8` | BugKit's launch hook: open the report sheet 8 s after launch, for a screenshot of its buttons (#212) |
+| `SWING_FRAME_TICK=30` | simulator-only: the player's HUD on launch with nothing loaded, and made-up frames at that many a second for as long as the app runs, each one count higher, so the HUD re-renders as it does under the camera (`frame_tick` in the log). `ExerciseMenuTapUITests` taps the exercise menu under it (#394, ea-uwf) |
 | `SWING_SHOW_GALLERY=1` | open the rep gallery sheet on launch (gallery screenshots, #61) |
 | `SWING_SETTINGS=1` | open Settings (the gear on Workouts) on launch, for a screenshot of its switches and the Larry status line (story 088) |
 | `SWING_PLATES=safety-squat:45,45,10` | open the plates sheet on that bar and those plates per side at launch, no set needed (its Use saves nothing), for a screenshot of the "−" buttons, "Empty bar" and a full side (083, #387) |
@@ -309,6 +312,23 @@ simulators (no `watch_retry`, no `watch_retry_answered`, no `watch_<log>` line o
 with the phone app in front, terminated, and brought back). `watch_retry` and `watch_retry_answered` via
 `queued` need the real phone and watch (`just run-device`, Retry on the wrist with the phone out of range, then
 `just pull-logs`). The workout road is not reachable either (the simulator has no watch workout).
+
+## Rung 2c: UI tests
+
+`ExerciseAnalyzerUITests` is an XCUITest target in the app's scheme (its Testables only, so `just build-sim` and
+the device builds do not build it). `just test-ui [class] [iterations]` builds for testing, then runs the tests
+on `exercise-analyzer-iphone` through `own-sim.sh`, which holds its lock; the result is `Build/test-ui.log`. It is
+for what only a real touch can show: a launch hook cannot tell whether a row takes a finger.
+
+`ExerciseMenuTapUITests` is #394's regression test (ea-uwf). It launches with `SWING_FRAME_TICK=30` and the mode
+reset to Auto, checks that the HUD's count is moving, opens the exercise menu and presses Pistol Squat for 0.3 s,
+then waits for the menu's label to read Pistol Squat while the count keeps moving; it ends by picking Auto again
+from the menu, so the persisted mode never leaks into a later run (a `defaults delete` from outside does not reach
+the app's cached defaults). Measured 2026-12-10 on main:
+5 of 5 runs pass, 16–21 s each. With the menu put back inline in the HUD, as before #395, it fails: the open
+menu never lets the app go idle (each XCUITest step waits out its 60 s idle limit, 140–200 s a run), the row has
+no hit point, and the press did not land in any of 4 completed runs (a fifth ended in a test-runner restart); a
+bare `tap()` slipped through once in three, hence the press.
 
 ## Rung 3: phone
 

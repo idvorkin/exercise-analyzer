@@ -208,6 +208,14 @@ public struct ExerciseFrameResult: Codable {
   public let metrics: [String: Double]
   /// Present on the frame that completes a rep.
   public let completedRep: RepRecord?
+
+  /// Public for the app's frame-tick launch hook (ea-uwf), which makes up frames the HUD counts.
+  public init(phase: String, repCount: Int, metrics: [String: Double], completedRep: RepRecord?) {
+    self.phase = phase
+    self.repCount = repCount
+    self.metrics = metrics
+    self.completedRep = completedRep
+  }
 }
 
 public protocol ExerciseAnalyzer: AnyObject {

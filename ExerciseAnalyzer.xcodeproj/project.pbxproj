@@ -41,6 +41,13 @@
 			remoteGlobalIDString = 5C1A00000000000000000056;
 			remoteInfo = ExerciseAnalyzerControls;
 		};
+		5E1A00000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5A1A00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A1A00000000000000000008;
+			remoteInfo = ExerciseAnalyzer;
+		};
 /* End PBXContainerItemProxy section */
 /* Begin PBXCopyFilesBuildPhase section */
 		5A1A0000000000000000003B /* Embed Watch Content */ = {
@@ -82,6 +89,7 @@
 		5A1A00000000000000000035 /* ExerciseAnalyzerWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ExerciseAnalyzerWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A1A00000000000000000045 /* ExerciseAnalyzerWatchComplication.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ExerciseAnalyzerWatchComplication.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C1A00000000000000000053 /* ExerciseAnalyzerControls.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ExerciseAnalyzerControls.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E1A00000000000000000002 /* ExerciseAnalyzerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ExerciseAnalyzerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -108,6 +116,11 @@
 		5C1A0000000000000000005F /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Shared;
+			sourceTree = "<group>";
+		};
+		5E1A00000000000000000003 /* ExerciseAnalyzerUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ExerciseAnalyzerUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -148,6 +161,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A00000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -159,6 +179,7 @@
 				5A1A00000000000000000040 /* ExerciseAnalyzerWatchComplication */,
 				5C1A00000000000000000054 /* ExerciseAnalyzerControls */,
 				5C1A0000000000000000005F /* Shared */,
+				5E1A00000000000000000003 /* ExerciseAnalyzerUITests */,
 				5A1A00000000000000000006 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -170,6 +191,7 @@
 				5A1A00000000000000000035 /* ExerciseAnalyzerWatch.app */,
 				5A1A00000000000000000045 /* ExerciseAnalyzerWatchComplication.appex */,
 				5C1A00000000000000000053 /* ExerciseAnalyzerControls.appex */,
+				5E1A00000000000000000002 /* ExerciseAnalyzerUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -286,6 +308,28 @@
 			productReference = 5C1A00000000000000000053 /* ExerciseAnalyzerControls.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5E1A00000000000000000007 /* ExerciseAnalyzerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E1A0000000000000000000B /* Build configuration list for PBXNativeTarget "ExerciseAnalyzerUITests" */;
+			buildPhases = (
+				5E1A00000000000000000005 /* Sources */,
+				5E1A00000000000000000004 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5E1A00000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5E1A00000000000000000003 /* ExerciseAnalyzerUITests */,
+			);
+			name = ExerciseAnalyzerUITests;
+			packageProductDependencies = (
+			);
+			productName = ExerciseAnalyzerUITests;
+			productReference = 5E1A00000000000000000002 /* ExerciseAnalyzerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -307,6 +351,10 @@
 					};
 					5C1A00000000000000000056 = {
 						CreatedOnToolsVersion = 16.2;
+					};
+					5E1A00000000000000000007 = {
+						CreatedOnToolsVersion = 16.2;
+						TestTargetID = 5A1A00000000000000000008;
 					};
 				};
 			};
@@ -333,6 +381,7 @@
 				5A1A00000000000000000031 /* ExerciseAnalyzerWatch */,
 				5A1A00000000000000000041 /* ExerciseAnalyzerWatchComplication */,
 				5C1A00000000000000000056 /* ExerciseAnalyzerControls */,
+				5E1A00000000000000000007 /* ExerciseAnalyzerUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -514,6 +563,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E1A00000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -531,6 +587,11 @@
 			isa = PBXTargetDependency;
 			target = 5C1A00000000000000000056 /* ExerciseAnalyzerControls */;
 			targetProxy = 5C1A00000000000000000051 /* PBXContainerItemProxy */;
+		};
+		5E1A00000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A1A00000000000000000008 /* ExerciseAnalyzer */;
+			targetProxy = 5E1A00000000000000000001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 /* Begin XCBuildConfiguration section */
@@ -901,6 +962,48 @@
 			};
 			name = Release;
 		};
+		5E1A00000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 45P6D3439T;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idvorkin.exerciseanalyzer.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ExerciseAnalyzer;
+			};
+			name = Debug;
+		};
+		5E1A0000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 45P6D3439T;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.idvorkin.exerciseanalyzer.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = ExerciseAnalyzer;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -945,6 +1048,15 @@
 			buildConfigurations = (
 				5C1A0000000000000000005A /* Debug */,
 				5C1A0000000000000000005B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E1A0000000000000000000B /* Build configuration list for PBXNativeTarget "ExerciseAnalyzerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E1A00000000000000000009 /* Debug */,
+				5E1A0000000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
