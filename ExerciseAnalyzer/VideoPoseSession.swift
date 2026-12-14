@@ -1351,6 +1351,7 @@ final class VideoPoseSession: NSObject {
         log.event("error", ["where": "recording_in_flight_archive", "id": id, "message": "\(error)"])
       }
     }
+    var unplayable: [InFlightRecordings.Orphan] = []
     for orphan in scan.adopt {
       // ea-35g: only segments that play make the clip; a kill before a segment's first fragment leaves bytes and
       // no frame, and such a file is never the recovered set.
@@ -1361,7 +1362,7 @@ final class VideoPoseSession: NSObject {
       var joined = false
       switch plan {
       case .unplayable:
-        reportUnplayable(orphan)
+        unplayable.append(orphan)
         continue
       case .single(let url):
         clip = url
@@ -1427,6 +1428,7 @@ final class VideoPoseSession: NSObject {
         log.event("error", ["where": "recording_recovered", "id": orphan.id, "message": "\(error)"])
       }
     }
+    for orphan in unplayable { reportUnplayable(orphan) }
   }
 
   /// ea-35g: a file plays when it has a video track and a length; a segment killed before its first fragment does
@@ -1452,14 +1454,14 @@ final class VideoPoseSession: NSObject {
   private func reportUnplayable(_ orphan: InFlightRecordings.Orphan) {
     let place = "recordings-in-flight/\(orphan.id)"
     var shown = UserDefaults.standard.stringArray(forKey: Self.unplayableShownKey) ?? []
-    let shownBefore = shown.contains(orphan.id)
+    let showNow = !shown.contains(orphan.id) && recordingProblem == nil
     log.event(
       "error",
       [
         "where": "recording_unplayable", "id": orphan.id, "segments": orphan.segments.count, "folder": place,
-        "problem_shown": !shownBefore,
+        "problem_shown": showNow,
       ])
-    guard !shownBefore else { return }
+    guard showNow else { return }
     shown.append(orphan.id)
     UserDefaults.standard.set(shown, forKey: Self.unplayableShownKey)
     recordingProblem = BugProblem(

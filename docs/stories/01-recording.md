@@ -463,8 +463,8 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** A segment that will not play is never the recovered clip
 - **Given:** a cut-off recording whose last segment (or any segment) was killed before it held a playable frame
 - **When:** I next open the app
-- **Then:** the set comes back from the segments that play (joined, or the last one that plays), never from one that does not; the recording's folder stays on the phone with every segment, since the set holds only part of it, and goes to the kept folder if I delete the set
-- **And when no segment plays:** no set is made and nothing is deleted; a problem I can copy says that the recording could not be played and where its segments are on the phone, shown once for that recording, not at every launch; the session log has it every launch, and a later launch tries again
+- **Then:** the set comes back from the segments that play (joined, or the last one that plays), never from one that does not; the recording's folder stays on the phone with every segment, since the set holds only part of it, and goes to the kept folder if I delete the set; only when the kept folder already holds a complete copy of every segment (a join that failed) do those copies stand in for it
+- **And when no segment plays:** no set is made and nothing is deleted; a problem I can copy says that the recording could not be played and where its segments are on the phone, shown once for that recording, not at every launch (when another problem is on screen that launch, at a later one); the session log has it every launch, and a later launch tries again
 
 - **Scenario:** Segments that could not be kept are never deleted
 - **Given:** a recording whose segments could not be joined, at Done or at launch
