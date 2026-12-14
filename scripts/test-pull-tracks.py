@@ -32,7 +32,7 @@ class PullTracksTests(unittest.TestCase):
             snapshot.parent.mkdir()
             frame = {"time": 0.0, "imageSize": [1, 1], "box": None, "pose": None}
             env = {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
-                   "PULL_TRACKS_STAGE": str(stage), "PULL_TRACKS_OUT": str(out)}
+                   "PULL_TRACKS_STAGE": str(stage), "PULL_TRACKS_OUT": str(out), "DEVICE": "test-phone"}
             run = lambda: subprocess.run(["bash", str(SCRIPT)], capture_output=True, text=True, env=env)
 
             snapshot.write_text(json.dumps({"exercise": "pistol-squat", "frames": [frame], "reps": []}))
@@ -69,7 +69,7 @@ class PullTracksTests(unittest.TestCase):
             result = subprocess.run(
                 ["bash", str(SCRIPT)], capture_output=True, text=True,
                 env={**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
-                     "PULL_TRACKS_STAGE": str(stage), "PULL_TRACKS_OUT": str(out)},
+                     "PULL_TRACKS_STAGE": str(stage), "PULL_TRACKS_OUT": str(out), "DEVICE": "test-phone"},
             )
             if collision:
                 self.assertNotEqual(result.returncode, 0, result.stdout)

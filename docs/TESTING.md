@@ -341,6 +341,13 @@ A bare `tap()` landed once in three runs on the inline menu. These runs preceded
 `devicectl`, and launches (fails harmlessly if the phone is locked). Then a person uses the app, and
 `just pull-logs` brings back the logs and bug reports.
 
+The phone recipes (`build-device`, `run-device`, `trace-device`, `pull-tracks`) find the phone by its hardware UDID:
+`DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (this checkout's, else the main checkout's, so a
+treehouse slot needs no copy). `xcrun devicectl list devices` shows the id. Without either, a recipe stops before
+building and says how to name the phone. The repo is public, so the id is never committed (Igor, 2026-12-14): `just
+lint` fails a branch that commits a device UDID (8 hex digits, a dash, 16 hex digits). The id was in the committed
+`scripts/phone-udid` until then. Old commits keep it, because the history is not rewritten.
+
 For publishing and installing over the air, see [story 089](stories/06-feedback.md#user-story-089).
 
 What only the phone can show: the Neural Engine (offline pass at 100–190 fps), the camera path
