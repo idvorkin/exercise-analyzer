@@ -228,7 +228,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 095:
 
 - **Summary:** Settings says whether a newer build is on the Cockpit, and installs it
-- **Status:** implemented through [BugKit](https://github.com/idvorkin/bug-kit) 0.3.20's shared Updates screen (bug-kit #151, its story 035) in Settings, in [d8f8183](https://github.com/idvorkin/exercise-analyzer/commit/d8f8183) (bead ea-9tw); verified by `just build-sim` and the host `just test`; the screen on the phone against the live Cockpit is Igor's check after the next install; the Cockpit read from the Info.plist (`BugKitCockpitURL`, BugKit 0.3.22's settings-only form, bug-kit #156) in the "BugKit 0.3.22" commit (bead ea-fe6), verified by `just build-sim` and the host `just test`; the `SWING_COCKPIT_URL` rule shared with the workout sender in [1a40894](https://github.com/idvorkin/exercise-analyzer/commit/1a40894); the same check runs by itself on launch and foreground since the "Story 103" commit with BugKit 0.4.13 (story 103), the screen unchanged, verified by the simulator build
+- **Status:** implemented through [BugKit](https://github.com/idvorkin/bug-kit) 0.3.20's shared Updates screen (bug-kit #151, its story 035) in Settings, in [d8f8183](https://github.com/idvorkin/exercise-analyzer/commit/d8f8183) (bead ea-9tw); verified by `just build-sim` and the host `just test`; the screen on the phone against the live Cockpit is Igor's check after the next install; the Cockpit read from the Info.plist (`BugKitCockpitURL`, BugKit 0.3.22's settings-only form, bug-kit #156) in the "BugKit 0.3.22" commit (bead ea-fe6), verified by `just build-sim` and the host `just test`; the `SWING_COCKPIT_URL` rule shared with the workout sender in [1a40894](https://github.com/idvorkin/exercise-analyzer/commit/1a40894); the same check runs by itself on launch and foreground since the "Story 103" commit with BugKit 0.4.13 (story 103), the screen unchanged, verified by the simulator build; changed in the "BugKit 0.4.15" commit: the screen lists only main's builds, ordered by build number, a lane's branch build never (bug-kit bug-e2b; scenarios "Behind the Cockpit" and "A branch build is not listed"), here a version bump whose simulator build and phone check are pending
 - **Why:** Igor, 2026-11-30 (via Larry, bug-kit #151): a shared Updates screen in every app that compares the running build with the Cockpit's /builds, offers Install for the newest, and lists what each newer build changed; "Merge it" (Inbox ask igor2-88g.1931) to roll it into the apps.
 
 #### Use Case:
@@ -238,12 +238,17 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 
 #### Acceptance Criteria:
 - **Scenario:** Behind the Cockpit
-- **Given:** the Cockpit's /builds keeps a build of this app newer than the one installed
+- **Given:** the Cockpit's /builds keeps a build of this app from main, newer than the one installed
 - **When:** I open Settings › Updates
 - **Then:** it says how many newer builds are on the Cockpit (kept builds, one a day for a week, not commits), offers Install for the newest and for each newer build, and lists under each the stories it added
 
+- **Scenario:** A branch build is not listed
+- **Given:** the Cockpit keeps a lane's branch build of this app (uploaded from a commit not on main, named `-branch`) with a higher build number than the one installed
+- **When:** I open Settings › Updates
+- **Then:** that build is neither counted nor listed, and has no Install
+
 - **Scenario:** Up to date
-- **Given:** the newest build on the Cockpit is this build's commit
+- **Given:** the newest main build on the Cockpit is this build's commit
 - **When:** I open Settings › Updates
 - **Then:** it says "Up to date"
 
@@ -293,7 +298,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 103:
 
 - **Summary:** A newer build on the Cockpit offers itself, without opening Settings
-- **Status:** implemented in the "Story 103" commit (the `.bugKitUpdates` banner on the root view) with BugKit's automatic check (bug-kit stories 036, 037), pinned by the "BugKit 0.4.13" commit; verified by the simulator build (generic iOS Simulator, BUILD SUCCEEDED); the banner on the phone a device check, pending; the simulator checks only a `SWING_COCKPIT_URL` stand-in (scenario "No live banner in a simulator run"), added in review, its build pending
+- **Status:** implemented in the "Story 103" commit (the `.bugKitUpdates` banner on the root view) with BugKit's automatic check (bug-kit stories 036, 037), pinned by the "BugKit 0.4.13" commit; verified by the simulator build (generic iOS Simulator, BUILD SUCCEEDED); the banner on the phone a device check, pending; the simulator checks only a `SWING_COCKPIT_URL` stand-in (scenario "No live banner in a simulator run"), added in review, its build pending; changed in the "BugKit 0.4.15" commit: the banner offers only main's builds, ordered by build number, so a lane's branch build on the Cockpit is never offered (bug-kit bug-e2b; scenarios "A newer build is offered" and "A branch build is not offered"), here a version bump whose simulator build and phone check are pending
 - **Why:** Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one, I can install over the web". Updates (story 095) only ran when Settings › Updates was opened.
 
 #### Use Case:
@@ -303,9 +308,14 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 
 #### Acceptance Criteria:
 - **Scenario:** A newer build is offered
-- **Given:** the Cockpit lists an Exercise Analyzer build with a higher build number than the running one
+- **Given:** the Cockpit lists an Exercise Analyzer build from main with a higher build number than the running one
 - **When:** the app launches or comes back to the foreground (at most every 30 minutes)
 - **Then:** a small banner says "Build N is ready" with What's new, Install (iOS asks, then installs over the web) and a close button
+
+- **Scenario:** A branch build is not offered
+- **Given:** the Cockpit's only build with a higher build number than the running one is a lane's branch build (uploaded from a commit not on main, named `-branch`)
+- **When:** the app launches or comes back to the foreground
+- **Then:** no banner shows for it
 
 - **Scenario:** Closed for that build only
 - **Given:** I closed the banner for build N
