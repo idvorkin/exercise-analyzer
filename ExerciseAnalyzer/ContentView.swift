@@ -107,6 +107,16 @@ struct ContentView: View {
     }
   }
 
+  /// Story 103's Cockpit: the test stand-in, else the Info.plist's; on the simulator the stand-in only.
+  private static var bannerCockpit: URL? {
+    #if targetEnvironment(simulator)
+      return SettingsView.updatesStandIn
+    #else
+      return SettingsView.updatesStandIn
+        ?? BugKitUpdates.cockpitURL(infoDictionary: Bundle.main.infoDictionary ?? [:])
+    #endif
+  }
+
   /// The log at the root, a workout's page and the player pushed over it (story 058; Igor, 2026-09-22: "build
   /// the flow for B"). The app-wide dialogs, pickers and hooks hang here, so they work on every screen.
   private var mainBody: some View {
@@ -116,6 +126,10 @@ struct ContentView: View {
       // A shake, ⌘I or the menu's "Report a problem" opens BugKit's sheet over whatever is up (#41). A shake mid-run
       // is the phone being carried, not a report (story 037), so shakes follow the run. The report names its screen.
       .bugReporting(session.bugReporter)
+      // Story 103: a newer build on the Cockpit offers itself in a small banner (at most every 30 minutes). The same
+      // Cockpit as Settings' Updates, except that the simulator checks only a stand-in, so no live build's banner
+      // covers a UI test or a screenshot.
+      .bugKitUpdates(cockpit: Self.bannerCockpit, logger: session.bugLogger)
       .onChange(of: session.instrumentedRun == nil, initial: true) { _, idle in session.bugReporter.shakeEnabled = idle
       }
       .onChange(of: path, initial: true) { _, path in
