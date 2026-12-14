@@ -116,6 +116,12 @@ struct ContentView: View {
       // A shake, ⌘I or the menu's "Report a problem" opens BugKit's sheet over whatever is up (#41). A shake mid-run
       // is the phone being carried, not a report (story 037), so shakes follow the run. The report names its screen.
       .bugReporting(session.bugReporter)
+      // Story 103: a newer build on the Cockpit offers itself in a small banner (at most every 30 minutes). The same
+      // Cockpit as Settings' Updates: the test stand-in, else BugKitCockpitURL from the Info.plist.
+      .bugKitUpdates(
+        cockpit: SettingsView.updatesStandIn
+          ?? BugKitUpdates.cockpitURL(infoDictionary: Bundle.main.infoDictionary ?? [:]),
+        logger: session.bugLogger)
       .onChange(of: session.instrumentedRun == nil, initial: true) { _, idle in session.bugReporter.shakeEnabled = idle
       }
       .onChange(of: path, initial: true) { _, path in

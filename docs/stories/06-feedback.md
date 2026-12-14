@@ -284,3 +284,29 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Then:** the count, the recording and the screen behave as without tracing; no error shows and nothing is filed
 
 - **Notes:** The windows are BugKitTracing's `FrameSampler` with a window of their own and no 16.7 ms budget (bug-kit story 075). Nothing about the lifter, the clip or the count goes out: only times, counts and the stage name. The setting's label and its off rule match Grabber's Settings › Tracing.
+
+### User Story 103:
+
+- **Summary:** A newer build on the Cockpit offers itself, without opening Settings
+- **Status:** implemented on this branch with BugKit's automatic check (bug-kit stories 036, 037); verification pending the BugKit bump in this PR (host `just test`, the simulator build), the banner on the phone a device check
+- **Why:** Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one, I can install over the web". Updates (story 095) only ran when Settings › Updates was opened.
+
+#### Use Case:
+- **As someone** who installs Exercise Analyzer over the air from the Cockpit
+- **I want** the app to tell me a newer build is there and install it in one tap
+- **so that** I train on the newest build without remembering to look
+
+#### Acceptance Criteria:
+- **Scenario:** A newer build is offered
+- **Given:** the Cockpit lists an Exercise Analyzer build with a higher build number than the running one
+- **When:** the app launches or comes back to the foreground (at most every 30 minutes)
+- **Then:** a small banner says "Build N is ready" with What's new, Install (iOS asks, then installs over the web) and a close button
+
+- **Scenario:** Closed for that build only
+- **Given:** I closed the banner for build N
+- **When:** the app checks again or relaunches
+- **Then:** no banner for build N; a later build shows it again
+
+- **Scenario:** Offline
+- **Given:** the Cockpit can't be reached
+- **Then:** nothing shows; the session log has the check's failure with the reason and the address
