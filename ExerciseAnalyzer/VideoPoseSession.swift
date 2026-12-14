@@ -1395,7 +1395,11 @@ final class VideoPoseSession: NSObject {
       try recents.save(
         id: id, source: source, recordedAt: clip?.recordedAt ?? Date(), duration: duration,
         pipeline: pipeline, clipURL: clipURL, thumbnail: setThumbnail(pipeline, id: id),
-        originalName: clip?.trimmedURL == nil ? clip?.url.lastPathComponent : nil, models: models.names,
+        originalName: clip?.trimmedURL != nil
+          ? nil
+          : operation.origin.isRecording
+            ? RecentSave.recordingName(id: id, clipFile: clipURL) : clip?.url.lastPathComponent,
+        models: models.names,
         clipStartedAt: clip?.startedAt, photosCopy: photosCopy, recordedHere: operation.origin.isRecording)
       clip?.entryID = id
       loadHeartRate()  // the set has a folder now, so a series read before the save can be kept

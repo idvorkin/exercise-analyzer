@@ -54,8 +54,14 @@ public struct RecentSave: Sendable {
   ) -> RecentSave {
     RecentSave(
       id: id, source: .file(name: "clip." + clipFile.pathExtension), recordedAt: recordedAt, duration: duration,
-      pipeline: live, originalName: clipFile.lastPathComponent, models: StoredSetPlan.liveTrackModels,
+      pipeline: live, originalName: recordingName(id: id, clipFile: clipFile), models: StoredSetPlan.liveTrackModels,
       clipStartedAt: clipStartedAt, recordedHere: true)
+  }
+
+  /// A camera recording's `originalName`: the set's id, never the recorder's file name, which every recording
+  /// shares (`segment-1.mov`, story 104), so two recordings of the same length are never "the same clip".
+  public static func recordingName(id: String, clipFile: URL) -> String {
+    clipFile.pathExtension.isEmpty ? id : "\(id).\(clipFile.pathExtension)"
   }
 
   /// The row after this save. `old` is the row it replaces (same id, or the same clip opened again), nil for a new

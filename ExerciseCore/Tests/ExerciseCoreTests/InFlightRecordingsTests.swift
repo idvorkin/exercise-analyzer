@@ -129,6 +129,26 @@ final class InFlightRecordingsTests: XCTestCase {
     XCTAssertFalse(KeptSegments.holdsSegments(documents: documents, id: "OTHER"))
   }
 
+  func testTwoRecordingsOfTheSameLengthStayTwoSets() throws {
+    // Every recording's first segment is segment-1.mov in its own folder; equal lengths must not make them one clip.
+    let root = try documents().appendingPathComponent("recents", isDirectory: true)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    var index = RecentsIndex(entries: [])
+    for id in ["SET-A", "SET-B"] {
+      let save = RecentSave.recording(
+        id: id, clipFile: URL(fileURLWithPath: "/docs/recordings-in-flight/\(id)/segment-1.mov"),
+        recordedAt: Date(timeIntervalSince1970: 0), duration: 30, live: AnalysisPipeline(exercise: .kettlebellSwing),
+        clipStartedAt: nil)
+      XCTAssertEqual(save.originalName, "\(id).mov")
+      index = try RecentsSave.save(
+        root: root, index: index, id: id, source: save.source, originalName: save.originalName,
+        duration: save.duration,
+        makeEntry: { save.row(over: $0, analyzedAt: Date(timeIntervalSince1970: 1), newClip: true) },
+        writeFiles: { _ in })
+    }
+    XCTAssertEqual(Set(index.entries.map(\.id)), ["SET-A", "SET-B"])
+  }
+
   // MARK: - the "Recovered" mark
 
   private func recovered() -> RecentSave {
