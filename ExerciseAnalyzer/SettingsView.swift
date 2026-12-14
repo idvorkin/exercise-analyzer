@@ -63,7 +63,13 @@ struct SettingsView: View {
                 .font(.subheadline).foregroundStyle(.secondary)
                 .accessibilityIdentifier("larryStatus")
               if sender.enabled, let problem = sender.status.problem {
-                Text(problem).font(.footnote).foregroundStyle(.orange).textSelection(.enabled)
+                // A miss or a refusal, copyable whole (ea-57u). Not auto-filed: the gym being offline is expected.
+                BugProblemView(
+                  problem: BugProblem(
+                    message: problem, context: "Settings.sendToLarry",
+                    build: BugAppInfo.fromMainBundle(device: "").buildLine,
+                    extra: ["waiting": .int(sender.waiting)], autoFile: false),
+                  logger: session.bugLogger)
               }
             }
           }

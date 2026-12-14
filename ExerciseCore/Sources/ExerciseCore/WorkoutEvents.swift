@@ -416,8 +416,13 @@ public enum WorkoutEventWire {
     }
     if status == 404 || status == 405 { return .retry(reason: "\(notYet) (HTTP \(status))") }
     if status == 409, let other = json?["workout_id"] as? String, !other.isEmpty { return .conflict(workoutID: other) }
-    let reason = (json?["reason"] as? String) ?? (json?["error"] as? String) ?? "HTTP \(status)"
-    if (400..<500).contains(status) { return .refused(status: status, reason: reason) }
-    return .retry(reason: reason)
+    let said = (json?["reason"] as? String) ?? (json?["error"] as? String)
+    if malformed.contains(status) { return .refused(status: status, reason: said ?? "HTTP \(status)") }
+    // Everything else waits (ea-57u): a 401/403 before the phone is let in, a 408 or 429, a 5xx, a 2xx without ok.
+    return .retry(reason: said.map { "\($0) (HTTP \(status))" } ?? "HTTP \(status)")
   }
+
+  /// The answers that say the event itself is wrong, so sending it again cannot help: the only ones that drop it
+  /// (with a 409 that names no other workout). Any other answer keeps it waiting (ea-57u, review 2026-12-14).
+  public static let malformed: Set<Int> = [400, 409, 413, 415, 422]
 }
