@@ -1,4 +1,0 @@
-module BugKit {
-header "BugKit-Swift.h"
-export *
-}
