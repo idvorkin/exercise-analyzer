@@ -288,7 +288,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 103:
 
 - **Summary:** A newer build on the Cockpit offers itself, without opening Settings
-- **Status:** implemented on this branch with BugKit's automatic check (bug-kit stories 036, 037); verification pending the BugKit bump in this PR (host `just test`, the simulator build), the banner on the phone a device check
+- **Status:** implemented on this branch with BugKit's automatic check (bug-kit stories 036, 037); BugKit 0.4.13; verified by the simulator build (generic iOS Simulator, BUILD SUCCEEDED); the banner on the phone a device check, pending
 - **Why:** Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one, I can install over the web". Updates (story 095) only ran when Settings › Updates was opened.
 
 #### Use Case:
