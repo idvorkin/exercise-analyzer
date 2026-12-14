@@ -68,6 +68,45 @@ public enum InFlightRecordings {
     url.resolvingSymlinksInPath().path.hasPrefix(root(documents: documents).resolvingSymlinksInPath().path + "/")
   }
 
+  /// ea-35g: what a launch makes of a cut-off recording's segments, given which of them play. A kill before a
+  /// segment's first fragment leaves a file with bytes and no playable frame; such a segment is never the clip.
+  public enum RecoveryPlan: Equatable, Sendable {
+    /// No segment plays: no set is made and nothing is deleted.
+    case unplayable
+    /// One segment plays: the set is saved from it.
+    case single(URL)
+    /// These segments play, in order: joined into the set's clip.
+    case join([URL])
+
+    /// The clip when a join fails: the last segment that plays.
+    public var fallback: URL? {
+      switch self {
+      case .unplayable: nil
+      case .single(let url): url
+      case .join(let urls): urls.last
+      }
+    }
+
+    /// True when a clip made by this plan holds every one of `segments` (so the folder's segments are safe in it).
+    public func coversAll(of segments: [URL]) -> Bool {
+      switch self {
+      case .unplayable: false
+      case .single(let url): segments == [url]
+      case .join(let urls): urls == segments
+      }
+    }
+  }
+
+  /// The segments that play, in recording order, as a plan.
+  public static func recoveryPlan(segments: [URL], playable: Set<URL>) -> RecoveryPlan {
+    let playing = segments.filter(playable.contains)
+    switch playing.count {
+    case 0: return .unplayable
+    case 1: return .single(playing[0])
+    default: return .join(playing)
+    }
+  }
+
   private static let deletedSuffix = ".deleted"
 
   /// ea-nvv: `Documents/recordings-in-flight/<set id>.deleted/`, the name a deleted set's folder takes before the

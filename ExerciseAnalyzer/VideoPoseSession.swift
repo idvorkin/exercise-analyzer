@@ -1351,17 +1351,33 @@ final class VideoPoseSession: NSObject {
         log.event("error", ["where": "recording_in_flight_archive", "id": id, "message": "\(error)"])
       }
     }
+    var unplayable: [InFlightRecordings.Orphan] = []
     for orphan in scan.adopt {
-      var clip = orphan.segments[orphan.segments.count - 1]
+      // ea-35g: only segments that play make the clip; a kill before a segment's first fragment leaves bytes and
+      // no frame, and such a file is never the recovered set.
+      var playable = Set<URL>()
+      for segment in orphan.segments where await Self.plays(segment) { playable.insert(segment) }
+      let plan = InFlightRecordings.recoveryPlan(segments: orphan.segments, playable: playable)
+      var clip: URL
       var joined = false
-      if orphan.segments.count == 1 {
-        clip = orphan.segments[0]
-      } else {
+      switch plan {
+      case .unplayable:
+        unplayable.append(orphan)
+        continue
+      case .single(let url):
+        clip = url
+      case .join(let urls):
+        clip = plan.fallback ?? urls[urls.count - 1]
         do {
-          clip =
-            await VideoFile.sameDisplaySize(orphan.segments)
-            ? try await VideoFile.join(orphan.segments) : try await VideoFile.stitch(orphan.segments)
-          joined = true
+          let made =
+            await VideoFile.sameDisplaySize(urls) ? try await VideoFile.join(urls) : try await VideoFile.stitch(urls)
+          if await Self.plays(made) {
+            clip = made
+            joined = true
+          } else {
+            try? FileManager.default.removeItem(at: made)
+            throw RecoveredJoinUnplayable()
+          }
         } catch {
           log.event("error", ["where": "recovered_stitch", "id": orphan.id, "message": "\(error)"])
           // A recovery that failed before already kept a complete copy; copying again would only fill the phone.
@@ -1370,6 +1386,15 @@ final class VideoPoseSession: NSObject {
             keepSegments(orphan.segments, of: orphan.id, joinError: error)
           }
         }
+      }
+      if playable.count < orphan.segments.count {
+        log.event(
+          "recording_segments_unplayable",
+          [
+            "id": orphan.id, "segments": orphan.segments.count, "playable": playable.count,
+            "unplayable": orphan.segments.filter { !playable.contains($0) }.map(\.lastPathComponent).joined(
+              separator: ","),
+          ])
       }
       let duration = (try? await AVURLAsset(url: clip).load(.duration).seconds) ?? 0
       let recordedAt =
@@ -1383,10 +1408,18 @@ final class VideoPoseSession: NSObject {
         try recents.save(save, pipeline: live, clipURL: clip, thumbnail: nil)
         // The set holds its own copy now: the recording's folder and a joined scratch file can go, but only once
         // every segment is safe elsewhere (ea-w1p); otherwise the folder holds the only copies and keeps its mark.
+        // A clip that left out a segment that does not play holds only part of the recording (ea-35g): the folder
+        // stays, marked, like one whose segments could not be kept.
         let safe = InFlightRecordings.segmentsSafe(
-          count: orphan.segments.count, joined: joined,
+          count: orphan.segments.count, joined: joined && plan.coversAll(of: orphan.segments),
           keptComplete: KeptSegments.holdsSegments(documents: documents, id: orphan.id))
-        if safe { try? FileManager.default.removeItem(at: orphan.folder) }
+        if safe {
+          try? FileManager.default.removeItem(at: orphan.folder)
+        } else if !InFlightRecordings.holdsOnlyCopies(orphan.folder) {
+          // A folder from an older build is unmarked: marked now, or a launch would clear it once the set is saved.
+          FileManager.default.createFile(
+            atPath: InFlightRecordings.keepFailedMarker(in: orphan.folder).path, contents: Data())
+        }
         if joined { try? FileManager.default.removeItem(at: clip) }
         log.event(
           "recording_recovered",
@@ -1395,6 +1428,52 @@ final class VideoPoseSession: NSObject {
         log.event("error", ["where": "recording_recovered", "id": orphan.id, "message": "\(error)"])
       }
     }
+    for orphan in unplayable { reportUnplayable(orphan) }
+  }
+
+  /// ea-35g: a file plays when it has a video track and a length; a segment killed before its first fragment does
+  /// not.
+  private static func plays(_ url: URL) async -> Bool {
+    let asset = AVURLAsset(url: url)
+    guard let (isPlayable, duration) = try? await asset.load(.isPlayable, .duration),
+      let tracks = try? await asset.loadTracks(withMediaType: .video)
+    else { return false }
+    return isPlayable && !tracks.isEmpty && duration.seconds.isFinite && duration.seconds > 0
+  }
+
+  private struct RecoveredJoinUnplayable: Error, CustomStringConvertible {
+    var description: String { "the joined clip does not play" }
+  }
+
+  /// Recordings whose "could not be played" problem was already shown, so it is not shown at every launch.
+  private static let unplayableShownKey = "recoveryUnplayableShown"
+
+  /// ea-35g: a cut-off recording none of whose segments plays makes no set and loses nothing: its folder stays, the
+  /// next launch tries again, the session log says so every launch, and a problem the lifter can copy says where
+  /// the segments are, once per recording.
+  private func reportUnplayable(_ orphan: InFlightRecordings.Orphan) {
+    let place = "recordings-in-flight/\(orphan.id)"
+    var shown = UserDefaults.standard.stringArray(forKey: Self.unplayableShownKey) ?? []
+    let showNow = !shown.contains(orphan.id) && recordingProblem == nil
+    log.event(
+      "error",
+      [
+        "where": "recording_unplayable", "id": orphan.id, "segments": orphan.segments.count, "folder": place,
+        "problem_shown": showNow,
+      ])
+    guard showNow else { return }
+    shown.append(orphan.id)
+    UserDefaults.standard.set(shown, forKey: Self.unplayableShownKey)
+    recordingProblem = BugProblem(
+      message:
+        "A recording cut off before it was saved could not be played, so it did not come back as a set. Its "
+        + "\(orphan.segments.count) segment file\(orphan.segments.count == 1 ? " stays" : "s stay") on the phone in "
+        + "\(place), which the app does not delete.",
+      context: "Recording.recoverInterrupted", build: BugAppInfo.fromMainBundle(device: "").buildLine,
+      extra: [
+        "set_id": .string(orphan.id), "folder": .string(place), "segments": .int(orphan.segments.count),
+        "segment_files": .string(orphan.segments.map(\.lastPathComponent).joined(separator: ", ")),
+      ])
   }
 
   /// Writes the current clip and analysis into Recents (new entry, or updates the open one after a trim). True when
