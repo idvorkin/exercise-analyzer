@@ -34,12 +34,39 @@ public enum InFlightRecordings {
     FileManager.default.fileExists(atPath: keepFailedMarker(in: folder).path)
   }
 
-  /// The lifter deleted the set: its in-flight folder, to remove with it, so no launch brings the set back. A folder
-  /// holding the only copies of its segments is not removed but moved into `recordings-kept/<id>/`, where nothing
-  /// in the app deletes it and no launch adopts it.
-  public static func foldersToRemove(forDeleted id: String, documents: URL) -> [URL] {
+  /// ea-nvv: written into a recording's folder when its set is deleted, before the deletion is written to the list,
+  /// so a folder the deletion could not take away is never adopted: a launch clears it, or, when it holds the only
+  /// copies, moves it to the kept folder.
+  public static func deletedMarker(in folder: URL) -> URL {
+    folder.appendingPathComponent("deleted")
+  }
+
+  /// The lifter deleted the set: its in-flight folder leaves recovery now, before the deletion is written to the
+  /// list, so neither a kill after that write nor a failure here brings the set back (ea-nvv). The folder is marked
+  /// deleted first, then removed, or, when it holds the only copies of its segments, moved into
+  /// `recordings-kept/<id>/` where nothing in the app deletes it and no launch adopts it. Nil when it is done (or
+  /// there was no folder); otherwise what went wrong, with the folder left behind under its deleted mark for the
+  /// next launch.
+  @discardableResult
+  public static func retire(deleted id: String, documents: URL) -> String? {
+    let fm = FileManager.default
     let folder = folder(documents: documents, id: id)
-    guard holdsOnlyCopies(folder) else { return [folder] }
+    guard fm.fileExists(atPath: folder.path) else { return nil }
+    let marked = fm.createFile(atPath: deletedMarker(in: folder).path, contents: Data())
+    do {
+      if holdsOnlyCopies(folder) {
+        try archive(id: id, documents: documents)
+      } else {
+        try fm.removeItem(at: folder)
+      }
+      return nil
+    } catch {
+      return marked ? "\(error)" : "\(error); the deleted mark could not be written either"
+    }
+  }
+
+  /// Moves a deleted set's folder of only copies into `recordings-kept/<id>/in-flight/`.
+  public static func archive(id: String, documents: URL) throws {
     let fm = FileManager.default
     let kept = KeptSegments.folder(documents: documents, id: id)
     var dest = kept.appendingPathComponent("in-flight", isDirectory: true)
@@ -48,9 +75,8 @@ public enum InFlightRecordings {
       dest = kept.appendingPathComponent("in-flight-\(n)", isDirectory: true)
       n += 1
     }
-    try? fm.createDirectory(at: kept, withIntermediateDirectories: true)
-    try? fm.moveItem(at: folder, to: dest)
-    return []
+    try fm.createDirectory(at: kept, withIntermediateDirectories: true)
+    try fm.moveItem(at: folder(documents: documents, id: id), to: dest)
   }
 
   /// A recording whose set was never saved: its non-empty segments, in recording order.
@@ -60,13 +86,15 @@ public enum InFlightRecordings {
     public let segments: [URL]
   }
 
-  /// What a launch does: adopt the orphans, clear the rest.
+  /// What a launch does: adopt the orphans, clear the rest, and move to the kept folder the only copies of a
+  /// deleted set's segments that its deletion could not move (`archive`, by set id).
   public struct Scan: Equatable, Sendable {
     public var adopt: [Orphan]
     public var clear: [URL]
+    public var archive: [String] = []
   }
 
-  /// `saved`: the ids of the sets in Workouts now.
+  /// `saved`: the ids of the sets in Workouts now. A saved set wins over a deleted mark (a set brought back by sync).
   public static func scan(documents: URL, saved: Set<String>) -> Scan {
     let fm = FileManager.default
     let root = root(documents: documents)
@@ -77,6 +105,11 @@ public enum InFlightRecordings {
       let onlyCopies = holdsOnlyCopies(folder)
       guard !saved.contains(id) else {
         if !onlyCopies { scan.clear.append(folder) }
+        continue
+      }
+      // Its set was deleted and the deletion could not take the folder away (ea-nvv): never adopted.
+      if fm.fileExists(atPath: deletedMarker(in: folder).path) {
+        if onlyCopies { scan.archive.append(id) } else { scan.clear.append(folder) }
         continue
       }
       let numbered: [(n: Int, url: URL)] = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).compactMap {

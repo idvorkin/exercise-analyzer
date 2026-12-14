@@ -62,11 +62,20 @@ final class RecentsStore {
 
   func folder(for id: String) -> URL { root.appendingPathComponent(id, isDirectory: true) }
 
+  /// Each deleted set's recording folder that its deletion could not take away (story 104, ea-nvv), for the session
+  /// log: the set id and what went wrong. The folder stays under its deleted mark for the next launch.
+  @ObservationIgnored var onInFlightRetireFailed: ((_ id: String, _ message: String) -> Void)?
+
   /// Story 104: where the set's recording was written while it happened, beside the recents folder. A deleted set
-  /// takes it along, so a launch before it was cleared does not recover the set the lifter deleted; a folder that
-  /// holds the only copies of a failed join's segments moves to recordings-kept instead.
-  func inFlightFolder(for id: String) -> [URL] {
-    InFlightRecordings.foldersToRemove(forDeleted: id, documents: root.deletingLastPathComponent())
+  /// takes it out of recovery before the deletion is written to the index (ea-nvv), so neither a kill after that
+  /// write nor a failed move brings back the set the lifter deleted; a folder that holds the only copies of a failed
+  /// join's segments moves to recordings-kept instead.
+  private func retireInFlight(_ ids: [String]) {
+    for id in ids {
+      if let failure = InFlightRecordings.retire(deleted: id, documents: root.deletingLastPathComponent()) {
+        onInFlightRetireFailed?(id, failure)
+      }
+    }
   }
 
   func entry(id: String) -> RecentEntry? { entries.first { $0.id == id } }
@@ -265,7 +274,8 @@ final class RecentsStore {
       onRemoved?([gone])
     }
     entries.removeAll { $0.id == id }
-    commit("delete", removing: [folder(for: id)] + inFlightFolder(for: id))
+    retireInFlight([id])
+    commit("delete", removing: [folder(for: id)])
   }
 
   /// Rows other devices put in the iCloud container and the sets deleted there (story 070, steps 2 and 4), as
@@ -280,7 +290,8 @@ final class RecentsStore {
     if !goneRows.isEmpty { onRemoved?(goneRows) }
     for id in result.removedIDs { removedIDs.insert(id) }
     entries = index.entries
-    commit("sync_merge", removing: result.removedIDs.flatMap { [folder(for: $0)] + inFlightFolder(for: $0) })
+    retireInFlight(result.removedIDs)
+    commit("sync_merge", removing: result.removedIDs.map { folder(for: $0) })
     return result
   }
 
