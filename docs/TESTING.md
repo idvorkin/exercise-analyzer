@@ -7,7 +7,7 @@ camera, a display, or a wrist goes higher.
 
 | Rung | What runs | Command | Time | Answers |
 |---|---|---|---|---|
-| 0 Lint | SwiftLint over the tree (`.swiftlint.yml`: smells, `force_unwrapping` on; layout and size rules off), swift-format's lint over the Swift files the branch touched (`.swift-format`: 2 spaces, 120 columns) | `just lint`, `just format` to fix layout | ~10 s | a new `!`, a `try!`, a duplicate import, an unattached doc comment; the gate's lint step runs it on every PR. SwiftLint prints no warnings since 2026-10-17 (the baseline was fixed), so any warning is new; the whole-tree reformat is its own future commit |
+| 0 Lint | SwiftLint over the tree (`.swiftlint.yml`: smells, `force_unwrapping` on; layout and size rules off), swift-format's lint over the Swift files the branch touched (`.swift-format`: 2 spaces, 120 columns), `scripts/check-no-udids.sh` over the tracked files ([phone ids](#rung-3-phone)) | `just lint`, `just format` to fix layout | ~10 s | a new `!`, a `try!`, a duplicate import, an unattached doc comment, a committed device UDID; the gate's lint step runs it on every PR. SwiftLint prints no warnings since 2026-10-17 (the baseline was fixed), so any warning is new; the whole-tree reformat is its own future commit |
 | 1 Host | Shell self-tests and `ExerciseCore` XCTest against stored pose tracks | `just test` | ~1 s | release scripts, detection, rep counts, phases, checkpoints, quality, crops, frame status, message types |
 | 1.5 Mac model | `posetrack`: the pose model plus the analyzers on a clip; `scripts/model-trials/` for candidate models | `just analyze clip.mov`, `scripts/model-trials/*.py` | ~clip length ÷ 4 | what the phone would count for any clip on the Mac (AirDropped or sample); makes fixtures without the phone; whether a new model (a bell detector) works at all |
 | 2 Simulator | the app, driven by env hooks, judged from its log | `just test-sim` | 5–8 min | loading, offline pose pass, analysis in the app, trim (`AVAssetExportSession`), player start, Recents |
@@ -340,6 +340,13 @@ A bare `tap()` landed once in three runs on the inline menu. These runs preceded
 `just run-device` builds with automatic signing (the sandbox must be off for provisioning), installs with
 `devicectl`, and launches (fails harmlessly if the phone is locked). Then a person uses the app, and
 `just pull-logs` brings back the logs and bug reports.
+
+The phone recipes (`build-device`, `run-device`, `trace-device`, `pull-tracks`) find the phone by its hardware UDID:
+`DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (this checkout's, else the main checkout's, so a
+treehouse slot needs no copy). `xcrun devicectl list devices` shows the id. Without either, a recipe stops before
+building and says how to name the phone. The repo is public, so the id is never committed (Igor, 2026-12-14): `just
+lint` fails a branch that commits a device UDID (8 hex digits, a dash, 16 hex digits). The id was in the committed
+`scripts/phone-udid` until then. Old commits keep it, because the history is not rewritten.
 
 For publishing and installing over the air, see [story 089](stories/06-feedback.md#user-story-089).
 

@@ -4,8 +4,10 @@
 # Context Grabber's. scripts/own-sim.sh makes them once and holds them for a check.
 sim := env("SIM", "exercise-analyzer-iphone")
 watch_sim := env("WATCH_SIM", "exercise-analyzer-watch")
-# The phone's UDID lives in scripts/phone-udid, read by the scripts too; DEVICE=<udid> overrides it.
-device := env("DEVICE", `cat scripts/phone-udid`)
+# The phone's hardware UDID is DEVICE=<udid>, else the untracked scripts/phone-udid.local (the repo is public, so it is
+# never committed; `just lint` fails a branch that commits one). scripts/phone-udid.sh reads it for the recipes and the
+# scripts; a phone recipe without it stops at `_phone` with how to name the phone.
+device := `scripts/phone-udid.sh 2>/dev/null || true`
 bundle := "com.idvorkin.exerciseanalyzer"
 sim_app := "Build/Build/Products/Debug-iphonesimulator/ExerciseAnalyzer.app"
 device_app := "Build/Build/Products/Debug-iphoneos/ExerciseAnalyzer.app"
@@ -43,6 +45,7 @@ lint:
     #!/usr/bin/env bash
     set -uo pipefail
     swiftlint lint --quiet; rc=$?
+    scripts/check-no-udids.sh || rc=1
     base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
     changed=$(git diff --name-only --diff-filter=ACMR "$base" -- '*.swift'; git ls-files --others --exclude-standard -- '*.swift')
     if [ -n "$changed" ]; then echo "$changed" | xargs xcrun swift-format lint --strict || rc=1; fi
@@ -127,7 +130,11 @@ run-sim video="": build-sim
         SIMCTL_CHILD_SWING_VIDEO="{{video}}" xcrun simctl launch "$SIM_UDID" {{bundle}}; } && \
       read -rp "Press Enter to shut the simulator down. "'
 
-build-device:
+# Stops a phone recipe with how to name the phone when it has no id.
+_phone:
+    @scripts/phone-udid.sh >/dev/null
+
+build-device: _phone
     #!/usr/bin/env bash
     # The check on the raw log is what stops run-device from installing the previous bundle on a failed build (#43).
     # The build runs through bug-kit's signing guard (bug-kit #53, docs/ops/signing.md): a provisioning build while
@@ -202,7 +209,7 @@ symbolicate file:
 # (reopen the set) inside the window. Open the .trace in Instruments, or `xcrun xctrace export --input <trace>
 # --toc` to list its tables.
 # Instruments from the command line: attach to the running app on the phone for `seconds`, .trace under ~/tmp/agent/traces/.
-trace-device template="Allocations" seconds="90":
+trace-device template="Allocations" seconds="90": _phone
     mkdir -p ~/tmp/agent/traces
     xcrun xctrace record --template "{{template}}" --device {{device}} --attach ExerciseAnalyzer \
       --time-limit {{seconds}}s --output ~/tmp/agent/traces/$(date +%Y%m%d-%H%M%S)-{{template}}.trace
@@ -241,7 +248,7 @@ analyze clip *args:
     ExerciseCore/.build/release/posetrack "{{clip}}" --model ExerciseAnalyzer/yolo26n-pose.mlpackage {{args}}
 
 # Archive every pose track on the phone as a compact fixture (Fixtures/tracks/), see docs/TESTING.md.
-pull-tracks:
+pull-tracks: _phone
     scripts/pull-tracks.sh {{device}}
 
 # Cross-check that the bug-kit listener is keeping up: reports on any paired iPhone or iPad with no issue yet, through

@@ -119,6 +119,9 @@ carry only what was decided.
   zoom by resizing the layer frame. Trim is passthrough from the previous keyframe's *decode* time; a time-ranged
   `AVAssetReader` emits empty sync-flagged placeholder samples to ignore.
 - **Audio session** stays `.ambient` + `.mixWithOthers`: the app never interrupts music.
+- **Device ids are never committed** (Igor, 2026-12-14): the repo is public. The phone's UDID is `DEVICE=<udid>` or
+  the gitignored `scripts/phone-udid.local`, and `just lint` fails a branch that commits a device UDID
+  ([TESTING.md](docs/TESTING.md#rung-3-phone)).
 - **Device tooling**: builds need the sandbox off and `-allowProvisioningUpdates -allowProvisioningDeviceRegistration`,
   never `-sdk` (breaks the watch target). "No provider was found" is noise. A locked phone fails launch, not install.
   `just build-device` runs xcodebuild through bug-kit's signing guard (bug-kit #53): a provisioning build while the
