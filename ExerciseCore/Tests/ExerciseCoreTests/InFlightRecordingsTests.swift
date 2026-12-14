@@ -309,4 +309,23 @@ final class InFlightRecordingsTests: XCTestCase {
     XCTAssertEqual(merged?.repCount, 12, "their newer row wins")
     XCTAssertEqual(merged?.recovered, true, "and the mark stays")
   }
+
+  /// ea-35g: a kill before a segment's first fragment leaves a file with bytes but no playable frame. The recovered
+  /// clip comes only from the segments that play, and the folder is left (it is not safe) when one was left out.
+  func testARecoveredClipComesOnlyFromSegmentsThatPlay() {
+    let s = (1...3).map { URL(fileURLWithPath: "/docs/recordings-in-flight/R/segment-\($0).mov") }
+    typealias Plan = InFlightRecordings.RecoveryPlan
+    XCTAssertEqual(InFlightRecordings.recoveryPlan(segments: s, playable: Set(s)), Plan.join(s))
+    XCTAssertEqual(InFlightRecordings.recoveryPlan(segments: s, playable: [s[0], s[1]]), Plan.join([s[0], s[1]]))
+    XCTAssertEqual(InFlightRecordings.recoveryPlan(segments: s, playable: [s[0]]), Plan.single(s[0]))
+    XCTAssertEqual(InFlightRecordings.recoveryPlan(segments: [s[0]], playable: [s[0]]), Plan.single(s[0]))
+    XCTAssertEqual(InFlightRecordings.recoveryPlan(segments: s, playable: []), Plan.unplayable)
+    // A failed join falls back to the last segment that plays, not the last one written.
+    XCTAssertEqual(Plan.join([s[0], s[1]]).fallback, s[1])
+    // Only a clip of every segment lets the folder go.
+    XCTAssertTrue(Plan.join(s).coversAll(of: s))
+    XCTAssertFalse(Plan.join([s[0], s[1]]).coversAll(of: s))
+    XCTAssertFalse(Plan.single(s[0]).coversAll(of: s))
+    XCTAssertTrue(Plan.single(s[0]).coversAll(of: [s[0]]))
+  }
 }
