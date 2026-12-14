@@ -34,12 +34,64 @@ public enum InFlightRecordings {
     FileManager.default.fileExists(atPath: keepFailedMarker(in: folder).path)
   }
 
-  /// The lifter deleted the set: its in-flight folder, to remove with it, so no launch brings the set back. A folder
-  /// holding the only copies of its segments is not removed but moved into `recordings-kept/<id>/`, where nothing
-  /// in the app deletes it and no launch adopts it.
-  public static func foldersToRemove(forDeleted id: String, documents: URL) -> [URL] {
-    let folder = folder(documents: documents, id: id)
-    guard holdsOnlyCopies(folder) else { return [folder] }
+  private static let deletedSuffix = ".deleted"
+
+  /// ea-nvv: `Documents/recordings-in-flight/<set id>.deleted/`, the name a deleted set's folder takes before the
+  /// deletion is written to the list. A rename needs no new space, so it holds on a full phone; a launch never adopts
+  /// a folder under it: it clears it, or, when it holds the only copies, moves it to the kept folder.
+  public static func deletedFolder(documents: URL, id: String) -> URL {
+    root(documents: documents).appendingPathComponent(id + deletedSuffix, isDirectory: true)
+  }
+
+  /// ea-nvv: written into a deleted set's folder when it could not be renamed `<id>.deleted`; a launch treats a folder
+  /// carrying it as it treats a renamed one while its set is not saved.
+  public static func deletedMarker(in folder: URL) -> URL {
+    folder.appendingPathComponent("deleted")
+  }
+
+  /// The lifter deleted the set: its in-flight folder leaves recovery now, before the deletion is written to the
+  /// list, so neither a kill after that write nor a failure here brings the set back (ea-nvv). The folder is renamed
+  /// `<id>.deleted` first (or, when the rename fails, marked with a `deleted` file), then removed, or, when it holds
+  /// the only copies of its segments, moved into `recordings-kept/<id>/` where nothing in the app deletes it and no
+  /// launch adopts it. Nil when it is done (or there was no folder); otherwise what went wrong, with the folder left
+  /// behind under its deleted name or mark for the next launch, or neither when the rename and the mark both failed.
+  @discardableResult
+  public static func retire(deleted id: String, documents: URL) -> String? {
+    let fm = FileManager.default
+    var folder = folder(documents: documents, id: id)
+    guard fm.fileExists(atPath: folder.path) else { return nil }
+    var unmarked: String?
+    do {
+      let renamed = deletedFolder(documents: documents, id: id)
+      try fm.moveItem(at: folder, to: renamed)
+      folder = renamed
+    } catch {
+      if !fm.createFile(atPath: deletedMarker(in: folder).path, contents: Data()) {
+        unmarked = "the folder could not be renamed (\(error)) nor marked deleted, so the next launch may adopt it"
+      }
+    }
+    do {
+      if holdsOnlyCopies(folder) {
+        try archive(folder, id: id, documents: documents)
+      } else {
+        try fm.removeItem(at: folder)
+      }
+      return nil
+    } catch {
+      return unmarked.map { "\(error); \($0)" } ?? "\(error)"
+    }
+  }
+
+  /// Moves a deleted set's folder of only copies (under its deleted name, or else its own) into
+  /// `recordings-kept/<id>/in-flight/`.
+  public static func archive(id: String, documents: URL) throws {
+    let renamed = deletedFolder(documents: documents, id: id)
+    let source =
+      FileManager.default.fileExists(atPath: renamed.path) ? renamed : folder(documents: documents, id: id)
+    try archive(source, id: id, documents: documents)
+  }
+
+  private static func archive(_ source: URL, id: String, documents: URL) throws {
     let fm = FileManager.default
     let kept = KeptSegments.folder(documents: documents, id: id)
     var dest = kept.appendingPathComponent("in-flight", isDirectory: true)
@@ -48,9 +100,8 @@ public enum InFlightRecordings {
       dest = kept.appendingPathComponent("in-flight-\(n)", isDirectory: true)
       n += 1
     }
-    try? fm.createDirectory(at: kept, withIntermediateDirectories: true)
-    try? fm.moveItem(at: folder, to: dest)
-    return []
+    try fm.createDirectory(at: kept, withIntermediateDirectories: true)
+    try fm.moveItem(at: source, to: dest)
   }
 
   /// A recording whose set was never saved: its non-empty segments, in recording order.
@@ -60,23 +111,32 @@ public enum InFlightRecordings {
     public let segments: [URL]
   }
 
-  /// What a launch does: adopt the orphans, clear the rest.
+  /// What a launch does: adopt the orphans, clear the rest, and move to the kept folder the only copies of a
+  /// deleted set's segments that its deletion could not move (`archive`, by set id).
   public struct Scan: Equatable, Sendable {
     public var adopt: [Orphan]
     public var clear: [URL]
+    public var archive: [String] = []
   }
 
-  /// `saved`: the ids of the sets in Workouts now.
+  /// `saved`: the ids of the sets in Workouts now. A saved set wins over a deleted mark (a set brought back by sync).
   public static func scan(documents: URL, saved: Set<String>) -> Scan {
     let fm = FileManager.default
     let root = root(documents: documents)
     var scan = Scan(adopt: [], clear: [])
-    let ids = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
-    for id in ids {
-      let folder = folder(documents: documents, id: id)
+    let names = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
+    for name in names {
+      let renamed = name.hasSuffix(deletedSuffix)
+      let id = renamed ? String(name.dropLast(deletedSuffix.count)) : name
+      let folder = root.appendingPathComponent(name, isDirectory: true)
       let onlyCopies = holdsOnlyCopies(folder)
       guard !saved.contains(id) else {
         if !onlyCopies { scan.clear.append(folder) }
+        continue
+      }
+      // Its set was deleted and the deletion could not take the folder away (ea-nvv): never adopted.
+      if renamed || fm.fileExists(atPath: deletedMarker(in: folder).path) {
+        if onlyCopies { scan.archive.append(id) } else { scan.clear.append(folder) }
         continue
       }
       let numbered: [(n: Int, url: URL)] = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).compactMap {

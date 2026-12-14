@@ -397,6 +397,10 @@ final class VideoPoseSession: NSObject {
     if let failure = recents.indexSaveFailure {
       log.event("error", ["where": "recents_index_save", "what": failure.what, "message": failure.message])
     }
+    // Story 104 (ea-nvv): a deleted set's recording folder its deletion could not take away; the next launch does.
+    recents.onInFlightRetireFailed = { [weak self] id, message in
+      self?.log.event("error", ["where": "recording_in_flight_retire", "id": id, "message": message])
+    }
     if let damage = WorkoutMirror.shared.indexDamage {
       log.event("error", ["where": "workouts_index", "message": "\(damage)"])
     }
@@ -1324,6 +1328,15 @@ final class VideoPoseSession: NSObject {
     }
     for folder in scan.clear { try? FileManager.default.removeItem(at: folder) }
     if !scan.clear.isEmpty { log.event("recordings_in_flight_cleared", ["count": scan.clear.count]) }
+    // A deleted set's only copies its deletion could not move to the kept folder (ea-nvv): tried again.
+    for id in scan.archive {
+      do {
+        try InFlightRecordings.archive(id: id, documents: documents)
+        log.event("recording_in_flight_archived", ["id": id])
+      } catch {
+        log.event("error", ["where": "recording_in_flight_archive", "id": id, "message": "\(error)"])
+      }
+    }
     for orphan in scan.adopt {
       var clip = orphan.segments[orphan.segments.count - 1]
       var joined = false

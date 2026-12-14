@@ -102,20 +102,99 @@ final class InFlightRecordingsTests: XCTestCase {
   func testADeletedSetTakesItsFolderButTheOnlyCopiesMoveToTheKeptFolder() throws {
     let documents = try documents()
     let plain = try recording("PLAIN", in: documents, sizes: [10])
-    XCTAssertEqual(
-      InFlightRecordings.foldersToRemove(forDeleted: "PLAIN", documents: documents).map(\.standardizedFileURL),
-      [plain.standardizedFileURL])
+    let other = try recording("OTHER", in: documents, sizes: [10])
+    XCTAssertNil(InFlightRecordings.retire(deleted: "PLAIN", documents: documents))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: plain.path))
+    XCTAssertNil(InFlightRecordings.retire(deleted: "NONE", documents: documents), "no folder: nothing to do")
 
     // Story 020's copy failed and the lifter deleted the set: nothing is removed, and no launch brings it back.
     let marked = try recording("MARKED", in: documents, sizes: [10, 10])
     try Data().write(to: marked.appendingPathComponent("keep-failed"))
-    XCTAssertEqual(InFlightRecordings.foldersToRemove(forDeleted: "MARKED", documents: documents), [])
+    XCTAssertNil(InFlightRecordings.retire(deleted: "MARKED", documents: documents))
     XCTAssertFalse(FileManager.default.fileExists(atPath: marked.path))
     let moved = KeptSegments.folder(documents: documents, id: "MARKED").appendingPathComponent("in-flight")
     for n in 1...2 {
       XCTAssertTrue(FileManager.default.fileExists(atPath: InFlightRecordings.segment(n, in: moved).path))
     }
-    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []).adopt.map(\.id), ["PLAIN"])
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []).adopt.map(\.folder), [other])
+  }
+
+  func testADeleteKilledAfterTheListWasWrittenDoesNotBringTheSetBack() throws {
+    // ea-nvv: the deletion's step before the list is written has run, and the app was killed before anything after.
+    let documents = try documents()
+    try recording("PLAIN", in: documents, sizes: [10, 10])
+    InFlightRecordings.retire(deleted: "PLAIN", documents: documents)
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []).adopt, [])
+  }
+
+  func testAFolderLeftUnderADeletedMarkIsClearedNotAdopted() throws {
+    // ea-nvv: the folder could not be removed after its deleted mark was written.
+    let documents = try documents()
+    let left = try recording("LEFT", in: documents, sizes: [10, 10])
+    try Data().write(to: InFlightRecordings.deletedMarker(in: left))
+    let scan = InFlightRecordings.scan(documents: documents, saved: [])
+    XCTAssertEqual(scan.adopt, [])
+    XCTAssertEqual(scan.clear.map(\.standardizedFileURL), [left.standardizedFileURL])
+    // A set brought back by sync since keeps its row's rule: saved wins.
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: ["LEFT"]).archive, [])
+  }
+
+  func testAFolderLeftUnderItsDeletedNameIsNeverAdopted() throws {
+    // ea-nvv: killed after the rename, before the removal or the move; nothing in the folder says deleted.
+    let documents = try documents()
+    let plain = InFlightRecordings.deletedFolder(documents: documents, id: "PLAIN")
+    let marked = InFlightRecordings.deletedFolder(documents: documents, id: "MARKED")
+    for folder in [plain, marked] {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try Data(repeating: 1, count: 10).write(to: InFlightRecordings.segment(1, in: folder))
+    }
+    try Data().write(to: InFlightRecordings.keepFailedMarker(in: marked))
+    let scan = InFlightRecordings.scan(documents: documents, saved: [])
+    XCTAssertEqual(scan.adopt, [])
+    XCTAssertEqual(scan.clear.map(\.standardizedFileURL), [plain.standardizedFileURL])
+    XCTAssertEqual(scan.archive, ["MARKED"])
+    try InFlightRecordings.archive(id: "MARKED", documents: documents)
+    let moved = KeptSegments.folder(documents: documents, id: "MARKED").appendingPathComponent("in-flight")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: InFlightRecordings.segment(1, in: moved).path))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: marked.path))
+  }
+
+  func testWhenTheRenameFailsTheDeletedMarkStandsInForIt() throws {
+    // ea-nvv: something already holds the deleted name, so the folder is marked in place instead.
+    let documents = try documents()
+    let folder = try recording("PLAIN", in: documents, sizes: [10])
+    try FileManager.default.createDirectory(
+      at: InFlightRecordings.deletedFolder(documents: documents, id: "PLAIN"), withIntermediateDirectories: true)
+    try Data().write(
+      to: InFlightRecordings.deletedFolder(documents: documents, id: "PLAIN").appendingPathComponent("segment-1.mov"))
+    XCTAssertNil(InFlightRecordings.retire(deleted: "PLAIN", documents: documents))
+    XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []).adopt, [])
+  }
+
+  func testAFailedArchiveMoveDoesNotBringTheSetBackNorLoseItsSegments() throws {
+    // ea-nvv: the phone refused the move to the kept folder (here a file stands where the folder must go).
+    let documents = try documents()
+    let marked = try recording("MARKED", in: documents, sizes: [10, 10])
+    try Data().write(to: marked.appendingPathComponent("keep-failed"))
+    let kept = documents.appendingPathComponent("recordings-kept")
+    try Data().write(to: kept)
+    XCTAssertNotNil(InFlightRecordings.retire(deleted: "MARKED", documents: documents), "the failure is reported")
+    XCTAssertFalse(FileManager.default.fileExists(atPath: marked.path), "renamed out of recovery")
+    let renamed = InFlightRecordings.deletedFolder(documents: documents, id: "MARKED")
+    let scan = InFlightRecordings.scan(documents: documents, saved: [])
+    XCTAssertEqual(scan.adopt, [], "a deleted set never comes back")
+    XCTAssertEqual(scan.clear, [], "the only copies are never cleared")
+    XCTAssertEqual(scan.archive, ["MARKED"], "the next launch tries the move again")
+    for n in 1...2 {
+      XCTAssertTrue(FileManager.default.fileExists(atPath: InFlightRecordings.segment(n, in: renamed).path))
+    }
+    // The phone has room again: the launch's retry moves them.
+    try FileManager.default.removeItem(at: kept)
+    try InFlightRecordings.archive(id: "MARKED", documents: documents)
+    let moved = KeptSegments.folder(documents: documents, id: "MARKED").appendingPathComponent("in-flight")
+    XCTAssertTrue(FileManager.default.fileExists(atPath: InFlightRecordings.segment(2, in: moved).path))
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []), .init(adopt: [], clear: []))
   }
 
   func testARecoveryThatKeptItsSegmentsBeforeIsSeen() throws {
