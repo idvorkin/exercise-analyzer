@@ -92,7 +92,9 @@ final class InFlightRecordingsTests: XCTestCase {
       XCTAssertTrue(InFlightRecordings.holdsOnlyCopies(folder))
     }
     let scan = InFlightRecordings.scan(documents: documents, saved: ["SAVED"])
-    XCTAssertEqual(scan.clear, [], "a marked folder is never cleared, saved or not")
+    XCTAssertEqual(
+      scan.clear.map(\.standardizedFileURL), [empty.standardizedFileURL],
+      "a marked folder with segments is never cleared, saved or not; one that holds nothing has nothing to protect")
     // Its set's save failed too: the next launch still tries to recover it.
     XCTAssertEqual(scan.adopt.map(\.id), ["CUT"])
     XCTAssertEqual(
@@ -206,6 +208,52 @@ final class InFlightRecordingsTests: XCTestCase {
       in: KeptSegments.folder(documents: documents, id: "CUT"))
     XCTAssertTrue(KeptSegments.holdsSegments(documents: documents, id: "CUT"))
     XCTAssertFalse(KeptSegments.holdsSegments(documents: documents, id: "OTHER"))
+  }
+
+  /// ea-w1p: a recording's folder is marked as holding the only copies from the moment it is made, so no mark has to
+  /// be written later on a full phone; it is released once its set is saved and its segments are safe elsewhere.
+  func testARecordingsFolderIsMarkedFromTheStartAndReleasedOnlyOnceSafe() throws {
+    let documents = try documents()
+    let folder = try InFlightRecordings.begin(id: "REC", documents: documents)
+    XCTAssertEqual(
+      folder.standardizedFileURL, InFlightRecordings.folder(documents: documents, id: "REC").standardizedFileURL)
+    XCTAssertTrue(InFlightRecordings.holdsOnlyCopies(folder))
+    try Data(repeating: 1, count: 10).write(to: InFlightRecordings.segment(1, in: folder))
+    try Data(repeating: 1, count: 10).write(to: InFlightRecordings.segment(2, in: folder))
+    // Saved, then killed before anything else: a launch never clears a marked folder.
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: ["REC"]).clear, [])
+    InFlightRecordings.release(folder)
+    XCTAssertFalse(InFlightRecordings.holdsOnlyCopies(folder))
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: ["REC"]).clear.count, 1)
+  }
+
+  func testARecordingKilledBeforeItsFirstFrameIsClearedThoughMarked() throws {
+    let documents = try documents()
+    let folder = try InFlightRecordings.begin(id: "KILLED", documents: documents)
+    try Data().write(to: InFlightRecordings.segment(1, in: folder))
+    let scan = InFlightRecordings.scan(documents: documents, saved: [])
+    XCTAssertEqual(scan.adopt, [])
+    XCTAssertEqual(scan.clear.map(\.standardizedFileURL), [folder.standardizedFileURL])
+  }
+
+  func testSegmentsAreSafeElsewhereOnlyWhenJoinedSingleOrCompletelyKept() {
+    XCTAssertTrue(InFlightRecordings.segmentsSafe(count: 1, joined: false, keptComplete: false))
+    XCTAssertTrue(InFlightRecordings.segmentsSafe(count: 3, joined: true, keptComplete: false))
+    XCTAssertTrue(InFlightRecordings.segmentsSafe(count: 3, joined: false, keptComplete: true))
+    XCTAssertFalse(InFlightRecordings.segmentsSafe(count: 3, joined: false, keptComplete: false))
+  }
+
+  /// ea-w1p: the player shows a failed join's last segment straight from the recording's folder; deleting the set
+  /// or the recording must leave that file to the folder's own rules.
+  func testAFileInARecordingsFolderIsKnownAsOne() throws {
+    let documents = try documents()
+    let folder = InFlightRecordings.folder(documents: documents, id: "REC")
+    XCTAssertTrue(InFlightRecordings.contains(InFlightRecordings.segment(3, in: folder), documents: documents))
+    XCTAssertFalse(
+      InFlightRecordings.contains(documents.appendingPathComponent("recents/REC/clip.mov"), documents: documents))
+    XCTAssertFalse(
+      InFlightRecordings.contains(
+        FileManager.default.temporaryDirectory.appendingPathComponent("swing-recording-1.mov"), documents: documents))
   }
 
   func testTwoRecordingsOfTheSameLengthStayTwoSets() throws {

@@ -1238,11 +1238,12 @@ final class VideoPoseSession: NSObject {
   /// session is doing by then: a watch Start for the next set, a Recents tap or a Cancel supersedes the
   /// recording's operation, and every later step of its trim and pass returns without saving. Stored under
   /// `StoredSetPlan.liveTrackModels`, so if the pass never lands, opening the set or the launch refresh sends it
-  /// back to its video; when the pass lands it updates this same entry.
+  /// back to its video; when the pass lands it updates this same entry. True when the set is saved.
+  @discardableResult
   private func keepRecording(
     id: String, clipURL: URL, live: AnalysisPipeline, recordedAt: Date, duration: Double, clipStartedAt: Date?,
     onScreen: Bool
-  ) {
+  ) -> Bool {
     do {
       try recents.save(
         .recording(
@@ -1252,16 +1253,30 @@ final class VideoPoseSession: NSObject {
       log.event(
         "recording_kept",
         ["id": id, "live_reps": live.reps.count, "clip": clipURL.lastPathComponent, "on_screen": onScreen])
+      return true
     } catch {
       log.event("error", ["where": "recording_kept", "id": id, "message": "\(error)"])
+      return false
     }
+  }
+
+  /// Story 104 (ea-w1p): the set is saved; when its segments are safe elsewhere (one segment, a joined clip, or a
+  /// complete kept copy) its recording's folder loses the mark it was made with, so a launch clears it. Otherwise the
+  /// folder keeps the mark and the app never deletes it. Nothing for a recording made in the temporary folder.
+  private func releaseInFlight(_ segments: [URL], of id: String, joined: Bool) {
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    guard let first = segments.first, InFlightRecordings.contains(first, documents: documents) else { return }
+    let safe = InFlightRecordings.segmentsSafe(
+      count: segments.count, joined: joined, keptComplete: KeptSegments.holdsSegments(documents: documents, id: id))
+    if safe { InFlightRecordings.release(first.deletingLastPathComponent()) }
   }
 
   /// Story 020 (ea-c0b): the segments of a paused or rotated set could not be joined. A copy of each is kept in
   /// Documents/recordings-kept/<id>/, which nothing in the app deletes; the set itself is still saved from the last
-  /// segment's scratch file, as before. Logged as `segments_kept` and shown as a copyable problem. When the copy
-  /// fails, a recording's in-flight folder is marked `keep-failed` (story 104) and the app never deletes it. True
-  /// when every segment was copied.
+  /// segment's scratch file, as before. Logged as `segments_kept` and shown as a copyable problem. A recording's
+  /// in-flight folder is marked `keep-failed` from the start (story 104, ea-w1p) and keeps the mark while the copy is
+  /// not complete, so the app never deletes it; a folder from an older build is marked here. True when every
+  /// segment was copied.
   @discardableResult
   private func keepSegments(_ segments: [URL], of id: String, joinError: Error) -> Bool {
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -1280,12 +1295,11 @@ final class VideoPoseSession: NSObject {
     } catch {
       fields["kept_error"] = "\(error)"
       let source = segments[0].deletingLastPathComponent()
-      let inFlight =
-        source.deletingLastPathComponent().standardizedFileURL.path
-        == InFlightRecordings.root(documents: documents).standardizedFileURL.path
-      if inFlight {
-        let marked = FileManager.default.createFile(
-          atPath: InFlightRecordings.keepFailedMarker(in: source).path, contents: Data())
+      if InFlightRecordings.contains(segments[0], documents: documents) {
+        let marked =
+          InFlightRecordings.holdsOnlyCopies(source)
+          || FileManager.default.createFile(
+            atPath: InFlightRecordings.keepFailedMarker(in: source).path, contents: Data())
         if !marked { fields["marker_error"] = true }
         fields["left_in"] = "recordings-in-flight/\(source.lastPathComponent)"
         message =
@@ -1340,7 +1354,6 @@ final class VideoPoseSession: NSObject {
     for orphan in scan.adopt {
       var clip = orphan.segments[orphan.segments.count - 1]
       var joined = false
-      var keptAll = !InFlightRecordings.holdsOnlyCopies(orphan.folder)
       if orphan.segments.count == 1 {
         clip = orphan.segments[0]
       } else {
@@ -1351,9 +1364,10 @@ final class VideoPoseSession: NSObject {
           joined = true
         } catch {
           log.event("error", ["where": "recovered_stitch", "id": orphan.id, "message": "\(error)"])
-          // A recovery that failed before already kept every segment; copying again would only fill the phone.
+          // A recovery that failed before already kept a complete copy; copying again would only fill the phone.
+          // A copy cut off part way is not one (ea-w1p): it is made again.
           if !KeptSegments.holdsSegments(documents: documents, id: orphan.id) {
-            keptAll = keepSegments(orphan.segments, of: orphan.id, joinError: error) && keptAll
+            keepSegments(orphan.segments, of: orphan.id, joinError: error)
           }
         }
       }
@@ -1367,9 +1381,12 @@ final class VideoPoseSession: NSObject {
       save.recovered = true
       do {
         try recents.save(save, pipeline: live, clipURL: clip, thumbnail: nil)
-        // The set holds its own copy now: the recording's folder and a joined scratch file can go, unless the
-        // folder holds the only copies of segments that could not be kept.
-        if keptAll { try? FileManager.default.removeItem(at: orphan.folder) }
+        // The set holds its own copy now: the recording's folder and a joined scratch file can go, but only once
+        // every segment is safe elsewhere (ea-w1p); otherwise the folder holds the only copies and keeps its mark.
+        let safe = InFlightRecordings.segmentsSafe(
+          count: orphan.segments.count, joined: joined,
+          keptComplete: KeptSegments.holdsSegments(documents: documents, id: orphan.id))
+        if safe { try? FileManager.default.removeItem(at: orphan.folder) }
         if joined { try? FileManager.default.removeItem(at: clip) }
         log.event(
           "recording_recovered",
@@ -1637,10 +1654,19 @@ final class VideoPoseSession: NSObject {
     pause()
     player.replaceCurrentItem(with: nil)
     if let id = clip.entryID { recents.remove(id: id) }
-    try? FileManager.default.removeItem(at: url)
-    if let trimmedURL = clip.trimmedURL { try? FileManager.default.removeItem(at: trimmedURL) }
+    removeScratch(url)
+    if let trimmedURL = clip.trimmedURL { removeScratch(trimmedURL) }
     log.event("recording_deleted", ["url": url.lastPathComponent])
     closeDeletedClip(status: "Recording deleted")
+  }
+
+  /// A recording's or a trim's scratch file the player no longer needs. A file inside a recording's in-flight folder
+  /// (a failed join's last segment, shown straight from there) is left to that folder's own rules (story 104,
+  /// ea-w1p): the set's delete removes the folder, or moves it to the kept folder while it holds the only copies.
+  private func removeScratch(_ url: URL) {
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    guard !InFlightRecordings.contains(url, documents: documents) else { return }
+    try? FileManager.default.removeItem(at: url)
   }
 
   /// Deletes a stored set (#111): its Workouts entry and its folder, the in-app video with it; a video in Photos
@@ -1723,8 +1749,8 @@ final class VideoPoseSession: NSObject {
       pause()
       player.replaceCurrentItem(with: nil)
       // The scratch copies of a recording or a trim; the set's own clip goes with its folder.
-      if case .recording = clip.origin { try? FileManager.default.removeItem(at: clip.url) }
-      if let trimmedURL = clip.trimmedURL { try? FileManager.default.removeItem(at: trimmedURL) }
+      if case .recording = clip.origin { removeScratch(clip.url) }
+      if let trimmedURL = clip.trimmedURL { removeScratch(trimmedURL) }
       closeDeletedClip(status: status)
     } else if clipOperations.current?.entryID == entry.id {
       // The set is still fetching; retain the visible clip and invalidate that pending open.
@@ -2603,9 +2629,9 @@ final class VideoPoseSession: NSObject {
   private func beginInFlight() {
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     let id = UUID().uuidString
-    let folder = InFlightRecordings.folder(documents: documents, id: id)
     do {
-      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      // Made marked as holding the only copies (ea-w1p): Done takes the mark away once the segments are safe.
+      let folder = try InFlightRecordings.begin(id: id, documents: documents)
       inFlight = (id, folder, 0)
     } catch {
       // Recorded into the temp folder as before: the set still saves at Done, it just cannot be recovered.
@@ -2999,6 +3025,7 @@ final class VideoPoseSession: NSObject {
     // Story 104: the set takes its in-flight folder's id, so once it is in Workouts the next launch clears the
     // folder instead of recovering it. The folder stays until then: the clip on screen plays from it.
     let setID = inFlight?.id ?? UUID().uuidString
+    let inFlightFolder = inFlight?.folder
     inFlight = nil
     let operation = beginOperation(entryID: setID, origin: .recording)
     pass.apply(.recordingStopped)
@@ -3035,6 +3062,7 @@ final class VideoPoseSession: NSObject {
       }
       guard !segments.isEmpty else {
         log.event("error", ["where": "recorder", "message": "finish returned no file"])
+        if let inFlightFolder { try? FileManager.default.removeItem(at: inFlightFolder) }
         guard isCurrent(operation) else { return }
         statusMessage = "Nothing recorded"
         passEvent(.abandoned("nothing recorded"))
@@ -3042,6 +3070,7 @@ final class VideoPoseSession: NSObject {
         return
       }
       var clipURL = segments[0]
+      var joined = false
       if segments.count > 1 {
         // Rotated mid-set (#22) or paused (#67): join the segments into one clip before trimming and analysis.
         let progress: (@Sendable (Double) -> Void)? = { progress in
@@ -3061,6 +3090,7 @@ final class VideoPoseSession: NSObject {
           } else {
             clipURL = try await VideoFile.stitch(segments, progress: progress)
           }
+          joined = true
           log.event(
             "stitch",
             [
@@ -3077,9 +3107,10 @@ final class VideoPoseSession: NSObject {
       // ponytail: a paused or rotated set has wall-clock time missing between its segments, so clip time is
       // not first frame + playhead any more and it gets no heart rate. Upgrade: keep each segment's start.
       let startedAt = segments.count == 1 && !hadPause ? clipStartedAt : nil
-      keepRecording(
+      let saved = keepRecording(
         id: operation.entryID, clipURL: clipURL, live: livePipeline, recordedAt: stoppedAt,
         duration: recordedDuration, clipStartedAt: startedAt, onScreen: isCurrent(operation))
+      if saved { releaseInFlight(segments, of: operation.entryID, joined: joined) }
       guard isCurrent(operation) else { return }
       show(
         LoadedClip(
