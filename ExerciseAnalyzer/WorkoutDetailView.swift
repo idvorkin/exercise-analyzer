@@ -375,7 +375,14 @@ private struct WorkoutPageView: View {
     }
   }
 
-  @ViewBuilder private func setRow(number: Int, row: WorkoutTimeline.SetRow) -> some View {
+  private func setRow(number: Int, row: WorkoutTimeline.SetRow) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      setRowButton(number: number, row: row)
+      recoveredMark(row)
+    }
+  }
+
+  @ViewBuilder private func setRowButton(number: Int, row: WorkoutTimeline.SetRow) -> some View {
     if row.byHand {
       // Typed on the wrist (059): no video to open, so a tap opens "Set exercise and reps" (#203; Igor: "how do I
       // edit what I did and count"); a long press offers the same (#156) or removes it, asking first (056).
@@ -406,6 +413,28 @@ private struct WorkoutPageView: View {
           if onSetWeight != nil { Button("Set the weight…") { weighing = entry } }
         }
       }
+    }
+  }
+
+  /// Story 104 (ea-2tx): a set that came back from a recording cut off before it was saved is marked "Recovered" on
+  /// its row here too, as on its card in Workouts; a tap on the mark asks the usual delete question. Under the
+  /// row, not inside its button's label, so the tap goes to the mark and not to opening the set, and nothing in the
+  /// row is covered.
+  @ViewBuilder private func recoveredMark(_ row: WorkoutTimeline.SetRow) -> some View {
+    if row.recovered, onDelete != nil, let entry = sets.first(where: { $0.id == row.id }) {
+      Button {
+        deleting = entry
+      } label: {
+        Label("Recovered", systemImage: "xmark.circle.fill")
+          .labelStyle(.titleAndIcon)
+          .font(.caption.bold())
+          .padding(.horizontal, 8).padding(.vertical, 6)
+          .background(.orange, in: Capsule())
+          .foregroundStyle(.black)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Recovered set. Delete")
+      .accessibilityIdentifier("recovered-\(row.id)")
     }
   }
 

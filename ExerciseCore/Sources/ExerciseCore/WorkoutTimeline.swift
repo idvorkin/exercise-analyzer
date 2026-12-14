@@ -94,6 +94,9 @@ public struct WorkoutTimeline: Equatable, Sendable {
     public var kgInherited = false
     /// The weight is the exercise's starting weight, not one carried from a set before (#374).
     public var kgFromStart = false
+    /// Story 104 (ea-2tx): came back from a recording cut off before its set was saved; its row is marked
+    /// "Recovered", and a tap on the mark asks to delete it.
+    public var recovered = false
     /// The weight in kg, a barbell's converted: what the load counts.
     public var kg: Int? { weight?.kg }
   }
@@ -125,7 +128,7 @@ public struct WorkoutTimeline: Equatable, Sendable {
         restAfter: rest,
         drop: peak.flatMap { peak in later.map { peak - $0 } }, dropOver: dropOver, byHand: set.isByHand,
         weight: shown?.weight, kgInherited: shown.map { $0.source != .own } ?? false,
-        kgFromStart: shown?.source == .start)
+        kgFromStart: shown?.source == .start, recovered: set.recovered == true)
     }
     workSeconds = rows.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
     restSeconds = rows.compactMap(\.restAfter).reduce(0, +)
