@@ -23,15 +23,49 @@ public enum InFlightRecordings {
     folder.appendingPathComponent("segment-\(n).mov")
   }
 
-  /// Written into a recording's folder when story 020 could not copy its segments to recordings-kept: the folder
-  /// then holds the only copies, so the app never deletes it: a launch never clears it, and adopts it only while
-  /// its set is not saved.
+  /// Marks a recording's folder as holding the only copies of its segments, so the app never deletes it: a launch
+  /// never clears it, and adopts it only while its set is not saved; deleting its set moves it to the kept folder.
+  /// Written when the folder is made (ea-w1p), so no mark has to be written later on a full phone, and taken away
+  /// (`release`) once the set is saved and its segments are safe elsewhere (`segmentsSafe`).
   public static func keepFailedMarker(in folder: URL) -> URL {
     folder.appendingPathComponent("keep-failed")
   }
 
   public static func holdsOnlyCopies(_ folder: URL) -> Bool {
     FileManager.default.fileExists(atPath: keepFailedMarker(in: folder).path)
+  }
+
+  /// Makes the folder a new recording is written into, marked as holding the only copies. Throws when either cannot
+  /// be written: the recording then goes to the temporary folder, as before story 104.
+  public static func begin(id: String, documents: URL) throws -> URL {
+    let fm = FileManager.default
+    let folder = folder(documents: documents, id: id)
+    try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+    do {
+      try Data().write(to: keepFailedMarker(in: folder))
+    } catch {
+      try? fm.removeItem(at: folder)
+      throw error
+    }
+    return folder
+  }
+
+  /// The set is saved and its segments are safe elsewhere: the folder is an ordinary one again, which a launch
+  /// clears once its set is in Workouts and a delete removes. Removing a file needs no new space.
+  public static func release(_ folder: URL) {
+    try? FileManager.default.removeItem(at: keepFailedMarker(in: folder))
+  }
+
+  /// Whether a saved set leaves its recording's segments safe without its folder: one segment (the set holds its
+  /// copy), a clip joined from all of them, or a complete copy in the kept folder.
+  public static func segmentsSafe(count: Int, joined: Bool, keptComplete: Bool) -> Bool {
+    count <= 1 || joined || keptComplete
+  }
+
+  /// True for a file inside a recording's folder (or its deleted name): it goes only by the folder's own rules,
+  /// never by a player deleting the clip it shows.
+  public static func contains(_ url: URL, documents: URL) -> Bool {
+    url.resolvingSymlinksInPath().path.hasPrefix(root(documents: documents).resolvingSymlinksInPath().path + "/")
   }
 
   private static let deletedSuffix = ".deleted"

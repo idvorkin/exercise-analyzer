@@ -60,4 +60,20 @@ final class KeptSegmentsTests: XCTestCase {
     XCTAssertThrowsError(try KeptSegments.keep(originals, in: blocker.appendingPathComponent("S1")))
     XCTAssertTrue(originals.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
   }
+
+  /// ea-w1p: a copy cut off part way (a kill, or a segment that would not copy) left the first of three segments in
+  /// the kept folder. That is not a kept copy of the recording: the source must not be cleared on its word.
+  func testACopyCutOffPartWayDoesNotCountAsKept() throws {
+    let documents = try temp()
+    let folder = KeptSegments.folder(documents: documents, id: "CUT")
+    var originals = try segments(3, in: try temp())
+    originals[1] = originals[1].deletingLastPathComponent().appendingPathComponent("gone.mov")  // will not copy
+    XCTAssertThrowsError(try KeptSegments.keep(originals, in: folder))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("segment-1.mov").path))
+    XCTAssertFalse(KeptSegments.holdsSegments(documents: documents, id: "CUT"))
+
+    // The next recovery copies them all: now they are kept.
+    try KeptSegments.keep(try segments(3, in: try temp()), in: folder)
+    XCTAssertTrue(KeptSegments.holdsSegments(documents: documents, id: "CUT"))
+  }
 }

@@ -14,21 +14,27 @@ public enum KeptSegments {
       .appendingPathComponent(id, isDirectory: true)
   }
 
-  /// True when `recordings-kept/<id>/` already holds a kept segment.
+  /// ea-w1p: written into the kept folder after the last segment of a `keep` is copied. A folder without it holds a
+  /// copy cut off part way (a kill, a segment that would not copy), which is not a kept copy of the recording.
+  public static func completeMarker(in folder: URL) -> URL {
+    folder.appendingPathComponent("complete")
+  }
+
+  /// True when `recordings-kept/<id>/` holds a complete copy of a recording's segments.
   public static func holdsSegments(documents: URL, id: String) -> Bool {
-    let names = (try? FileManager.default.contentsOfDirectory(atPath: folder(documents: documents, id: id).path)) ?? []
-    return names.contains { $0.hasPrefix("segment-") }
+    FileManager.default.fileExists(atPath: completeMarker(in: folder(documents: documents, id: id)).path)
   }
 
   /// Copies each segment, in order, into `folder` as `segment-<n>.<ext>` (a clone on APFS, so cheap), never over a
-  /// file already there. The originals stay where they are. Throws on the first one that cannot be copied; the ones
-  /// copied before it stay.
+  /// file already there, then writes the `complete` file. The originals stay where they are. Throws on the first one
+  /// that cannot be copied (the ones copied before it stay, and no `complete` is written), or when `complete` cannot
+  /// be written.
   @discardableResult
   public static func keep(_ segments: [URL], in folder: URL) throws -> [URL] {
     let fm = FileManager.default
     try fm.createDirectory(at: folder, withIntermediateDirectories: true)
     var next = 1
-    return try segments.map { segment in
+    let kept = try segments.map { segment in
       let ext = segment.pathExtension.isEmpty ? "mov" : segment.pathExtension
       var dest = folder.appendingPathComponent("segment-\(next).\(ext)")
       while fm.fileExists(atPath: dest.path) {
@@ -39,5 +45,7 @@ public enum KeptSegments {
       try fm.copyItem(at: segment, to: dest)
       return dest
     }
+    try Data("\(kept.count)\n".utf8).write(to: completeMarker(in: folder), options: .atomic)
+    return kept
   }
 }
