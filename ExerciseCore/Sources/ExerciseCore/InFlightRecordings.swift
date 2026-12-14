@@ -184,7 +184,7 @@ public enum InFlightRecordings {
       }
       let segments = numbered.sorted { $0.n < $1.n }.map(\.url)
       if segments.isEmpty {
-        if !onlyCopies { scan.clear.append(folder) }
+        scan.clear.append(folder)
       } else {
         scan.adopt.append(Orphan(id: id, folder: folder, segments: segments))
       }

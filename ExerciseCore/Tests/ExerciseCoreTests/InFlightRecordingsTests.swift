@@ -92,7 +92,9 @@ final class InFlightRecordingsTests: XCTestCase {
       XCTAssertTrue(InFlightRecordings.holdsOnlyCopies(folder))
     }
     let scan = InFlightRecordings.scan(documents: documents, saved: ["SAVED"])
-    XCTAssertEqual(scan.clear, [], "a marked folder is never cleared, saved or not")
+    XCTAssertEqual(
+      scan.clear.map(\.standardizedFileURL), [empty.standardizedFileURL],
+      "a marked folder with segments is never cleared, saved or not; one that holds nothing has nothing to protect")
     // Its set's save failed too: the next launch still tries to recover it.
     XCTAssertEqual(scan.adopt.map(\.id), ["CUT"])
     XCTAssertEqual(
@@ -223,6 +225,15 @@ final class InFlightRecordingsTests: XCTestCase {
     InFlightRecordings.release(folder)
     XCTAssertFalse(InFlightRecordings.holdsOnlyCopies(folder))
     XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: ["REC"]).clear.count, 1)
+  }
+
+  func testARecordingKilledBeforeItsFirstFrameIsClearedThoughMarked() throws {
+    let documents = try documents()
+    let folder = try InFlightRecordings.begin(id: "KILLED", documents: documents)
+    try Data().write(to: InFlightRecordings.segment(1, in: folder))
+    let scan = InFlightRecordings.scan(documents: documents, saved: [])
+    XCTAssertEqual(scan.adopt, [])
+    XCTAssertEqual(scan.clear.map(\.standardizedFileURL), [folder.standardizedFileURL])
   }
 
   func testSegmentsAreSafeElsewhereOnlyWhenJoinedSingleOrCompletelyKept() {

@@ -3025,6 +3025,7 @@ final class VideoPoseSession: NSObject {
     // Story 104: the set takes its in-flight folder's id, so once it is in Workouts the next launch clears the
     // folder instead of recovering it. The folder stays until then: the clip on screen plays from it.
     let setID = inFlight?.id ?? UUID().uuidString
+    let inFlightFolder = inFlight?.folder
     inFlight = nil
     let operation = beginOperation(entryID: setID, origin: .recording)
     pass.apply(.recordingStopped)
@@ -3061,6 +3062,7 @@ final class VideoPoseSession: NSObject {
       }
       guard !segments.isEmpty else {
         log.event("error", ["where": "recorder", "message": "finish returned no file"])
+        if let inFlightFolder { try? FileManager.default.removeItem(at: inFlightFolder) }
         guard isCurrent(operation) else { return }
         statusMessage = "Nothing recorded"
         passEvent(.abandoned("nothing recorded"))
