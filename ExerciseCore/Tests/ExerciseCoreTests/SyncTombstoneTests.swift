@@ -56,9 +56,10 @@ final class SyncTombstoneTests: XCTestCase {
   func testAWorkoutChangedAtTheSameMomentAsItsDeleteLoses() throws {
     // SyncMerge: a workout tombstone wins when deletedAt >= changedAt, so the row must be strictly later.
     let url = try stone(in: try folder(), name: "W1.deleted.json", at: deletedAt)
-    XCTAssertEqual(SyncTombstone.check(url, rowWins: { self.deletedAt > $0 }), .deleteStands(deletedAt))
-    let later = deletedAt.addingTimeInterval(1)
-    XCTAssertEqual(SyncTombstone.check(url, rowWins: { later > $0 }), .rowWins)
+    var workout = StoredWorkout(id: "W1", start: deletedAt.addingTimeInterval(-3600), end: deletedAt)
+    XCTAssertEqual(SyncTombstone.check(url, rowWins: workout.outlives(deletedAt:)), .deleteStands(deletedAt))
+    workout.modifiedAt = deletedAt.addingTimeInterval(1)
+    XCTAssertEqual(SyncTombstone.check(url, rowWins: workout.outlives(deletedAt:)), .rowWins)
   }
 
   func testAMarkerThatCannotBeReadIsLeftForTheReadPass() throws {

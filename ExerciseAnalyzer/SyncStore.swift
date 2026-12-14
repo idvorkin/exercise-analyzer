@@ -598,7 +598,7 @@ final class SyncStore {
         }
         for (id, at) in found.workoutTombstones {
           guard let workout = self.workouts.index.workouts.first(where: { $0.id == id }),
-            SyncOwnership.isMine(workout.device, me: me), workout.changedAt > at
+            SyncOwnership.isMine(workout.device, me: me), workout.outlives(deletedAt: at)
           else { continue }
           self.ledger["workout:" + id] = nil
           rewrite = true
@@ -757,10 +757,8 @@ final class SyncStore {
 
   /// When a tombstone says its set or workout was deleted; nil for no tombstone, or one not downloaded yet.
   private nonisolated static func deletedAt(_ url: URL) -> Date? {
-    guard let data = try? read(url), let stone = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let seconds = stone["deletedAt"] as? Double
-    else { return nil }
-    return Date(timeIntervalSince1970: seconds)
+    guard let data = try? read(url) else { return nil }
+    return SyncTombstone.deletedAt(data)
   }
 
   /// Off the main thread: another device's set files into the set's own folder here, those missing or older.
@@ -944,9 +942,8 @@ final class SyncStore {
       return written
     case .workout(let id, let row, let folder, _):
       let dir = container.appendingPathComponent("workouts", isDirectory: true)
-      let changedAt = try JSONDecoder().decode(StoredWorkout.self, from: row).changedAt
-      // SyncMerge: a workout's delete wins when it is as late as the row's last change.
-      guard try clearTombstone(dir.appendingPathComponent("\(id).deleted.json"), rowWins: { changedAt > $0 })
+      let workout = try JSONDecoder().decode(StoredWorkout.self, from: row)
+      guard try clearTombstone(dir.appendingPathComponent("\(id).deleted.json"), rowWins: workout.outlives(deletedAt:))
       else { return nil }
       try fm.createDirectory(at: dir, withIntermediateDirectories: true)
       var written: [(path: String, bytes: Int)] = []
@@ -968,7 +965,7 @@ final class SyncStore {
       if id.hasPrefix("workout:") {
         let dir = container.appendingPathComponent("workouts", isDirectory: true)
         if let data = try? read(dir.appendingPathComponent("\(id.dropFirst(8)).json")),
-          let row = try? JSONDecoder().decode(StoredWorkout.self, from: data), row.changedAt > at
+          let row = try? JSONDecoder().decode(StoredWorkout.self, from: data), row.outlives(deletedAt: at)
         {
           return nil
         }

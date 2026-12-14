@@ -114,13 +114,19 @@ extension RecentsIndex {
   }
 }
 
+extension StoredWorkout {
+  /// The workout survives a delete made at `deletedAt` only when it was changed after it; a delete as late as the
+  /// last change wins.
+  public func outlives(deletedAt: Date) -> Bool { changedAt > deletedAt }
+}
+
 extension WorkoutIndex {
   /// The same for workouts.
   public mutating func merge(remote rows: [StoredWorkout], tombstones: [String: Date], me: String) -> SyncMergeResult {
     var result = SyncMergeResult()
     var byID = Dictionary(workouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     for row in rows where row.device != nil && row.device != me {
-      if let deletedAt = tombstones[row.id], deletedAt >= row.changedAt { continue }
+      if let deletedAt = tombstones[row.id], !row.outlives(deletedAt: deletedAt) { continue }
       if let have = byID[row.id] {
         guard row.changedAt > have.changedAt, have != row else { continue }
         byID[row.id] = row
@@ -133,7 +139,7 @@ extension WorkoutIndex {
       }
     }
     for (id, deletedAt) in tombstones {
-      guard let have = byID[id], deletedAt >= have.changedAt else { continue }
+      guard let have = byID[id], !have.outlives(deletedAt: deletedAt) else { continue }
       byID[id] = nil
       result.removed += 1
       result.removedIDs.append(id)

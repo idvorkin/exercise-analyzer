@@ -19,8 +19,8 @@ public enum SyncTombstone {
     case unread
   }
 
-  /// `rowWins` is the row's own rule against a delete at the given time: a set's `outlives(deletedAt:)`, a
-  /// workout's `changedAt > deletedAt`. `read` is the container's coordinated read.
+  /// `rowWins` is the row's own rule against a delete at the given time: a set's or a workout's
+  /// `outlives(deletedAt:)`. `read` is the container's coordinated read.
   public static func check(
     _ url: URL, rowWins: (Date) -> Bool, read: (URL) throws -> Data = { try Data(contentsOf: $0) }
   ) -> Before {
