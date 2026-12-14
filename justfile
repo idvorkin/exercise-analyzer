@@ -166,7 +166,7 @@ build-device: _phone
 # skipped when that checkout has none), so the page is never behind the phone; a failed copy never fails the install,
 # its line is in ~/tmp/agent/notes/ota-uploads.log. It packages a copy of the bundle taken before the recipe returns,
 # so the next build-device cannot rewrite it mid-upload.
-# The phone is the default (its id from DEVICE or scripts/phone-udid); `just device <udid>` names another device. No
+# The phone is the default (its id from scripts/phone-udid.sh: DEVICE, else scripts/phone-udid.local); `just device <udid>` names another device. No
 # iPad id is kept here. The caller holds build.lock and xcode-signing.lock around it, as for build-device.
 # Build, install, and launch on one device (the iPhone by default), and put the same build on /builds.
 device target="phone":

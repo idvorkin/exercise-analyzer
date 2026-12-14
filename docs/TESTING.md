@@ -341,7 +341,7 @@ A bare `tap()` landed once in three runs on the inline menu. These runs preceded
 `devicectl`, and launches (fails harmlessly if the phone is locked). Then a person uses the app, and
 `just pull-logs` brings back the logs and bug reports.
 
-The phone recipes (`build-device`, `run-device`, `trace-device`, `pull-tracks`) find the phone by its hardware UDID:
+The phone recipes (`build-device`, `device`, `trace-device`, `pull-tracks`) find the phone by its hardware UDID:
 `DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (this checkout's, else the main checkout's, so a
 treehouse slot needs no copy). `xcrun devicectl list devices` shows the id. Without either, a recipe stops before
 building and says how to name the phone. The repo is public, so the id is never committed (Igor, 2026-12-14): `just
