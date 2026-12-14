@@ -99,6 +99,25 @@ final class InFlightRecordingsTests: XCTestCase {
       scan.adopt.first?.segments.map(\.lastPathComponent), ["segment-1.mov", "segment-2.mov"])
   }
 
+  func testADeletedSetTakesItsFolderButTheOnlyCopiesMoveToTheKeptFolder() throws {
+    let documents = try documents()
+    let plain = try recording("PLAIN", in: documents, sizes: [10])
+    XCTAssertEqual(
+      InFlightRecordings.foldersToRemove(forDeleted: "PLAIN", documents: documents).map(\.standardizedFileURL),
+      [plain.standardizedFileURL])
+
+    // Story 020's copy failed and the lifter deleted the set: nothing is removed, and no launch brings it back.
+    let marked = try recording("MARKED", in: documents, sizes: [10, 10])
+    try Data().write(to: marked.appendingPathComponent("keep-failed"))
+    XCTAssertEqual(InFlightRecordings.foldersToRemove(forDeleted: "MARKED", documents: documents), [])
+    XCTAssertFalse(FileManager.default.fileExists(atPath: marked.path))
+    let moved = KeptSegments.folder(documents: documents, id: "MARKED").appendingPathComponent("in-flight")
+    for n in 1...2 {
+      XCTAssertTrue(FileManager.default.fileExists(atPath: InFlightRecordings.segment(n, in: moved).path))
+    }
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []).adopt.map(\.id), ["PLAIN"])
+  }
+
   func testARecoveryThatKeptItsSegmentsBeforeIsSeen() throws {
     let documents = try documents()
     XCTAssertFalse(KeptSegments.holdsSegments(documents: documents, id: "CUT"))

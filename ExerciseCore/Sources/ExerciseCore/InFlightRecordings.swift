@@ -34,6 +34,25 @@ public enum InFlightRecordings {
     FileManager.default.fileExists(atPath: keepFailedMarker(in: folder).path)
   }
 
+  /// The lifter deleted the set: its in-flight folder, to remove with it, so no launch brings the set back. A folder
+  /// holding the only copies of its segments is not removed but moved into `recordings-kept/<id>/`, where nothing
+  /// in the app deletes it and no launch adopts it.
+  public static func foldersToRemove(forDeleted id: String, documents: URL) -> [URL] {
+    let folder = folder(documents: documents, id: id)
+    guard holdsOnlyCopies(folder) else { return [folder] }
+    let fm = FileManager.default
+    let kept = KeptSegments.folder(documents: documents, id: id)
+    var dest = kept.appendingPathComponent("in-flight", isDirectory: true)
+    var n = 2
+    while fm.fileExists(atPath: dest.path) {
+      dest = kept.appendingPathComponent("in-flight-\(n)", isDirectory: true)
+      n += 1
+    }
+    try? fm.createDirectory(at: kept, withIntermediateDirectories: true)
+    try? fm.moveItem(at: folder, to: dest)
+    return []
+  }
+
   /// A recording whose set was never saved: its non-empty segments, in recording order.
   public struct Orphan: Equatable, Sendable {
     public let id: String

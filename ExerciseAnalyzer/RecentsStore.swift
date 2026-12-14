@@ -64,10 +64,9 @@ final class RecentsStore {
 
   /// Story 104: where the set's recording was written while it happened, beside the recents folder. A deleted set
   /// takes it along, so a launch before it was cleared does not recover the set the lifter deleted; a folder that
-  /// holds the only copies of a failed join's segments stays.
+  /// holds the only copies of a failed join's segments moves to recordings-kept instead.
   func inFlightFolder(for id: String) -> [URL] {
-    let folder = InFlightRecordings.folder(documents: root.deletingLastPathComponent(), id: id)
-    return InFlightRecordings.holdsOnlyCopies(folder) ? [] : [folder]
+    InFlightRecordings.foldersToRemove(forDeleted: id, documents: root.deletingLastPathComponent())
   }
 
   func entry(id: String) -> RecentEntry? { entries.first { $0.id == id } }
