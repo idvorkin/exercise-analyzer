@@ -12,7 +12,8 @@ bundle := "com.idvorkin.exerciseanalyzer"
 sim_app := "Build/Build/Products/Debug-iphonesimulator/ExerciseAnalyzer.app"
 device_app := "Build/Build/Products/Debug-iphoneos/ExerciseAnalyzer.app"
 
-# Shared entry points across Igor's native repos: just build, test, install, run.
+# Shared entry points across Igor's native repos: just build, test, install, run. The rest of the shared vocabulary
+# (fmt, lint, test-full, test-sim, device, ota, pull-logs, bugs-check) is chop-conventions' skills/ios-codev/recipes.md.
 alias build := build-sim
 alias run := run-sim
 
@@ -51,13 +52,22 @@ lint:
     if [ -n "$changed" ]; then echo "$changed" | xargs xcrun swift-format lint --strict || rc=1; fi
     exit $rc
 
+# Rung 0 and 1 over the whole tree, no selection: lint, then the host tests.
+test-full: lint test
+
 # Format the Swift files this branch touched (swift-format from the Xcode toolchain, config in .swift-format).
-format:
+fmt:
     #!/usr/bin/env bash
     set -uo pipefail
     base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
     { git diff --name-only --diff-filter=ACMR "$base" -- '*.swift'; git ls-files --others --exclude-standard -- '*.swift'; } \
       | sort -u | xargs -r xcrun swift-format format -i
+
+# Renamed to `fmt` (2026-12-14, ea-t03); this name goes on or after 2027-01-14.
+[private]
+format *args:
+    @echo "just format: renamed to just fmt" >&2
+    @just fmt {{args}}
 
 # The tuning reports: every trace, sweep and signal table, printed (docs/TESTING.md "Tuning reports").
 reports filter="TuningReports|DetectionReport|SwingThresholdSweep":
@@ -97,7 +107,7 @@ test-ui only="" iterations="1":
 watch-screens watch=watch_sim: build-sim
     bash scripts/own-sim.sh "{{watch}}" Apple-Watch-Ultra-4-49mm -- bash scripts/watch-screens.sh "{{watch}}"
 
-# Rung 3 is the phone: just run-device, then use the app and just pull-logs.
+# Rung 3 is the phone: just device, then use the app and just pull-logs.
 
 # Download the bundled pose model (yolo26n-pose) from the Ultralytics release into the app folder.
 model:
@@ -136,7 +146,7 @@ _phone:
 
 build-device: _phone
     #!/usr/bin/env bash
-    # The check on the raw log is what stops run-device from installing the previous bundle on a failed build (#43).
+    # The check on the raw log is what stops device from installing the previous bundle on a failed build (#43).
     # The build runs through bug-kit's signing guard (bug-kit #53, docs/ops/signing.md): a provisioning build while
     # the Mac's screen is locked makes Xcode discard the Apple ID, so the guard waits for the unlock and holds the
     # display awake; it exits 78 on "No Accounts" even when xcodebuild reports success, and then nothing installs:
@@ -156,14 +166,33 @@ build-device: _phone
 # skipped when that checkout has none), so the page is never behind the phone; a failed copy never fails the install,
 # its line is in ~/tmp/agent/notes/ota-uploads.log. It packages a copy of the bundle taken before the recipe returns,
 # so the next build-device cannot rewrite it mid-upload.
-# Build, install, and launch on the connected iPhone, and put the same build on /builds.
-run-device: build-device
+# The phone is the default (its id from DEVICE or scripts/phone-udid); `just device <udid>` names another device. No
+# iPad id is kept here. The caller holds build.lock and xcode-signing.lock around it, as for build-device.
+# Build, install, and launch on one device (the iPhone by default), and put the same build on /builds.
+device target="phone":
+    #!/usr/bin/env bash
+    set -uo pipefail
+    case "{{target}}" in
+      phone) exec just _device ;;
+      ipad) echo "just device ipad: this repo keeps no iPad id; run just device <udid> (xcrun devicectl list devices)" >&2; exit 64 ;;
+      *) DEVICE="{{target}}" exec just _device ;;
+    esac
+
+# `just device` once the device id is resolved; not run by itself.
+[private]
+_device: build-device
     xcrun devicectl device install app --device {{device}} {{device_app}}
     @up="${BUG_KIT:-$HOME/gits/bug-kit}/scripts/ota-upload.sh"; mkdir -p "$HOME/tmp/agent/notes"; \
       if [ -x "$up" ] && snap=$(mktemp -d) && ditto "{{device_app}}" "$snap/ExerciseAnalyzer.app"; then \
       { "$up" "$snap/ExerciseAnalyzer.app" --name ea --repo "$PWD" </dev/null >/dev/null 2>>"$HOME/tmp/agent/notes/ota-uploads.log"; rm -rf "$snap"; } & \
       echo "over the air: publishing the build to /builds in the background"; fi
     xcrun devicectl device process launch --device {{device}} {{bundle}}
+
+# Renamed to `device` (2026-12-14, ea-t03); this name goes on or after 2027-01-14.
+[private]
+run-device:
+    @echo "just run-device: renamed to just device" >&2
+    @just device
 
 # Story 089: for the iPhone and the iPad to install over the air. This checkout's commit, Release and
 # development-signed with the App Store Connect key (scripts/asc-key.local), on the Cockpit's /builds page as

@@ -198,17 +198,17 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 
 - **Scenario:** A build without the pose model stops
 - **Given:** a checkout with no pose model
-- **When:** a device build is made, by `just ota`, `just run-device`, BugKit's deploy-all or Xcode
+- **When:** a device build is made, by `just ota`, `just device`, BugKit's deploy-all or Xcode
 - **Then:** the build fails, says the pose model is not in it and to run `just model`, and nothing is installed or uploaded
 
 - **Scenario:** Every build says which build it is
-- **Given:** any build: `just ota`, `just run-device`, BugKit's deploy-all, Xcode or a simulator run
+- **Given:** any build: `just ota`, `just device`, BugKit's deploy-all, Xcode or a simulator run
 - **When:** it is built
 - **Then:** the app, the watch app, the watch face and the controls extension each carry the commit count as their build number (CFBundleVersion), the same in every bundle, so the version reads like "1.0 (1065)" rather than "1.0 (1)" and a later commit has a bigger number; About shows the installed build's number and the build check prints and validates the packaged numbers, so a person can compare them; `just ota` refuses to copy a package whose bundles disagree, lack a build number or still read 1; a build number passed to xcodebuild (other than the placeholder 1) wins; without one, a build that can't count its commits (a shallow clone, or no git checkout) fails and says why, unless `STAMP_BUILD_NUMBER_OPTIONAL=1` turns that into a warning. Whether a bigger number alone lets an over-the-air install from /builds replace the installed build is not established: the one over-the-air install that applied on 2026-12-01 (Context Grabber, 1 to 4245) ran under a Cockpit manifest whose bundle-version was the short version.
 
 - **Scenario:** Every install also lands on the page
 - **Given:** BugKit's `ota-upload.sh` is in the BugKit checkout
-- **When:** `just run-device` installs a build on the phone
+- **When:** `just device` installs a build on the phone
 - **Then:** the same bundle is copied to /builds in the background as `ea-<commit>.ipa` (`-dirty` when built from uncommitted changes), the install and launch go on without waiting, and a failed copy never fails the run; its line is in `~/tmp/agent/notes/ota-uploads.log`
 
 - **Scenario:** On a locked Mac
@@ -218,10 +218,10 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 
 - **Scenario:** The cable and network build signs with the key too
 - **Given:** the App Store Connect team key is on the Mac where BugKit's signing guard looks for it (the `ASC_KEY_*` environment, else the Mac's BugKit key file; bug-kit's docs/ops/signing.md, "Every signing build uses the key")
-- **When:** I run `just run-device` (or `just build-device`)
+- **When:** I run `just device` (or `just build-device`)
 - **Then:** the build authenticates with the key, not with the Apple ID signed into Xcode, so it still signs after Xcode loses that account; the key's values never appear in the build's output or log; `BUGKIT_ASC_KEY=0` turns the key off for one build; a compile error on a locked Mac is reported as a build failure, not as a lost account (exit 78)
 
-- **Notes:** The Cockpit writes the install manifest from the ipa's own Info.plist; only the ipa goes. `just ota`'s build is Release, the copy after `run-device` is the Debug bundle the phone got. Archiving needed the What's new build phase to find BugKit's script from an archive's deeper build folder.
+- **Notes:** The Cockpit writes the install manifest from the ipa's own Info.plist; only the ipa goes. `just ota`'s build is Release, the copy after `device` is the Debug bundle the phone got. Archiving needed the What's new build phase to find BugKit's script from an archive's deeper build folder.
 
 ---
 
