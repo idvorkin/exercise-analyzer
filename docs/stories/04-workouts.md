@@ -517,6 +517,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** I delete it
 - **Then:** it stays deleted: the pass that finishes afterwards is not saved, and "⋯" on the playback screen waits until a pass I started is done
 
+- **Scenario:** The phone cannot save the list of sets (ea-nbp)
+- **Given:** the phone cannot write the list of my sets (it is full)
+- **When:** I delete a set, keep one by hand, a recording is moved to Photos, an undo's spare copy is let go, or another device's delete arrives
+- **Then:** no set's video, pictures or analysis is removed until the list that no longer names them is saved; the list on the phone still names every set whose files are there, so after a relaunch each one opens whole (a deleted one may come back until the list can be saved, and the delete reaches it again by sync); the files go at the next save that works; the session log has an `error` saying what was being saved and why it failed, and Settings shows it as a problem I can copy until a save works
+
 - **Notes:** The words come from `SetDeletionPrompt` (ExerciseCore) by where the video lives (`RecentEntry.isInPhotos`). The session does the delete (`delete(set:from:)`), so a set that is on screen is let go of first and cannot be saved back; `set_deleted` logs id, in_photos, reps, on_screen and where (review, workouts). The code review of 59309e7 found a deleted set could come back: a pass saves by id, or under a fresh id once the screen's entry is gone, seconds after it started. So `RecentsStore.save` refuses an id removed since launch, the session remembers nothing for a clip it deleted until the next clip is loaded, and a trim that finishes after the delete throws its file away; each logs `remember_skipped`. The "no reps found" offer after a recording (029) is unchanged.
 
 - **Issues:** [#111](https://github.com/idvorkin/exercise-analyzer/issues/111)

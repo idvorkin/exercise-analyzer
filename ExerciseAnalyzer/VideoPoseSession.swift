@@ -388,6 +388,10 @@ final class VideoPoseSession: NSObject {
     // An index file with rows this build could not read (a downgrade, a hand edit): the rows that decoded are in
     // use and the file as found sits beside it as .bad-<time>.
     if let damage = recents.indexDamage { log.event("error", ["where": "recents_index", "message": "\(damage)"]) }
+    // ea-nbp: an index write that failed kept every file; what was being saved, and why.
+    recents.onIndexSaveFailed = { [weak self] what, error in
+      self?.log.event("error", ["where": "recents_index_save", "what": what, "message": "\(error)"])
+    }
     if let damage = WorkoutMirror.shared.indexDamage {
       log.event("error", ["where": "workouts_index", "message": "\(damage)"])
     }

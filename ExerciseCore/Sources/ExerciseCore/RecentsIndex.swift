@@ -319,6 +319,14 @@ public struct RecentsIndex {
     try JSONEncoder().encode(entries).write(to: Self.indexURL(root: root), options: .atomic)
   }
 
+  /// ea-nbp: saves the index, then removes `files` (a set's folder, a clip, a stash) that it no longer names. When
+  /// the save throws nothing is removed, so the index on disk never names a file that is gone. A file already gone,
+  /// or one that will not go, is left: the index is the commit point, and a stray file costs space, not a set.
+  public func commit(root: URL, removing files: [URL]) throws {
+    try save(root: root)
+    for url in files { try? FileManager.default.removeItem(at: url) }
+  }
+
   /// Fill rows that predate the metadata fields from their snapshots, once per entry: true when anything
   /// changed (the caller persists then). Rows whose snapshot is unreadable keep nil fields and are retried
   /// next launch; a nil version still counts as stale (see isStale).
