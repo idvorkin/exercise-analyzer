@@ -845,6 +845,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** the phone, before it has read the delete, re-analyzes that set (I open it after an analyzer update, or the launch refresh reaches it)
 - **Then:** the set is gone on both devices once they read the container; only an edit I make by hand after the delete (a weight, a count kept by hand) keeps it
 
+- **Scenario:** Sending a change never undoes a delete it has not read (ea-6jm)
+- **Given:** I removed a set or a workout on the iPad
+- **When:** the phone, before it has read that delete, sends its own copy of the same set or workout to iCloud (an analyzer update, a Photos name, a backfill, any change the phone makes by itself)
+- **Then:** the phone first reads the delete there: its copy goes only when I changed it by hand after the delete (a workout: changed after it), and otherwise it sends nothing and leaves the delete, which then removes the item on the phone too; a delete iCloud has not brought down to the phone yet, or one it cannot read, is never overwritten: the phone asks for it, sends nothing for that item this time, and decides once it has read it
+
 - **Scenario:** Recordings go to Photos
 - **Given:** I record a set on the phone
 - **When:** I leave the set (the next set, the camera, the app to the background) or launch the app again
