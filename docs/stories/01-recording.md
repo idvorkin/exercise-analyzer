@@ -443,10 +443,10 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** The app was closed mid-set
 - **Given:** I was recording a set (paused or turned or not) and the app was closed, crashed or killed before Done had saved it
 - **When:** I next open the app
-- **Then:** the set is in Workouts at the time I filmed it, from everything that was recorded (its segments joined into one clip, or, when they cannot be joined, the last one, with every segment kept as story 020 keeps them), marked "Recovered" on its card; it is counted like any other set as the app catches up its sets after the launch; and the session log says which set came back and from how many segments
+- **Then:** the set is in Workouts at the time I filmed it, from everything that was recorded (its segments joined into one clip, or, when they cannot be joined, the last one, with every segment kept as story 020 keeps them), marked "Recovered" on its card, and, when it was filmed inside a workout, on its row on that workout's page too (in time order and grouped by exercise); it is counted like any other set as the app catches up its sets after the launch; and the session log says which set came back and from how many segments
 
 - **Scenario:** One tap to throw it away
-- **Given:** a set marked "Recovered"
+- **Given:** a set marked "Recovered", on its card in Workouts or on its row in a workout's page
 - **When:** I tap the mark
 - **Then:** the usual delete question for that set appears, saying the video goes with it; confirming removes the set and its video, and it never comes back on a later launch
 
@@ -477,4 +477,4 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 
 - **Notes:** a recording is written while it happens into a folder of its own under Documents, named for the set it will become, instead of the temporary folder iOS may clear. The set's row in the Workouts list is the mark that it was saved: at launch a folder whose set is in the list (or that holds nothing) is cleared, and any other is adopted. A kill between saving the set and clearing its folder therefore leaves the folder for the next launch to clear, never a second set. Story 020's kept copies of a failed join are a separate folder and stay untouched; when that copy fails, a `keep-failed` file in the recording's folder marks it as holding the only copies, and the app never deletes a marked folder (not at launch, not after adoption); a marked folder whose set is not saved is still adopted at the next launch, and deleting its set (here or by a sync merge) moves it to `recordings-kept/<id>/in-flight/`, where it is never adopted. That move (or, for an unmarked folder, its removal) happens before the set's row is written out of the list, after the folder is renamed `recordings-in-flight/<id>.deleted` (a rename needs no new space, so it holds on a full phone; when it fails, a `deleted` file written into the folder stands in for it); a launch never adopts a folder under that name, nor one carrying that file while its set is not in the list, clears it when unmarked and retries the move when marked (ea-nvv). Only the phone can show the record path end to end.
 
-- **Issues:** ea-bqr; review 2026-12-14 item 1a; ea-nvv (a failed archive move, or a kill after the list was written, brought a deleted set back)
+- **Issues:** ea-bqr; review 2026-12-14 item 1a; ea-nvv (a failed archive move, or a kill after the list was written, brought a deleted set back); ea-2tx (a workout's own set rows had no Recovered mark)

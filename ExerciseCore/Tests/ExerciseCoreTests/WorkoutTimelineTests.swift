@@ -39,6 +39,20 @@ final class WorkoutTimelineTests: XCTestCase {
     XCTAssertEqual(later.workout.duration, 400)
   }
 
+  /// Story 104 (ea-2tx): a recovered set inside a wrist workout is shown on the workout's page, not as a card, so
+  /// its row must carry the "Recovered" mark too.
+  func testARecoveredSetsRowInAWorkoutIsMarked() throws {
+    var recovered = set("recovered", clipStart: 1100)
+    recovered.recovered = true
+    let page = try XCTUnwrap(
+      WorkoutPageSnapshot(
+        identity: WorkoutIdentity(start: date(1000)), live: WorkoutWire(startedAt: 1000, heartRateAverage: 125),
+        saved: [], now: date(1400), sets: [recovered, set("normal", clipStart: 1300)], heartRate: nil))
+    XCTAssertEqual(page.timeline.rows.map(\.id), ["recovered", "normal"])
+    XCTAssertEqual(page.timeline.rows.map(\.recovered), [true, false])
+    XCTAssertEqual(page.timeline.groups.first?.sets.map(\.row.recovered), [true, false])
+  }
+
   /// #194, story 053: while the workout runs the heart line leads with the wrist's reading now; once it is saved
   /// the line is the average and the max, as before.
   func testTheRunningWorkoutsHeartLineLeadsWithNow() throws {
