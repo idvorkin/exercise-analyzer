@@ -1242,6 +1242,39 @@ final class VideoPoseSession: NSObject {
     }
   }
 
+  /// Story 020 (ea-c0b): the segments of a paused or rotated set could not be joined. A copy of each is kept in
+  /// Documents/recordings-kept/<id>/, which nothing in the app deletes; the set itself is still saved from the last
+  /// segment's scratch file, as before. Logged as `segments_kept` and shown as a copyable problem.
+  private func keepSegments(_ segments: [URL], of id: String, joinError: Error) {
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    let folder = KeptSegments.folder(documents: documents, id: id)
+    let place = "recordings-kept/\(id)"
+    var fields: [String: Any] = ["id": id, "segments": segments.count, "folder": place]
+    let message: String
+    do {
+      let kept = try KeptSegments.keep(segments, in: folder)
+      fields["kept"] = kept.count
+      message =
+        "Couldn't join the \(segments.count) segments of this set. Every segment is kept on the phone in "
+        + "\(place); the set shows only the last one."
+    } catch {
+      fields["kept_error"] = "\(error)"
+      message =
+        "Couldn't join the \(segments.count) segments of this set, nor keep copies of them in \(place). "
+        + "They are still in the app's temporary folder until iOS clears it; the set shows only the last one."
+    }
+    log.event("segments_kept", fields)
+    var extra: [String: JSONValue] = [
+      "set_id": .string(id), "segments": .int(segments.count), "folder": .string(place),
+      "join_error": .string("\(joinError)"),
+      "segment_files": .string(segments.map(\.lastPathComponent).joined(separator: ", ")),
+    ]
+    if let failed = fields["kept_error"] as? String { extra["kept_error"] = .string(failed) }
+    recordingProblem = BugProblem(
+      message: message, context: "Recording.joinSegments", build: BugAppInfo.fromMainBundle(device: "").buildLine,
+      extra: extra)
+  }
+
   /// Writes the current clip and analysis into Recents (new entry, or updates the open one after a trim). True when
   /// the save landed.
   @discardableResult
@@ -2890,7 +2923,8 @@ final class VideoPoseSession: NSObject {
             ])
         } catch {
           log.event("error", ["where": "stitch", "message": "\(error)"])
-          if isCurrent(operation) { statusMessage = "Couldn't join the segments; keeping the last one" }
+          keepSegments(segments, of: operation.entryID, joinError: error)
+          if isCurrent(operation) { statusMessage = "Couldn't join the segments; all kept, showing the last one" }
           clipURL = segments[segments.count - 1]
         }
       }

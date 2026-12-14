@@ -266,6 +266,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **When:** I turn it twice within one second
 - **Then:** each recording segment has its own movie file, so starting the next segment cannot overwrite or collide with the previous one
 
+- **Scenario:** The segments cannot be joined (ea-c0b)
+- **Given:** a set recorded in more than one segment (I turned the phone or paused mid-set)
+- **When:** I tap Done and joining the segments into one clip fails
+- **Then:** no segment is lost: a copy of every segment, in order, is kept on the phone in a folder of its own for that set, where nothing in the app deletes it, not even deleting the set; the set is still saved from the last segment, as before; and a problem I can copy says the join failed, how many segments were kept and where, and why the join failed, and the session log says the same
+
 - **Issues:** [#22](https://github.com/idvorkin/exercise-analyzer/issues/22)
 
 ---
