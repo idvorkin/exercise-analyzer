@@ -23,6 +23,16 @@ public enum InFlightRecordings {
     folder.appendingPathComponent("segment-\(n).mov")
   }
 
+  /// Written into a recording's folder when story 020 could not copy its segments to recordings-kept: the folder
+  /// then holds the only copies, so the app never deletes it and a launch neither clears nor adopts it.
+  public static func keepFailedMarker(in folder: URL) -> URL {
+    folder.appendingPathComponent("keep-failed")
+  }
+
+  public static func holdsOnlyCopies(_ folder: URL) -> Bool {
+    FileManager.default.fileExists(atPath: keepFailedMarker(in: folder).path)
+  }
+
   /// A recording whose set was never saved: its non-empty segments, in recording order.
   public struct Orphan: Equatable, Sendable {
     public let id: String
@@ -44,6 +54,7 @@ public enum InFlightRecordings {
     let ids = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
     for id in ids {
       let folder = folder(documents: documents, id: id)
+      if holdsOnlyCopies(folder) { continue }
       guard !saved.contains(id) else {
         scan.clear.append(folder)
         continue

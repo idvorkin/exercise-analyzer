@@ -80,6 +80,31 @@ final class InFlightRecordingsTests: XCTestCase {
     XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: ["CUT"]).adopt, [])
   }
 
+  func testAFolderHoldingTheOnlyCopiesOfAFailedKeepIsNeitherClearedNorAdopted() throws {
+    let documents = try documents()
+    // Story 020's copy to recordings-kept failed, so these segments exist nowhere else.
+    let saved = try recording("SAVED", in: documents, sizes: [10, 10])
+    let cut = try recording("CUT", in: documents, sizes: [10, 10])
+    for folder in [saved, cut] {
+      XCTAssertFalse(InFlightRecordings.holdsOnlyCopies(folder))
+      try Data().write(to: folder.appendingPathComponent("keep-failed"))
+      XCTAssertTrue(InFlightRecordings.holdsOnlyCopies(folder))
+    }
+    let scan = InFlightRecordings.scan(documents: documents, saved: ["SAVED"])
+    XCTAssertEqual(scan, .init(adopt: [], clear: []))
+  }
+
+  func testARecoveryThatKeptItsSegmentsBeforeIsSeen() throws {
+    let documents = try documents()
+    XCTAssertFalse(KeptSegments.holdsSegments(documents: documents, id: "CUT"))
+    let segments = try recording("CUT", in: documents, sizes: [10, 10])
+    try KeptSegments.keep(
+      [InFlightRecordings.segment(1, in: segments), InFlightRecordings.segment(2, in: segments)],
+      in: KeptSegments.folder(documents: documents, id: "CUT"))
+    XCTAssertTrue(KeptSegments.holdsSegments(documents: documents, id: "CUT"))
+    XCTAssertFalse(KeptSegments.holdsSegments(documents: documents, id: "OTHER"))
+  }
+
   // MARK: - the "Recovered" mark
 
   private func recovered() -> RecentSave {

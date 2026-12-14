@@ -1255,24 +1255,44 @@ final class VideoPoseSession: NSObject {
 
   /// Story 020 (ea-c0b): the segments of a paused or rotated set could not be joined. A copy of each is kept in
   /// Documents/recordings-kept/<id>/, which nothing in the app deletes; the set itself is still saved from the last
-  /// segment's scratch file, as before. Logged as `segments_kept` and shown as a copyable problem.
-  private func keepSegments(_ segments: [URL], of id: String, joinError: Error) {
+  /// segment's scratch file, as before. Logged as `segments_kept` and shown as a copyable problem. When the copy
+  /// fails, a recording's in-flight folder is marked `keep-failed` (story 104) and the app never deletes it. True
+  /// when every segment was copied.
+  @discardableResult
+  private func keepSegments(_ segments: [URL], of id: String, joinError: Error) -> Bool {
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     let folder = KeptSegments.folder(documents: documents, id: id)
     let place = "recordings-kept/\(id)"
     var fields: [String: Any] = ["id": id, "segments": segments.count, "folder": place]
     let message: String
+    var keptAll = false
     do {
       let kept = try KeptSegments.keep(segments, in: folder)
       fields["kept"] = kept.count
+      keptAll = true
       message =
         "Couldn't join the \(segments.count) segments of this set. Every segment is kept on the phone in "
         + "\(place); the set shows only the last one."
     } catch {
       fields["kept_error"] = "\(error)"
-      message =
-        "Couldn't join the \(segments.count) segments of this set, nor keep copies of them in \(place). "
-        + "They are still in the app's temporary folder until iOS clears it; the set shows only the last one."
+      let source = segments[0].deletingLastPathComponent()
+      let inFlight =
+        source.deletingLastPathComponent().standardizedFileURL.path
+        == InFlightRecordings.root(documents: documents).standardizedFileURL.path
+      if inFlight,
+        FileManager.default.createFile(
+          atPath: InFlightRecordings.keepFailedMarker(in: source).path, contents: Data())
+      {
+        fields["left_in"] = "recordings-in-flight/\(source.lastPathComponent)"
+        message =
+          "Couldn't join the \(segments.count) segments of this set, nor keep copies of them in \(place). "
+          + "They stay on the phone in recordings-in-flight/\(source.lastPathComponent), which the app does not "
+          + "delete; the set shows only the last one."
+      } else {
+        message =
+          "Couldn't join the \(segments.count) segments of this set, nor keep copies of them in \(place). "
+          + "They are still in the app's temporary folder until iOS clears it; the set shows only the last one."
+      }
     }
     log.event("segments_kept", fields)
     var extra: [String: JSONValue] = [
@@ -1284,6 +1304,7 @@ final class VideoPoseSession: NSObject {
     recordingProblem = BugProblem(
       message: message, context: "Recording.joinSegments", build: BugAppInfo.fromMainBundle(device: "").buildLine,
       extra: extra)
+    return keptAll
   }
 
   /// Story 104 (ea-bqr): at launch, a recording cut off before its set was saved (a crash, a kill, a lock mid-set
@@ -1304,6 +1325,7 @@ final class VideoPoseSession: NSObject {
     for orphan in scan.adopt {
       var clip = orphan.segments[orphan.segments.count - 1]
       var joined = false
+      var keptAll = true
       if orphan.segments.count == 1 {
         clip = orphan.segments[0]
       } else {
@@ -1314,7 +1336,10 @@ final class VideoPoseSession: NSObject {
           joined = true
         } catch {
           log.event("error", ["where": "recovered_stitch", "id": orphan.id, "message": "\(error)"])
-          keepSegments(orphan.segments, of: orphan.id, joinError: error)
+          // A recovery that failed before already kept every segment; copying again would only fill the phone.
+          if !KeptSegments.holdsSegments(documents: documents, id: orphan.id) {
+            keptAll = keepSegments(orphan.segments, of: orphan.id, joinError: error)
+          }
         }
       }
       let duration = (try? await AVURLAsset(url: clip).load(.duration).seconds) ?? 0
@@ -1327,8 +1352,9 @@ final class VideoPoseSession: NSObject {
       save.recovered = true
       do {
         try recents.save(save, pipeline: live, clipURL: clip, thumbnail: nil)
-        // The set holds its own copy now: the recording's folder and a joined scratch file can go.
-        try? FileManager.default.removeItem(at: orphan.folder)
+        // The set holds its own copy now: the recording's folder and a joined scratch file can go, unless the
+        // folder holds the only copies of segments that could not be kept.
+        if keptAll { try? FileManager.default.removeItem(at: orphan.folder) }
         if joined { try? FileManager.default.removeItem(at: clip) }
         log.event(
           "recording_recovered",

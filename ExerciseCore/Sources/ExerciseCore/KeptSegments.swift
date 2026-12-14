@@ -14,6 +14,12 @@ public enum KeptSegments {
       .appendingPathComponent(id, isDirectory: true)
   }
 
+  /// True when `recordings-kept/<id>/` already holds a kept segment.
+  public static func holdsSegments(documents: URL, id: String) -> Bool {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: folder(documents: documents, id: id).path)) ?? []
+    return names.contains { $0.hasPrefix("segment-") }
+  }
+
   /// Copies each segment, in order, into `folder` as `segment-<n>.<ext>` (a clone on APFS, so cheap), never over a
   /// file already there. The originals stay where they are. Throws on the first one that cannot be copied; the ones
   /// copied before it stay.

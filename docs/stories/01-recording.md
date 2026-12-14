@@ -431,7 +431,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 104:
 
 - **Summary:** A set whose recording was cut off comes back as a recovered set
-- **Status:** not implemented (ea-bqr)
+- **Status:** implemented in [fe34eaf](https://github.com/idvorkin/exercise-analyzer/commit/fe34eaf) (ea-bqr); verified on the host (`InFlightRecordingsTests`) and the simulator (a planted two-segment orphan was joined and saved as a recovered set with the live-track models, its folder and an empty one cleared, not adopted again on relaunch, and the launch refresh started its rerun from the clip); the app compiled for the iOS Simulator; to verify on the phone: a set killed mid-recording comes back marked Recovered, and its tap deletes it
 - **Why:** the 2026-12-14 review (item 1a): a crash, a kill or a lock while recording or before Done had saved the set lost it, although the video was on the phone. Igor, 2026-12-14: save an interrupted recording as a set at the next launch, marked "recovered" so he can delete it.
 
 #### Use Case:
@@ -458,13 +458,18 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** Recovery that cannot be saved is tried again
 - **Given:** a cut-off recording found at launch
 - **When:** it cannot be saved as a set then (the phone is full)
-- **Then:** nothing is deleted, the failure is in the session log, and the next launch tries again
+- **Then:** nothing is deleted, the failure is in the session log, and the next launch tries again, without copying its segments to the kept folder a second time
+
+- **Scenario:** Segments that could not be kept are never deleted
+- **Given:** a recording whose segments could not be joined, at Done or at launch
+- **When:** story 020's copy of them to the kept folder fails too (the phone is full)
+- **Then:** the set is still saved from the last segment, the recording's own folder is marked and stays on the phone, neither cleared nor adopted at a later launch nor removed when the set is deleted, and the problem I can copy says where the segments are
 
 - **Scenario:** The mark stays
 - **Given:** a recovered set
 - **When:** it is re-analyzed, trimmed, given a weight, or synced to the iPad
 - **Then:** it is still marked "Recovered" on every device
 
-- **Notes:** a recording is written while it happens into a folder of its own under Documents, named for the set it will become, instead of the temporary folder iOS may clear. The set's row in the Workouts list is the mark that it was saved: at launch a folder whose set is in the list (or that holds nothing) is cleared, and any other is adopted. A kill between saving the set and clearing its folder therefore leaves the folder for the next launch to clear, never a second set. Story 020's kept copies of a failed join are a separate folder and stay untouched. Only the phone can show the record path end to end.
+- **Notes:** a recording is written while it happens into a folder of its own under Documents, named for the set it will become, instead of the temporary folder iOS may clear. The set's row in the Workouts list is the mark that it was saved: at launch a folder whose set is in the list (or that holds nothing) is cleared, and any other is adopted. A kill between saving the set and clearing its folder therefore leaves the folder for the next launch to clear, never a second set. Story 020's kept copies of a failed join are a separate folder and stay untouched; when that copy fails, a `keep-failed` file in the recording's folder marks it as holding the only copies, and the app never deletes a marked folder (not at launch, not after adoption, not with its set). Only the phone can show the record path end to end.
 
 - **Issues:** ea-bqr; review 2026-12-14 item 1a
