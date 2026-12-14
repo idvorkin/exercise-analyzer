@@ -392,6 +392,9 @@ final class VideoPoseSession: NSObject {
     recents.onIndexSaveFailed = { [weak self] what, error in
       self?.log.event("error", ["where": "recents_index_save", "what": what, "message": "\(error)"])
     }
+    if let failure = recents.indexSaveFailure {
+      log.event("error", ["where": "recents_index_save", "what": failure.what, "message": failure.message])
+    }
     if let damage = WorkoutMirror.shared.indexDamage {
       log.event("error", ["where": "workouts_index", "message": "\(damage)"])
     }

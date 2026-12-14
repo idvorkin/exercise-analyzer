@@ -322,9 +322,27 @@ public struct RecentsIndex {
   /// ea-nbp: saves the index, then removes `files` (a set's folder, a clip, a stash) that it no longer names. When
   /// the save throws nothing is removed, so the index on disk never names a file that is gone. A file already gone,
   /// or one that will not go, is left: the index is the commit point, and a stray file costs space, not a set.
+  /// A file this index still names, or a folder holding one, stays: a removal queued by an earlier failed write
+  /// may name a file made again since (a new undo stash, a set brought back by sync).
   public func commit(root: URL, removing files: [URL]) throws {
     try save(root: root)
-    for url in files { try? FileManager.default.removeItem(at: url) }
+    let named = namedPaths(root: root)
+    for url in files {
+      let path = url.standardizedFileURL.path
+      guard !named.contains(where: { $0 == path || $0.hasPrefix(path + "/") }) else { continue }
+      try? FileManager.default.removeItem(at: url)
+    }
+  }
+
+  /// The paths this index names: each set's folder (a by-hand set has none), its in-app clip and its undo stash.
+  func namedPaths(root: URL) -> [String] {
+    entries.flatMap { entry -> [URL] in
+      let dir = root.appendingPathComponent(entry.id, isDirectory: true)
+      var urls: [URL] = entry.isByHand ? [] : [dir]
+      if case .file(let name) = entry.source { urls.append(dir.appendingPathComponent(name)) }
+      if let backup = entry.originalBackup { urls.append(dir.appendingPathComponent(backup)) }
+      return urls
+    }.map(\.standardizedFileURL.path)
   }
 
   /// Fill rows that predate the metadata fields from their snapshots, once per entry: true when anything

@@ -487,7 +487,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 056:
 
 - **Summary:** Delete a set, and be told whether its video goes with it
-- **Status:** implemented in [59309e7](https://github.com/idvorkin/exercise-analyzer/commit/59309e7), [6652736](https://github.com/idvorkin/exercise-analyzer/commit/6652736); verified on the host (`RecentsIndexTests`) and the simulator (`SWING_DELETE_SET=prompt` and `=confirm`, a delete during a re-analysis); on the phone since 2026-09-19, Igor's check pending
+- **Status:** implemented in [59309e7](https://github.com/idvorkin/exercise-analyzer/commit/59309e7), [6652736](https://github.com/idvorkin/exercise-analyzer/commit/6652736); verified on the host (`RecentsIndexTests`) and the simulator (`SWING_DELETE_SET=prompt` and `=confirm`, a delete during a re-analysis); on the phone since 2026-09-19, Igor's check pending. Index first, files second in [da7ca63](https://github.com/idvorkin/exercise-analyzer/commit/da7ca63) (ea-nbp); verified on the host (`RecentsCommitTests`) and the app compiled for the iOS Simulator by the driver; to verify on the phone: a full disk keeps every set whole and Settings shows the problem.
 - **Why:** Igor, 2026-09-19, on a nine-second leftover clip: "I need to be able to delete a video. Program needs to be helped [handled] differently if it's on disk or not, if it's already not saved on disk. Say this would be the final delete or something"
 
 #### Use Case:

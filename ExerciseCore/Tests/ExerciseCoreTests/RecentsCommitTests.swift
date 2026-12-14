@@ -59,6 +59,44 @@ final class RecentsCommitTests: XCTestCase {
     XCTAssertTrue(FileManager.default.fileExists(atPath: clip.appendingPathComponent("analysis.json").path))
   }
 
+  /// A stash dropped by a write that failed, made again by a second trim before the next write works: the index
+  /// names it, so it stays, and the undo still has its original.
+  func testAQueuedStashTheIndexNamesAgainStays() throws {
+    let root = try root()
+    let dir = try folder("a", in: root)
+    let stash = dir.appendingPathComponent("original.mov")
+    try Data("original".utf8).write(to: stash)
+    var trimmed = entry("a")
+    trimmed.originalBackup = "original.mov"
+
+    try RecentsIndex(entries: [trimmed]).commit(root: root, removing: [stash])
+
+    XCTAssertTrue(FileManager.default.fileExists(atPath: stash.path))
+  }
+
+  /// A set deleted by a write that failed, brought back by sync before the next write works: its folder stays.
+  func testAQueuedFolderOfASetListedAgainStays() throws {
+    let root = try root()
+    let dir = try folder("a", in: root)
+
+    try RecentsIndex(entries: [entry("a")]).commit(root: root, removing: [dir])
+
+    XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("clip.mov").path))
+  }
+
+  /// A clip moved to Photos: the set's folder stays, the in-app clip the index no longer names goes.
+  func testAClipTheIndexNoLongerNamesGoesFromAListedFolder() throws {
+    let root = try root()
+    let dir = try folder("a", in: root)
+    var inPhotos = entry("a")
+    inPhotos.source = .photos(identifier: "asset")
+
+    try RecentsIndex(entries: [inPhotos]).commit(root: root, removing: [dir.appendingPathComponent("clip.mov")])
+
+    XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("clip.mov").path))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: dir.appendingPathComponent("analysis.json").path))
+  }
+
   func testAFileAlreadyGoneIsNotAFailure() throws {
     let root = try root()
     let missing = root.appendingPathComponent("never", isDirectory: true)
