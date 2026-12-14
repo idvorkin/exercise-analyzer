@@ -61,6 +61,8 @@ final class VideoPoseSession: NSObject {
   var bugStatus: AnyCancellable?
   /// What the last report's save says ("Problem logged. Thanks."), on the status line.
   func noteBugStatus(_ text: String) { statusMessage = text }
+  /// Segments that could not be joined (story 020, ea-c0b), shown as a copyable problem until dismissed.
+  var recordingProblem: BugProblem?
   let recents = RecentsStore()
   /// The iCloud copy of Recents and the workouts for the other devices (story 070), watched by the Sync status screen (#231).
   private(set) var sync: SyncStore?

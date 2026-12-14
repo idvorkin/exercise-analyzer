@@ -248,7 +248,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 020:
 
 - **Summary:** Turning the phone turns the picture, even mid-set
-- **Status:** implemented in [99a8525](https://github.com/idvorkin/exercise-analyzer/commit/99a8525); on the phone, Igor's check pending; distinct segment files in [5c8bdc3](https://github.com/idvorkin/exercise-analyzer/commit/5c8bdc3), verified on the Mac (100 rapid recorders); on the phone since 2026-09-26, Igor's check pending (two quick rotations)
+- **Status:** implemented in [99a8525](https://github.com/idvorkin/exercise-analyzer/commit/99a8525); on the phone, Igor's check pending; distinct segment files in [5c8bdc3](https://github.com/idvorkin/exercise-analyzer/commit/5c8bdc3), verified on the Mac (100 rapid recorders); on the phone since 2026-09-26, Igor's check pending (two quick rotations); kept every segment on a failed join in [bf4d0fe](https://github.com/idvorkin/exercise-analyzer/commit/bf4d0fe) (ea-c0b), verified on the host (`KeptSegmentsTests`) and the app compiled for the iOS Simulator by the driver; to verify on the phone: a join failure shows the problem sheet and `recordings-kept/<id>` holds every segment
 
 #### Use Case:
 - **As a** lifter who reframes from portrait to landscape after starting
