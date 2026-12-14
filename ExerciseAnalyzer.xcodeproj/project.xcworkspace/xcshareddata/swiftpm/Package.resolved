@@ -1,13 +1,13 @@
 {
-  "originHash" : "16a5a5c88a0a8066c559186fd2315b4b51804d425739fb0924b95773023d0461",
+  "originHash" : "4880a31fad59ae1bb2f643da8805976940274cc198c177f23b01fa30c6075358",
   "pins" : [
     {
       "identity" : "bug-kit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/idvorkin/bug-kit",
       "state" : {
-        "revision" : "422cd91735ed28e0596c070a1a0b4b4ac9ad591a",
-        "version" : "0.4.9"
+        "revision" : "3fa41bd35a5fb6a78717433e90b62e4373a18963",
+        "version" : "0.4.13"
       }
     },
     {
