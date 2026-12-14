@@ -341,6 +341,23 @@ final class WorkoutSyncTests: XCTestCase {
     XCTAssertNil(refused.retry, "a refusal does not stop the others")
   }
 
+  /// ea-57u: a Cockpit that is not letting the phone in yet, or is busy, does not mark a whole workout refused (a
+  /// refused one is not sent again until it changes); the pass stops and waits, as for no answer.
+  func testAnUnauthorizedOrBusyCockpitIsNotARefusal() async {
+    let plan = WorkoutSync.plan(
+      workouts: [workout("W0", from: 0, to: 600), workout("W1", from: 9000, to: 9600)], entries: [], have: [],
+      refused: [])
+    for status in [401, 403, 408, 429] {
+      let cockpit = FakeCockpit()
+      cockpit.postStatus = status
+      let report = await WorkoutSync.send(
+        plan, heartRate: [:], cockpit: self.cockpit, now: { self.at(20000) }, transport: { cockpit.handle($0) })
+      XCTAssertEqual(report.refused, [], "\(status) is not a refusal")
+      XCTAssertNotNil(report.retry, "\(status) waits")
+      XCTAssertEqual(report.tried, 1, "\(status): the rest wait the same way")
+    }
+  }
+
   // MARK: - where it goes, and a count that does not add up (ea-d8k)
 
   /// The simulator's fake workout reached the live Cockpit on 2026-11-25 (BF2CB74A, an empty set list): a

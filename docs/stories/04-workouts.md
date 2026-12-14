@@ -1104,7 +1104,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** No signal at the gym
 - **Given:** the switch on and the Cockpit out of reach
 - **When:** the workout goes on
-- **Then:** `started`, the sets, any level change and `ended` wait and go oldest first, each once, when it is back (tried again on their own, 30 s after a miss and doubling to 10 min, and whenever the app comes to the front); only the newest tick waits, not every one missed; anything older than a day is dropped; a refusal is logged and not sent again; a Cockpit without the route yet is "not yet", and the events wait
+- **Then:** `started`, the sets, any level change and `ended` wait and go oldest first, each once, when it is back (tried again on their own, 30 s after a miss and doubling to 10 min, and whenever the app comes to the front); only the newest tick waits, not every one missed; anything older than a day is dropped; a Cockpit that is busy, restarting, not letting the phone in yet or slow to answer (a 401, 403, 408, 429 or any 5xx) is a miss like no signal, and the events wait and are tried again the same way; only an answer that says the event itself is malformed (400, 413, 415 or 422) is a refusal, logged with what the Cockpit said and not sent again; a Cockpit without the route yet is "not yet", and the events wait
 
 - **Scenario:** A simulator never reaches Larry's real Cockpit
 - **Given:** the app running in a simulator, with the switch on (left on from a check) and no stand-in Cockpit named
@@ -1142,7 +1142,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** It never gets in the way
 - **Given:** the switch on
 - **When:** a workout is running, or live events still wait, or the Cockpit does not answer the question (an older Cockpit without it, no signal)
-- **Then:** nothing is sent by this; the live events of 084 always go first, and a whole workout only once none wait; an older Cockpit is sent no whole workout at all; one whole workout goes at a time, oldest first, at most 50 per launch (the rest on a later launch), and the question is asked again at most every 5 minutes except right after a workout's live events have gone; a whole workout the Cockpit refuses is logged and not sent again until it changes; no answer is tried again as the live events are (30 s doubling to 10 min, and on coming to the front), under the same id; with the switch off nothing is asked or sent
+- **Then:** nothing is sent by this; the live events of 084 always go first, and a whole workout only once none wait; an older Cockpit is sent no whole workout at all; one whole workout goes at a time, oldest first, at most 50 per launch (the rest on a later launch), and the question is asked again at most every 5 minutes except right after a workout's live events have gone; a whole workout the Cockpit refuses as malformed (084's refusals) is logged and not sent again until it changes; no answer, or an answer 084 counts as a miss (401, 403, 408, 429, 5xx), is tried again as the live events are (30 s doubling to 10 min, and on coming to the front), under the same id; with the switch off nothing is asked or sent
 
 - **Scenario:** A workout deleted on the phone stays in the archive, marked deleted
 - **Given:** a workout this phone recorded that the Cockpit holds, not marked discarded
@@ -1185,7 +1185,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Scenario:** The Larry switch shows it is working
 - **Given:** "Send workouts to Larry" on
 - **When:** I open Settings
-- **Then:** under the switch it reads "On · last sent 4 min ago" (just now, minutes, hours, days), "On · nothing sent yet" before the first, and " · 2 waiting" when events wait for the Cockpit; after a miss or a refusal a second line says what Larry's Cockpit answered ("No answer from Larry's Cockpit, trying again: …", "Larry's Cockpit refused one: …"), selectable to copy, gone at the next send; off, it reads "Off · nothing goes to Larry"; the last send is remembered across launches
+- **Then:** under the switch it reads "On · last sent 4 min ago" (just now, minutes, hours, days), "On · nothing sent yet" before the first, and " · 2 waiting" when events wait for the Cockpit; after a miss or a refusal a second line says what Larry's Cockpit answered ("No answer from Larry's Cockpit, trying again: …", "Larry's Cockpit refused one: …"), as a problem I can copy whole (what it said, where in the app, the build and how many wait), gone at the next send; off, it reads "Off · nothing goes to Larry"; the last send is remembered across launches
 
 - **Notes:** the same switches as before, moved, not new ones: the Larry switch is 084's and 087's, the bell detector 034's. What a send is: any live event or whole workout the Cockpit took (084, 087).
 

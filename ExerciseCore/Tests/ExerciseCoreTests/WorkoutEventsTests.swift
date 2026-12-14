@@ -347,4 +347,26 @@ final class WorkoutEventsTests: XCTestCase {
     XCTAssertEqual(WorkoutEventWire.outcome(status: 503, body: nil), .retry(reason: "HTTP 503"))
     XCTAssertEqual(WorkoutEventWire.outcome(status: nil, body: nil, error: "offline"), .retry(reason: "offline"))
   }
+
+  /// ea-57u (review 2026-12-14, item 4): only an answer that says the event itself is malformed drops it. A Cockpit
+  /// that is not letting the phone in yet, timing out, or busy keeps the event waiting, with what it said.
+  func testOnlyAMalformedEventIsRefusedEverythingElseWaits() {
+    let said = Data(#"{"ok": false, "error": "slow down"}"#.utf8)
+    for status in [401, 403, 408, 429, 500, 502, 503, 504] {
+      XCTAssertEqual(
+        WorkoutEventWire.outcome(status: status, body: said), .retry(reason: "slow down (HTTP \(status))"),
+        "\(status) waits")
+    }
+    XCTAssertEqual(WorkoutEventWire.outcome(status: 429, body: nil), .retry(reason: "HTTP 429"))
+    for status in [400, 413, 415, 422] {
+      XCTAssertEqual(
+        WorkoutEventWire.outcome(status: status, body: nil), .refused(status: status, reason: "HTTP \(status)"),
+        "\(status) is the event's own fault")
+    }
+    XCTAssertEqual(
+      WorkoutEventWire.outcome(status: 418, body: nil), .retry(reason: "HTTP 418"), "an unknown 4xx is not a drop")
+    XCTAssertEqual(
+      WorkoutEventWire.outcome(status: 200, body: Data(#"{"ok": false}"#.utf8)), .retry(reason: "HTTP 200"),
+      "a 2xx that did not say ok is not stored: it waits, as before")
+  }
 }
