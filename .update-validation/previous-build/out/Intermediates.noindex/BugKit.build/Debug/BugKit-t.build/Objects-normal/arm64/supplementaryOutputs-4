@@ -1,0 +1,23 @@
+{
+  "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/bug-kit-before/Sources/BugKit/BugReportOutcome.swift" : {
+    "const-values" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportOutcome.swiftconstvalues",
+    "dependencies" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportOutcome.d",
+    "diagnostics" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportOutcome.dia",
+    "object" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportOutcome.o",
+    "swift-dependencies" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportOutcome.swiftdeps"
+  },
+  "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/bug-kit-before/Sources/BugKit/BugReportWriter.swift" : {
+    "const-values" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportWriter.swiftconstvalues",
+    "dependencies" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportWriter.d",
+    "diagnostics" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportWriter.dia",
+    "object" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportWriter.o",
+    "swift-dependencies" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReportWriter.swiftdeps"
+  },
+  "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/bug-kit-before/Sources/BugKit/BugReporterOptions.swift" : {
+    "const-values" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReporterOptions.swiftconstvalues",
+    "dependencies" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReporterOptions.d",
+    "diagnostics" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReporterOptions.dia",
+    "object" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReporterOptions.o",
+    "swift-dependencies" : "/Users/idvorkin/.no-mistakes/worktrees/eeb65363924b/01M9V1K5NN818VAFMC46R91ZJ1/.update-validation/previous-build/out/Intermediates.noindex/BugKit.build/Debug/BugKit-t.build/Objects-normal/arm64/BugReporterOptions.swiftdeps"
+  }
+}

@@ -1,0 +1,330 @@
+[
+  {
+    "isFramework" : true,
+    "moduleName" : "Combine",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/Combine.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "CoreFoundation",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/CoreFoundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Darwin",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/Darwin.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Dispatch",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/Dispatch.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : true,
+    "moduleName" : "Foundation",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/Foundation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "IOKit",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/IOKit.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "ObjectiveC",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/ObjectiveC.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Observation",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/Observation.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "Swift",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/Swift.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "SwiftOnoneSupport",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/SwiftOnoneSupport.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "System",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/System.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "XPC",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/XPC.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_Builtin_float",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/_Builtin_float.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_Concurrency",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/_Concurrency.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation1",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/_DarwinFoundation1.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation2",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/_DarwinFoundation2.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation3",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/_DarwinFoundation3.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "isFramework" : false,
+    "moduleName" : "_StringProcessing",
+    "modulePath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/swift\/macosx\/prebuilt-modules\/27.2\/_StringProcessing.swiftmodule\/arm64e-apple-macos.swiftmodule"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CFNetwork.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/CFNetwork-1N0UT3L857W1G6PJPE12CQSH6.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CFNetwork"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreFoundation.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/CoreFoundation-ENSO8Y38ZRRP0XDRHNNYY5CHF.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreFoundation"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/CoreServices.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/CoreServices-83KD5CPMHA5I43JEQG0746JB.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "CoreServices"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/Darwin.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/Darwin-EOT6VS1B6S2RZNP26SIAYLSHL.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Darwin"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/DiskArbitration.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/DiskArbitration-9RY1L114NJMXZMJFB9PS1E5TB.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "DiskArbitration"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/dispatch.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/Dispatch-4YDS3S2RQO4NYKL1A1PZZH4RW.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Dispatch"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Foundation.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/Foundation-7Q0HL8QNZLZSLG780YL8I4XUR.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Foundation"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/IOKit.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/IOKit-13F6GRN1SWHT7E41HH1Y7ZO4.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "IOKit"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinBasic.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/MachO-50FX510VZPKT0EHQWNJQUN04P.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "MachO"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/ObjectiveC.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/ObjectiveC-7I8OP2G6GFGFXMH69S9XBTFJ5.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ObjectiveC"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/System\/Library\/Frameworks\/Security.framework\/Modules\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/Security-B0DSV6P20V1TJVEXKE5QZ1K2O.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "Security"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/SwiftShims-2G2NHETCRH5XLP1YIFP3TCZ7Z.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "SwiftShims"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/xpc.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/XPC-7MF131PCYG6UOGR7GOGC179O9.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "XPC"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_AvailabilityInternal-B8KY63A33BPKBSFMDFIKLU8IU.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_AvailabilityInternal"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_Builtin_float-5U1OXETMGN3R05P714BE8M68G.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_float"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_Builtin_inttypes-B1FNQFMJKK27EYQGGR5ON5O99.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_inttypes"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_Builtin_limits-BGJA4GLGKNGU4X4XALSOZMEL7.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_limits"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdarg-6PZ9PIF52Q9ETBUW6XGUUZFD8.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdarg"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdbool-78FFN0FSAK8T92US2CEME1UUF.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdbool"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stddef-38L3PEVMKH91528OCAJAF1FRD.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stddef"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_Builtin_stdint-EKKZQYE99HSRI381N0DBWHV64.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_Builtin_stdint"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation1.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation1-2U4L4QVPCQLVAO8YN7NAFV0HN.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation1"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation2-81E5U65NN4SC4ABDZ2IVDG7TK.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation2"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation3.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_DarwinFoundation3-5WPTN8EWW9Y4GTLPLT76E5RU8.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_DarwinFoundation3"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/lib\/swift\/shims\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/_SwiftConcurrencyShims-A57RMPQLU5YEWUXAGKYUBELDE.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "_SwiftConcurrencyShims"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/launch.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/launch-8QLYRMMZSNET8F7C7EY1FU37C.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "launch"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libDER\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/libDER-A0QK2RA4NHS6T6GTCW3OSY030.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "libDER"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/libkern.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/libkern-49VN5Q9TNZUUYS4IFAGOQ00U0.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "libkern"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/os_object-ALLGE4K97GIA6O1YHQFFV3J0K.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os_object"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/os.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/os_workgroup-3O5VOD5UFCAQ71KZVUZAPT53I.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "os_workgroup"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/ptrauth-BBKIKDVY6S6GLGYELE4E53QXG.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ptrauth"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Toolchains\/XcodeDefault.xctoolchain\/usr\/lib\/clang\/21\/include\/module.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/ptrcheck-CH2XROKY9KFTAX29FJIN78U5A.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "ptrcheck"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/c_standard_library.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/string_h-7V2BT1ZUO8SYWW0O2I5PQJAHM.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "string_h"
+  },
+  {
+    "clangModuleMapPath" : "\/Applications\/Xcode.app\/Contents\/Developer\/Platforms\/MacOSX.platform\/Developer\/SDKs\/MacOSX.sdk\/usr\/include\/DarwinFoundation2.modulemap",
+    "clangModulePath" : "\/Users\/idvorkin\/.no-mistakes\/worktrees\/eeb65363924b\/01M9V1K5NN818VAFMC46R91ZJ1\/.update-validation\/previous-build\/out\/SDKExplicitPrecompiledModules\/sys_types-BZ5SMJX86HO6WGAKEZRWWGKPJ.pcm",
+    "isBridgingHeaderDependency" : false,
+    "isFramework" : false,
+    "moduleName" : "sys_types"
+  }
+]

@@ -1,0 +1,4 @@
+module BugKitKeychain {
+header "BugKitKeychain-Swift.h"
+export *
+}

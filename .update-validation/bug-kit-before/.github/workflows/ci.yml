@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Toolchain
+        run: |
+          swift --version
+          xcodebuild -version
+      - name: Syntax and whitespace
+        run: |
+          set -eu
+          git diff --check
+          for script in scripts/*.sh; do bash -n "$script"; done
+          python3 -m py_compile listener/bug-listener
+          python3 -m compileall -q listener Tests scripts/tests
+      - name: Swift host tests
+        run: swift test
+      - name: Command Line Tools consumer build
+        run: |
+          DEVELOPER_DIR=/Library/Developer/CommandLineTools swift build --package-path Tools/CLTConsumer --jobs 2
+          Tools/CLTConsumer/.build/debug/CLTConsumer
+      - name: Listener and deployment tests
+        run: uv run --python 3.12 --with typer --with pytest pytest --import-mode=importlib listener/ Tests/ scripts/tests/ -q
+      - name: iOS and watchOS compilation with the documented adoption snippets
+        run: |
+          set -eu
+          out="$RUNNER_TEMP/adoption"
+          adoption=()
+          for fixture in Tests/Adoption/*.swift; do
+            if [ "$fixture" != Tests/Adoption/VoiceKitExtensionAdoption.swift ]; then
+              adoption+=("$fixture")
+            fi
+          done
+          for spec in "iphoneos arm64-apple-ios17.0" "watchos arm64_32-apple-watchos10.0"; do
+            set -- $spec
+            sdk="$(xcrun --sdk "$1" --show-sdk-path)"
+            xcrun --sdk "$1" swiftc -emit-module -module-name BugKitKeychain -swift-version 6 -target "$2" -sdk "$sdk" \
+              -emit-module-path "$out/$1/BugKitKeychain.swiftmodule" Sources/BugKitKeychain/*.swift
+            xcrun --sdk "$1" swiftc -emit-module -module-name BugKit -swift-version 6 -target "$2" -sdk "$sdk" -I "$out/$1" \
+              -emit-module-path "$out/$1/BugKit.swiftmodule" Sources/BugKit/*.swift
+            xcrun --sdk "$1" swiftc -typecheck -swift-version 6 -target "$2" -sdk "$sdk" -I "$out/$1" "${adoption[@]}"
+          done
+      - name: Extension-safe model and store consumer
+        run: |
+          set -eu
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          out="$RUNNER_TEMP/extension"
+          mkdir -p "$out"
+          xcrun --sdk iphoneos swiftc -emit-module -module-name BugKitKeychain -swift-version 6 -application-extension \
+            -target arm64-apple-ios17.0 -sdk "$sdk" -emit-module-path "$out/BugKitKeychain.swiftmodule" Sources/BugKitKeychain/*.swift
+          xcrun --sdk iphoneos swiftc -emit-module -module-name BugKit -swift-version 6 -application-extension \
+            -target arm64-apple-ios17.0 -sdk "$sdk" -I "$out" -emit-module-path "$out/BugKit.swiftmodule" Sources/BugKit/*.swift
+          xcrun --sdk iphoneos swiftc -typecheck -swift-version 6 -application-extension \
+            -target arm64-apple-ios17.0 -sdk "$sdk" -I "$out" Tests/Adoption/ExtensionAdoption.swift
+          cp Tests/Adoption/ExtensionUIUnavailable.swift.fixture "$out/ExtensionUIUnavailable.swift"
+          if xcrun --sdk iphoneos swiftc -typecheck -swift-version 6 -application-extension \
+            -target arm64-apple-ios17.0 -sdk "$sdk" -I "$out" "$out/ExtensionUIUnavailable.swift" 2>"$out/ui-error.txt"; then
+            echo "Host reporter unexpectedly available to an extension" >&2
+            exit 1
+          fi
+          cat "$out/ui-error.txt"
+          grep -q "unavailable in application extensions for iOS" "$out/ui-error.txt"
+      - name: BugKitTracing builds for an app extension, and text made at run time can't go into a trace
+        run: bash scripts/check-tracing.sh
+      - name: VoiceKit builds for an app extension (keyboard) and an app
+        run: |
+          set -eu
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          out="$RUNNER_TEMP/voicekit"
+          mkdir -p "$out"
+          xcrun --sdk iphoneos swiftc -emit-module -module-name VoiceKit -swift-version 6 -application-extension \
+            -target arm64-apple-ios17.0 -sdk "$sdk" -emit-module-path "$out/VoiceKit.swiftmodule" Sources/VoiceKit/*.swift
+          xcrun --sdk iphoneos swiftc -typecheck -swift-version 6 -application-extension \
+            -target arm64-apple-ios17.0 -sdk "$sdk" -I "$out" Tests/Adoption/VoiceKitExtensionAdoption.swift
+      - name: Headless CloudKit reader compilation
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          python3 scripts/build-cloudkit-reader.py --unsigned
+          DerivedData/CloudKitReader/Build/Products/Debug/BugKitCloudReader.app/Contents/MacOS/BugKitCloudReader --help

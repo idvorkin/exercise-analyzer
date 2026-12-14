@@ -1,0 +1,1071 @@
+# Integrating BugKit
+
+[Back to BugKit](../README.md).
+
+1. Add the package. In Xcode, use **File › Add Package Dependencies** with `https://github.com/idvorkin/bug-kit`.
+   With XcodeGen, add this to `project.yml`:
+
+   ```yaml
+   packages:
+     BugKit: { url: https://github.com/idvorkin/bug-kit, exactVersion: 0.3.18 }
+   targets:
+     MyApp:
+       dependencies: [{ package: BugKit }]
+   ```
+
+2. Set Info.plist `BugKitCommit: $(BUGKIT_COMMIT)` and pass the app's commit on the build command:
+   `xcodebuild ... BUGKIT_COMMIT="$(git describe --always --dirty --exclude='*')" build`.
+   This marks uncommitted builds `-dirty`. `deploy-all.sh` supports `"BUGKIT_COMMIT={describe}"` in
+   `build.settings`. Without a supplied value, reports say "unknown".
+
+3. At launch:
+   - open the session log, if the app has none of its own;
+   - install crash capture;
+   - prune old logs;
+   - create one reporter with the app's hooks and options, and attach it to the root view.
+
+The example below uses your app’s `AppModel` and `ContentView`; adapt the hooks to your model.
+
+```swift
+import BugKit
+import SwiftUI
+
+@main
+struct MyApp: App {
+  @StateObject private var model: AppModel
+  @StateObject private var reporter: BugReporter
+  let log: SessionLog
+  let whatsNew = WhatsNewSeen.bundledFeed()                            // whats-new.json from scripts/whats-new.sh
+
+  init() {
+    let log = SessionLog(prefix: "app", fields: ["build": "1.0 (42)"])
+    self.log = log
+    CrashReports.shared.install(logger: log.logger)        // MetricKit, signal and exception files, announced once
+    BugStore().pruneLogs(logger: log.logger)               // logs older than 30 days, except reported ones
+    let model = AppModel(log: log)
+    _model = StateObject(wrappedValue: model)
+    var options = BugReporterOptions()
+    options.another = .keepMoment                          // or .recapture: a fresh picture for each report
+    options.dictation = true                               // needs the speech and microphone usage strings
+    options.privacyNote = "Nothing leaves this device until the developer pulls it."
+    options.launchHookPrefix = "APP"                       // SIMCTL_CHILD_APP_BUG="a|b" in simulator checks
+    _reporter = StateObject(wrappedValue: BugReporter(hooks: BugReporterHooks(
+      screen: { model.screenName },                              // "home", "playback"
+      context: { ["exercise": .string(model.exercise), "playhead": .double(model.playhead)] },
+      sessionLog: { [log] in log.position },                     // ("logs/app-20261010-150000.jsonl", 84442)
+      logger: log.logger,                                        // bug_report lands in the session log
+      extraFiles: { folder in                                    // optional: e.g. the clip at the playhead
+        try await model.exportClip(to: folder.appendingPathComponent("clip.mov"))
+        // Window snapshots can omit video layers; render the playhead frame from the clip.
+        try await model.writeFrame(to: folder.appendingPathComponent("frame.jpg"))
+        return ["clip.mov", "frame.jpg"]
+      },
+      microphoneBusy: { model.inCall },
+      flushLog: { log.flush() }), options: options))
+  }
+
+  var body: some Scene {
+    WindowGroup {
+      ContentView()
+        .environmentObject(model)
+        .bugReporting(reporter)  // shake (hard or gentle), or ⌘I on a hardware keyboard
+        .onAppear { reporter.runLaunchHooks() }
+    }
+  }
+}
+
+// Anywhere a button is easier than a shake (an iPad on a stand):
+BugReportButton(reporter: reporter)
+// The home screen's What's new line, with its ✕, and the list it opens:
+WhatsNewRow(feed: whatsNew, logger: log.logger) { showWhatsNew = true }
+NavigationStack { WhatsNewView(feed: whatsNew, logger: log.logger) }
+```
+
+- `reporter.shakeEnabled = false` ignores shakes, for example during a run where the phone is in a pocket (EA
+  story 037).
+- BugKit hears iOS's shake at `UIWindow`, so a shake over a sheet, an alert or a focused text field still opens
+  the report. Only the shaken window's scene opens it, so each scene can have its own `.bugReporting`. Remove any
+  app-owned `ShakeDetector` or `UIWindow.motionEnded` override: two overrides collide.
+- `reporter.lastStatus` says "Problem logged. Thanks." after a save, for a status line.
+- `reporter.onOutcome = { outcome in ... }` (and the published `reporter.lastOutcome`) says what became of the report
+  (#120): `.saved(id:queued:)` once bugs.jsonl holds it (`queued` when the CloudKit delivery took it to upload; the
+  upload itself is later and not reported), `.failed(id:)` when bugs.jsonl did not take it, `.cancelled` when the
+  dialog closed without saving or could not be shown. Show "Sent ✓" on `.saved`, not when the dialog closes. "Log it
+  and another" gives one `.saved` per report. Outcomes arrive as they finish: a save is asynchronous, so a report's
+  `.saved` or `.failed` can arrive after a later `.cancelled` (for example "Log it and another" then Cancel), and
+  `lastOutcome` is the most recent outcome, not the state of the open dialog. Show "Sent ✓" on any `.saved` rather
+  than resolving on the first outcome after `open`.
+- `log.status(every: 5) { [...] }` writes a periodic status line.
+- Add `memory: true` to include resident memory (`rss_mb`); create the logger with `clocks: [.wall, .mono]`
+  to include wall-clock and host-uptime timestamps. See [logging conventions](ops/logging.md).
+- For an app-owned `[String: Any]` logger, use `{ type, fields in log.event(type, fields.mapValues(\.foundation)) }`.
+- `WhatsNewRow` and `WhatsNewView` also build on macOS. The UIKit reporter remains iOS-only.
+- `RecentSegments.covering(segments, now:, seconds: 90, start:, end:)` picks the recorded segments for `extraFiles`.
+
+For Apple dictation, add `NSSpeechRecognitionUsageDescription` and `NSMicrophoneUsageDescription` to Info.plist before setting `dictation = true`. A cloud provider that does not require Apple Speech needs only the microphone usage description.
+
+4. **What's new** is a build phase. With XcodeGen:
+
+   ```yaml
+   preBuildScripts:
+     - name: What's new
+       script: '"$BUILD_DIR/../../SourcePackages/checkouts/bug-kit/scripts/whats-new.sh" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/whats-new.json" --repo "$SRCROOT" --base-url "https://github.com/<owner>/<repo>/blob/main/docs/stories/"'
+       basedOnDependencyAnalysis: false
+   ```
+
+   - It reads the last 30 days of `git log` and the stories in `docs/stories/`, in the "### User Story NNN:" and
+     "- **Summary:**" form.
+   - A commit counts when its subject starts with "Story NNN:", ends with "(story NNN)", names the story in its
+     message, or names an issue that a story's Issues line lists.
+     Issue-first brackets also work: `Add the panel (#12; story 007)` and
+     `Fix two things (#12, #13; stories 007, 004)`. The first named story and first issue are used;
+     each story still appears at most once per day.
+   - If all stories live in `docs/stories.md`, pass `--stories "$SRCROOT/docs" --base-url
+     "https://github.com/<owner>/<repo>/blob/main/docs/"`. The folder reader finds every
+     `### User Story NNN:` heading in that file and links to `stories.md#user-story-NNN`.
+     Other Markdown files with no story headings are ignored. `--stories` takes a directory.
+   - Without git history it writes an empty feed and never fails the build.
+   - `--fixed-reports` adds "Fixed in this build". The script reads the repo's issues with one `gh issue list`
+     (20 s cap). A change whose commit closes an issue (`Fixes #12`) then carries that issue's bug-report ids
+     (`<!-- bug-id:… -->`, which bug-listener writes). On the device, pass the reports to the views and each one
+     shows its own fixed reports: `WhatsNewRow(feed: whatsNew, reports: reports, …)` and
+     `WhatsNewView(feed: whatsNew, reports: reports, …)` with
+     `let reports = (try? BugStore().readAll().reports) ?? []`. Without `gh`, auth or network, the feed simply has none.
+   - The phase reads `.git` and writes into the bundle; the existing recipe sets
+     `ENABLE_USER_SCRIPT_SANDBOXING: NO` on the app target.
+
+## Automatic reports
+
+Keep one reporter and invoke the failure hook only when the app's own check identifies a problem:
+
+```swift
+var options = BugReporterOptions()
+options.auto.window = 600
+options.auto.maxBytes = 5_000_000
+// Pass options and flushLog to BugReporter at construction, then at a failure:
+reporter.autoReport(reason: "call_failed", context: ["stage": .string("transcribe")], files: [callLog])
+```
+
+`autoReport` flushes the app's log hook, captures screen/log position, and schedules a save without a dialog or
+screenshot. It does not await delivery. The saved report carries `source: "auto"` and `reason`; manual reports
+omit both keys. A persistent per-reason window limits repeat triggers across relaunches. Use stable reason codes
+so unique call IDs do not defeat the limit. Attachments share the configured byte budget, including
+`session.jsonl` when `copySessionLog` is on (copied once, even if also passed in `files`); `report.json` and the
+bugs.jsonl line are outside it. Oversized text logs keep their tail from a line start (`bug_report_auto_cut`); a
+file that fails is logged as an `error` (`bug_auto_file`) and the rest are still attached; files with the same name
+are kept as `call.jsonl`, `call-2.jsonl`. Manual reports still copy the whole session log. A Mac or Foundation-only caller can retain `BugAutoReporter(writer:options:)` and await
+`report(reason:context:files:)`; provide its own logger flush before calling.
+
+The updated Mac listener files an automatic report with a reason-based title and `bug,auto` labels (beads:
+`from-app,auto`), deduplicated by report ID. If GitHub labels do not exist, filing retries without labels.
+Delivery waits for a reachable device. `autoReport(reason:)` does not capture the manual report's
+interaction/accessibility snapshot; the manual diagnostic options below remain independent. An error shown on screen
+(below) does attach it when `richDiagnostics` is on.
+
+### Errors on screen file themselves
+
+Every `BugProblemView` files an automatic report when it first appears, and again when its context or message
+changes (story 019, #119). Nothing at the call site changes: a `BugReporter` sets itself as
+`BugProblemFiler.current` when it is created, and the view hands its problem to it. The report has `reason` set to
+the problem's `context`, the note is the problem's `copyText`, and its context holds the message, `where`, `build` and
+each extra field. The screen and session log come from the reporter's hooks, and with `richDiagnostics` the recent
+interactions and the accessibility tree are attached; there is no screenshot. What the person sees does not change.
+
+The per-reason window limits it: a context files at most once per `options.auto.window` (10 minutes), whatever its
+message, and a skip is logged as `bug_report_auto_skipped`. Use a stable context ("Screen.operation"), never one with
+an id in it. A context the app expects to fail (being offline, say) opts out:
+
+```swift
+BugProblem(message: "The Mac is not reachable", context: "Chat.offline", build: info.buildLine, autoFile: false)
+```
+
+An opted-out problem saves nothing and logs `bug_report_auto_skipped` with `auto_file: false`. A Foundation-only
+caller can await `BugAutoReporter.report(problem:screen:log:diagnostics:)` itself.
+
+**Extensions.** A share or keyboard extension has no `BugReporter`, so it sets the filer itself, on a reporter whose
+store is in the app group (see [App Group storage](#app-group-storage)). The app takes those reports at launch and
+on each foreground, and its own delivery (CloudKit) uploads them:
+
+```swift
+// In the extension, once, before its UI appears:
+let shared = BugStore(documents: group.appendingPathComponent("bugkit-share", isDirectory: true))
+let log = SessionLog(prefix: "share", documents: shared.documents)
+BugProblemFiler.current = .auto(
+  BugAutoReporter(writer: BugReportWriter(store: shared, info: info, logger: log.logger)),
+  screen: { "share" }, sessionLog: { log.position }, flushLog: { log.flush() })
+
+// In the app, at launch and when it comes to the foreground:
+await reporter.writer.adopt(from: BugStore(documents: group.appendingPathComponent("bugkit-share", isDirectory: true)))
+```
+
+`adopt(from:)` moves the extension's `bugs.jsonl` aside with one rename (an extension saving meanwhile starts a fresh
+index), copies each report's files and session log into a new folder in the app's store, gives it the app's `app` and
+`bundle` (the listener files by bundle) with the extension's bundle kept as `context.extension`, appends its line,
+hands it to `delivery`, logs `bug_report_adopted`, and deletes the report's folder in the extension's store and the
+index it moved aside. A report the app's store already
+holds is never added twice, and a take that was killed is finished on the next call. An index moved aside is kept for
+the next call when it cannot be read, the app's own index cannot be read, or a report in it was not written to the
+app's store. Calls in one process run one at a time, so overlapping calls never take a report twice. Use a folder of
+the group for the extension alone. The extension's `logs/` and rate-limit state (`bugs-auto.json`) stay where they are, so a
+running extension keeps its session log and the window holds.
+
+See [per-app adoption](migration.md#adopting-the-merged-features) before replacing a diagnostics gist or removing
+an app's existing delivery path.
+
+## Interaction and accessibility diagnostics
+
+Rich diagnostics are on by default in every app that adopts BugKit (VISION), and one option turns them off:
+
+```swift
+var options = BugReporterOptions()
+options.interactionLimit = 200  // 1...1,000 events retained per report
+// options.richDiagnostics = false  // no breadcrumbs and no accessibility snapshot
+```
+
+Pass `options` to `BugReporter(hooks:options:)` and attach `.bugReporting(reporter)` to the app's root view. Interaction events go to the existing logger and a bounded in-memory buffer. At report opening, BugKit freezes the buffer and the accessibility snapshot alongside the screenshot. `.keepMoment` reports reuse this evidence; `.recapture` takes a fresh snapshot. The report's log position now names the captured moment rather than the later save time.
+
+The report folder gains `interactions.jsonl` and `accessibility.json`, also listed in the report's `files`. These files are independent of the app's `extraFiles` hook. Their contents stay local when the listener files an issue; the issue lists their paths.
+
+| Event | Evidence |
+|---|---|
+| `ui_touch_begin` | Original hit view's class, nearest accessibility identifier, coordinates and touch type |
+| `ui_tap`, `ui_drag`, `ui_long_press` | Approximate touch classification, displacement, duration and tap count |
+| `ui_touch_cancel` | A touch sequence was cancelled |
+| `ui_control` | UIKit primary actions and value changes; switch/slider/segment state where available |
+| `ui_scene` | Whether the reporting view's scene is active |
+
+The observer uses a [public UIKit gesture recognizer](https://developer.apple.com/documentation/uikit/uigesturerecognizer) that never recognizes a gesture and cannot prevent the app's recognizers. It does not cancel or delay touches. It watches the active app window; it cannot observe other apps or system keyboard contents. UIKit controls are registered at startup and as their view ancestors receive touches. SwiftUI gestures are visible as physical input, but virtual SwiftUI, keyboard and VoiceOver actions are not all exposed as UIKit controls.
+
+For exact semantic actions, add a breadcrumb in the action handler:
+
+```swift
+reporter.recordInteraction("open_settings", fields: ["source": "keyboard"])
+```
+
+Add stable `.accessibilityIdentifier("settings-button")` values to views wherever possible. Automatic interaction events record identifiers and view classes, not entered text or accessibility labels. App-supplied semantic fields go through the app's logger as provided.
+
+`accessibility.json` is a bounded traversal of UIKit subviews and [public accessibility containers](https://developer.apple.com/documentation/uikit/uiaccessibilitycontainer), with parent IDs, classes, frames, identifiers, labels, hints and traits. It marks truncation after 500 nodes or depth 30. It omits accessibility values and skips text-field/text-view subtrees. Other visible labels and hints can contain app content, just as the screenshot can. This is not the private VoiceOver/XCTest AX tree; some virtual SwiftUI elements may be absent. The file describes its scope and redaction explicitly.
+
+For a custom UIKit flow, `AccessibilitySnapshot.capture(view)` exposes the same JSON snapshot. The lower-level writer accepts `BugDiagnosticsSnapshot` to attach pre-captured data.
+
+### Reset What's new before UI tests
+
+Create and retain `WhatsNewSeen(launchHookPrefix: "GRABBER", logger: logger)` in app initialization, before the home view first calls `showsRow`. Pass that same store to `WhatsNewRow`. CG tests can then launch with `GRABBER_WHATS_NEW_RESET=1` in `XCUIApplication.launchEnvironment` (or `SIMCTL_CHILD_GRABBER_WHATS_NEW_RESET=1` with simctl). Other apps substitute their prefix. Only the exact value `1` enables the hook.
+
+The initializer synchronously clears `bugkit.whats_new_seen` and logs `bug_hook` with `whats_new_reset: true`. Custom defaults suites and keys are respected. Construct the store once per launch; recreating it during view rendering would reset a dismissal made during that launch. `reporter.runLaunchHooks()` handles report/shake hooks; it does not reset this store. Remove CG's manual plist deletion workaround after adopting this initializer.
+
+### Let people remove screenshot attachments
+
+Apps using `BugReportSheet` get the screenshot ✕ automatically after updating BugKit; no option is required. EA can remove its screenshot-drop workaround if present. CG must first adopt the shared sheet to receive this UI. Custom sheets call `reporter.dropScreenshot()`. Context and diagnostics remain attached. `.keepMoment` keeps the removal for subsequent notes; `.recapture` takes a new screenshot. The writer logs `screenshot_dropped: true` when explicitly removed; an ordinary capture failure does not set it.
+
+### Delay automatic launch reports until the target screen is ready
+
+`<PREFIX>_BUG_AFTER=<seconds>` controls when `<PREFIX>_BUG` captures and saves its reports. The default remains 2 seconds. Values must be between 0 and 86400 seconds (one day); invalid, negative, non-finite and larger values fall back to 2. Zero is allowed. Setting the delay alone does not create a report, and it does not change `_SHAKE_AFTER`, which accepts the same range and is ignored outside it. The `bug_hook` event includes `bug_after`.
+
+For EA's cold-launch `bug_again` smoke check, set `SIMCTL_CHILD_SWING_BUG_AFTER=10` alongside `SIMCTL_CHILD_SWING_BUG="first of two|second of two"` when calling `simctl launch`. Tune the delay to that app's cold startup and assert that the clip/load event precedes each report. For XCUITest, set `SWING_BUG_AFTER` in `launchEnvironment`. This is a fixed delay, not a readiness signal, so a slow launch can still exceed it. Other apps substitute their own prefix.
+
+## Voice input providers
+
+Enable `options.dictation = true` for the microphone button and microphone menu. Apple Speech remains the default. Choose “Refresh microphones” to load the available ports and request mic permission if needed, then choose a mic before starting. The choice is retained in `bugkit.dictation_microphone`; before a fresh list is loaded, it is shown as “Saved microphone”. If the saved microphone is gone when dictation starts, dictation listens on Automatic and the choice is cleared (`dictation_input_unavailable`); a start the microphone refuses copies its case and the audio session around it. “Automatic” clears the preference and lets iOS route input. Opening a report never prompts for mic permission, queries inputs, or reconfigures audio.
+
+Explicit Refresh temporarily activates a mixing audio session to discover inputs, then restores the app's category, mode, category options and preferred input. Before restoring a non-mixing category or options that duck or interrupt other audio, it releases the temporary session with `.notifyOthersOnDeactivation`; a busy deactivation error does not discard the listed inputs. Plain ambient or `.mixWithOthers` hosts keep their session active. Refresh can change audio routes or stop host playback, so apps should also return `true` from `microphoneBusy` during playback that must not be interrupted. After actual dictation capture, ambient sessions are deactivated as before.
+
+Hosts with active recording should return `true` from `microphoneBusy`. BugKit checks it again after permission and provider startup, before touching the audio session, and skips discovery or capture if the host has become busy. A dictation that rebuilds its microphone after a route change asks it again just before reopening the microphone, and stops with "The microphone is in use by this app" (`where: mic_busy`) rather than take it from the host (bead bug-gpw); that stop leaves the app's audio session as the app has it, without restoring or deactivating it (`restore_skipped: true`). The same holds for every stop (a failure, Stop, closing the report): while `microphoneBusy` returns `true` dictation leaves the session as the host has it rather than restoring its saved category, mode, options and preferred input or deactivating it, and logs `dictation_restore_skipped` (bead bug-tk1). So a host's `microphoneBusy` should describe its own audio, never this dictation's own listening. `microphoneBusy` is only a look: BugKit asks it when the dialog draws its mic button, while dictation starts, before a rebuild reopens the microphone and before a stop hands the audio back, so it must never take anything. An app that keeps its own microphone floor also passes `acquireMicrophone`: BugKit calls it once per dictation, just before opening the microphone and after its last `microphoneBusy` check; return `true` once the app has given the floor to the dictation, `false` to refuse (dictation then stops with "The microphone is in use by this app", `stage: acquire`). Leaving it `nil` keeps the old behaviour (bead bug-0pg). To hear when the dictation gives the floor back, also pass `releaseMicrophone`: BugKit calls it once for each dictation whose `acquireMicrophone` returned `true`, when that dictation ends by any path (finish, a failure, Stop, closing the report, another app taking the microphone, or a microphone that fails to open right after the take), after it has put the audio session back and `NoteDictation.busy` is `false`; never for a refused take or a dictation that failed before taking (bead bug-9s9). Without `releaseMicrophone`, the dictation holds the floor only while `NoteDictation.busy` is `true`, so an app's floor should drop a holder that is no longer busy at its next request. Direct `NoteDictation` users can supply the same live check through its `hostMicrophoneBusy` initializer argument. `NoteDictation` takes the acquisition as `hostAcquireMicrophone` and the release as `hostReleaseMicrophone`.
+
+The input is a preference: iOS decides the actual route, and headset selection may also change playback routing. A selected mic that disappears is cleared from the picker on refresh or at the next dictation start. A route change does not stop dictation (#142): when the audio engine is reconfigured, early or late (a headset settling at start, a USB microphone or headset taking the input mid-dictation, the input going back to the pick), BugKit rebuilds the input at its new format and keeps listening, the words so far kept; dictation allows up to three counted rebuilds in ten seconds before a flapping route stops it with `engine_config`. A change in the 1.5 s after a rebuild starts is logged as `recheck` and checked once at the end of that window (bead bug-vxw, context-grabber #1698). If the engine is still stopped, the replacement checks the input when its format is ready. A confirmed input change counts toward the flapping limit and renews the recovery allowance. The same input or an unavailable input identity gets one uncounted recovery rebuild per counted change. Changes while a rebuild or recheck is pending are logged as `settling`. Each rebuild waits up to 2 s for a microphone with no audio format yet (0 Hz). The first change after a start is rebuilt at once, as before. Every engine reconfiguration is logged as `dictation_engine_config`, and every route change while capturing as `dictation_route_change` (reason, input port types before and after, the start input, the current input, the pick, and the action: `keep`, `follow` or `back_on_pick`); the copied error's `where` says what stopped the microphone (`engine_config`, `mic_busy`, `interruption` or `audio_overflow`). Switching inputs from the picker during a dictation is still disabled; the route itself is followed. Actual USB/Bluetooth hardware routing needs verification on a device.
+
+When an audio-session interruption begins during capture, dictation stops and shows “The microphone was interrupted. Your note is still here.” Typed and spoken text stay in the note. When the interruption is another app taking the microphone (the default reason, not after a suspension: a dictation keyboard such as Wispr Flow, a call), it is not an error: `problem` stays nil, so nothing is auto-filed, and `NoteDictation.notice` is set to “Mic taken by another app, tap to resume” (`NoteDictation.micTakenNotice`) until the next dictation starts, `stop(why:)` is called, or the sheet begins a fresh report. Later failures in that dictation, and a resume that cannot start, are logged as `dictation_error` and keep the notice without setting `problem`. The report sheet shows it as a button that dictates again; an app with its own dictation UI should show `notice` the same way, since it never reaches its `BugProblem`. An ended notification or one with a missing or unrecognized phase leaves dictation running. See [dictation interruption records](report-format.md#dictation-interruption-records) for the session log fields.
+
+### The microphone picker and input level on every voice input
+
+The report dialog shows the microphone menu and a live input level meter under the note. An app with its own voice input built on `NoteDictation` gets the same controls by placing `BugVoiceInputControls(dictation:)` beside its mic button. Create the `NoteDictation` in an initializer, as the reporter is created above, because a property initializer cannot use the app's log or model:
+
+```swift
+struct MessageField: View {
+  @StateObject private var dictation: NoteDictation
+  @State private var text = ""
+
+  init(log: SessionLog, model: AppModel) {
+    _dictation = StateObject(wrappedValue: NoteDictation(
+      logger: log.logger, hostMicrophoneBusy: { model.inCall }))
+  }
+
+  var body: some View {
+    HStack {
+      TextField("Message", text: $text)
+      Button { dictation.toggle(note: text) { text = $0 } } label: {
+        Image(systemName: dictation.listening ? "stop.circle.fill" : "mic.circle.fill")
+      }
+      BugVoiceInputControls(dictation: dictation)
+    }
+  }
+}
+```
+
+Two `NoteDictation`s in one app (the app's and the reporter's) must not record at once. Either fold the app's into the reporter's check, `microphoneBusy: { model.inCall || appDictation.listening }`, keeping the app's `NoteDictation` somewhere both can reach, such as the model; or have the app's mic button use the reporter's own, `BugVoiceInputControls(dictation: reporter.dictation)`, so there is only one. Either way the saved microphone (`bugkit.dictation_microphone`) is shared.
+
+The pieces are public too: `BugMicrophonePicker(dictation:)` is the menu, and `BugInputLevelMeter(level:)` draws `NoteDictation.level`, a `DictationInputLevel` whose `value` is the RMS of each captured buffer in dBFS mapped linearly from -60 dB (0) to full scale (1), rising at once and falling smoothly, published about 20 times a second on the main actor, and 0 whenever dictation is not listening. The level is its own observable object so only the meter redraws that often, not every view observing the dictation. An app with its own capture (not `NoteDictation`) can draw its level with `BugInputLevelMeter(value:)`. Each view takes an accessibility identifier (`accessibilityIdentifier:`, or `identifierPrefix:` on the combined view; defaults `voice-input-microphone-picker` and `voice-input-level`). These views are iOS only, like the report sheet.
+
+For Deepgram, keep the vendor key in the app's key store, or have your server issue a short-lived access token:
+
+```swift
+var options = BugReporterOptions()
+options.dictation = true
+let hooks = BugReporterHooks(
+  logger: log.logger,
+  dictationProvider: {
+    DeepgramDictationProvider(credential: {
+      .accessToken(try await speechServer.fetchDeepgramToken())
+      // Or: .apiKey(try await keyStore.deepgramKey())
+    })
+  })
+let reporter = BugReporter(hooks: hooks, options: options)
+```
+
+`fetchDeepgramToken` and `keyStore` are your app's code; BugKit does not provide a token server or store keys. Deepgram receives audio when this provider is selected, so the app's voice-input/privacy text should describe that. No vendor credentials or spoken text are written into dictation event logs. The adapter uses [Deepgram's streaming Listen API](https://developers.deepgram.com/reference/speech-to-text/listen-streaming), with Nova-3 by default, configurable model/language, and [API-key or temporary-token authentication](https://developers.deepgram.com/guides/fundamentals/token-based-authentication). It sends `CloseStream` and drains final results before saving.
+
+To use your own server/library, conform an actor or a Sendable type to `BugDictationProvider`, then return a fresh instance from the same hook. `start()` returns an `AsyncThrowingStream<String, Error>`. Each value is the complete spoken text so far, replacing the previous spoken value. BugKit prefixes the text typed before dictation. Audio chunks passed to `appendAudio` are mono signed little-endian PCM16 at 16 kHz. `finish()` must drain final text and close the stream; `cancel()` must promptly unblock stream and network work. The capture queue is bounded; a service that falls behind reports an error rather than dropping words silently.
+
+“Log it” and “Log it and another” wait for the provider's final words. When “Log it and another” is used while dictating, the fresh report starts listening again by itself, in either `options.another` style; a restart that cannot happen (host holds the mic, permission withdrawn) shows the usual dictation problem and each attempted restart is logged as `dictation_carried`. A finish failure keeps the sheet and current note open. Cancel/dismiss invalidates permission, audio and provider callbacks so they cannot write into a later report. The UI shows startup/finish progress and disables duplicate operations.
+
+Apple dictation treats zero-duration partial timing as unavailable, so a later timing revision does not append that partial again. It uses the duration of submitted PCM audio to recognize a genuinely later stretch, and final corrections replace the current stretch. A cumulative final that starts before the current stretch replaces only the earlier stretches its clock overlaps, even when it revises their words; untouched earlier stretches stay. After a clock reset, or without ranges for earlier stretches, which stretches a final covers is ambiguous, so completed speech is kept and the final revises only the current stretch. `DictationJoin` callers can pass `observedAudioEnd:` (the submitted audio duration when observing a result); without timing evidence it favors a revision over guessing that speech restarted. This avoids text-based deduplication and retains deliberate repeated timed utterances. The one text check: a single transcript that is exactly one phrase of two or more words twice with nothing between ("…to archiveI should…", which on-device recognition can hand over) is kept once; a one-word double, or a phrase repeated with a space or comma, stays as spoken.
+
+A private app's audio capture and Deepgram engine were the design reference for input selection and streaming segment finalization. Its `Engine` interface is different; an existing app-owned engine needs a `BugDictationProvider` adapter. Apps already using the shared BugKit report sheet get the mic menu when they enable dictation. CG/EA can opt into Deepgram by adding the factory hook; Mac apps can use the provider API with their own PCM capture, since the shared report sheet and mic picker are iOS views.
+
+## BugKitTracing: where the time went
+
+BugKitTracing (`.product(name: "BugKitTracing", package: "bug-kit")`) sends traces to an OTLP/HTTP collector as JSON.
+It links nothing else from BugKit. Store the user's collector setting in the app, leaving the key unset until they
+save a value. Use `TraceCollector` to resolve the address at launch.
+
+```swift
+import BugKitTracing
+
+let saved = UserDefaults.standard.string(forKey: "trace_collector")  // nil: never changed; "": turned off
+let collector = TraceCollector.address(saved: saved, cockpit: cockpitURL)  // "" with no https Cockpit: off
+Tracing.shared.start(
+  TracingConfig(endpoint: URL(string: collector), cockpit: cockpitURL, service: "my-app", version: "1.2 (34)"))
+```
+
+The `cockpit` argument to `TraceCollector.address` accepts a `URL?` or a `String`. The string overload trims
+whitespace and newlines before parsing. For a Settings placeholder, pass `saved: nil` to show the derived address.
+When supplying an endpoint directly to `TracingConfig`, pass the full traces URL. An unusable endpoint leaves
+tracing off and `start` returns `false`.
+See the [collector defaults and endpoint requirements](superpowers/specs/2026-12-03-tracing-design.md#behaviour).
+
+```swift
+try await Tracing.shared.trace("chat.send", kind: .client) { span in
+  var request = request
+  Tracing.shared.propagate(span, in: &request)  // adds traceparent for the Cockpit only
+  span.set(.httpRoute, .word("/chat"))
+  let (data, _) = try await URLSession.shared.data(for: request, delegate: TraceRedirectDelegate())
+  …
+}
+```
+
+- Time steps, never frames: launch, network calls, saves, model or speech calls, shares and sends.
+- Names and words must be written in the source (`StaticString`). Text made while the app runs doesn't compile.
+- Send every propagated request with `TraceRedirectDelegate`, as the task's or the session's delegate. It takes
+  `traceparent` off when a redirect leaves the Cockpit.
+- A background session must not propagate: it follows redirects without asking a delegate.
+- Call `flush()` when the app goes to the background. What can't be sent is dropped.
+- For frames, make one `FrameSampler` per timing thread after `start`, and call `begin()` and `end(_:stage:)`.
+- For camera frames, make one `FrameSampler(window: "camera.window", budgetMs: nil)` per stage (any window name), so
+  camera windows stay apart from the screen's and keep no frame only for being over 16.7 ms (story 075).
+
+## VoiceKit: speech to words in an app or a keyboard
+
+VoiceKit is the package's second library (`.product(name: "VoiceKit", package: "bug-kit")`), with no UI and nothing
+from BugKit, so a keyboard extension can link it (bug-kit#26). It is not in 0.3.18 or earlier. Stories 050–052 and 054–056; designs in
+`docs/superpowers/specs/2026-12-02-voicekit-design.md` and
+`docs/superpowers/specs/2026-12-03-voicekit-microphones-design.md`.
+
+```swift
+import VoiceKit
+
+var options = DeepgramSpeechEngine.Options()
+options.finalization = .live            // or .service (exact, slower) or .forced(every: .seconds(1))
+let engine = DeepgramSpeechEngine(options: options) { event, fields in
+  log(event, fields)                      // counts, durations and modes only
+}
+let segments = try await engine.start { .apiKey(key) }
+let reader = Task { @MainActor in
+  for try await segment in segments { segment.isFinal ? commit(segment.text) : showPending(segment.text) }
+}
+do {
+  try await capturePCMUntilStopped { pcm16 in
+    try await engine.appendAudio(pcm16)
+  }
+  try await engine.finish()
+} catch {
+  await engine.cancel()
+  _ = await reader.result
+  throw error
+}
+try await reader.value
+```
+
+- Your capture loop feeds 16 kHz mono PCM16 and returns after it has sent the last chunk. Empty chunks are ignored;
+  a chunk that ends mid-sample throws `invalidAudio`. The five-second
+  `finish()` deadline covers the stop request and final results.
+- Pass a key or token to each Deepgram `start` call. VoiceKit sends it in the WebSocket handshake to
+  `api.deepgram.com` using the `token` or `bearer` subprotocol.
+- `AppleSpeechEngine` (iOS) uses `start()` and requires on-device recognition. The app requests speech permission.
+- Keep reading segments while audio flows. If 64 are waiting unread, the next one ends the session with
+  `segmentOverflow`; the ones already waiting can still be read.
+- Call `SpeechTranscript.update(segment)` for each segment to get the whole note.
+- Session failures use `SpeechEngineError` and carry no words, reply body, address or key. A refused key is
+  `credentialRejected` and a device with no network is `noNetwork`, each only when the session never connected. Any
+  other failure to connect is `connectionLost`, and so is every connection lost after it was made, whatever the cause
+  (Larry, 2026-12-02, igor2-88g.2014). Cancellation uses `CancellationError`.
+- `MicrophonePicker` (stories 054–056) lists microphones, remembers a pick and keeps it while recording. Make one
+  with `SystemMicrophoneSession()` and `MicrophoneStore.defaults()` (pass your own `UserDefaults` in an extension).
+  Set your category and activate first, then call `start()`; call `routeChanged()` on
+  `AVAudioSession.routeChangeNotification`, and `stop()` when recording ends. It never changes the category, mode
+  or activation, so a call keeps `.voiceChat`. It makes at most two requests (for the pick or Automatic) until the mics
+  on offer change, you pick again or a new recording starts; a failed request, or one past the limit, returns `.refused`.
+  The exception is a `start()` that forgets a missing pick: it returns `.forgotten` and only logs the failure.
+  If the list of mics can't be read or is empty and the pick isn't in use, it returns `.unreadable` at once: recording
+  uses whatever mic the system is using, and no try is used. It reads the list again for about 3 seconds and asks for
+  the pick when it can; after that it logs `microphone_unreadable` once, and a later `routeChanged()` asks (Larry's
+  engineering decision, 2026-12-03).
+  Re-arm your own tap when the input's format changes. Each app still
+  feeds the engine audio itself; `SpeechInput` is the seam for sharing that.
+
+## macOS storage and Command Line Tools
+
+`BugStore()`, `SessionLog(prefix:)` and `CrashReports.shared` share `BugStorage.defaultDirectory`.
+On macOS this is `~/Library/Application Support/<bundle ID>/`; an unbundled SwiftPM/command-line app uses
+its executable name, such as `lcd-timer`. iOS and watchOS continue using their app-container Documents folder.
+Report and log paths remain relative to the root, so the same report format works on every platform.
+
+Existing explicit directories remain authoritative. An app such as Magic Monitor using
+`~/Library/Application Support/MagicMonitor` can retain that store; pass the same root to `SessionLog` and
+its `crashes` child to `CrashReports.install(folder:logger:)`. Updating does not move or delete existing
+reports from `~/Documents`. If an app previously used the old defaults, retain an explicit old root while
+draining it, or move its owned evidence deliberately before switching all three writers together.
+
+The What's new views remain available to Mac apps. Their Mac dismissal state uses explicit SwiftUI wrapper
+storage to avoid requiring the `@State` macro plugin that Command Line Tools-only SDKs do not ship.
+`WhatsNewSeen` remains a Foundation API. CI builds and runs the CLT-only consumer in `Tools/CLTConsumer`.
+A desktop-only GUI test presses the Mac row's ✕ and checks the row disappears and stays hidden; headless CI
+skips it, so run it on a logged-in Mac with `BUGKIT_GUI_TESTS=1 swift test --filter WhatsNewMacDismissTests`.
+
+## App Group storage
+
+For a host app that shares evidence with an extension, point the store and log at an explicit directory inside the App Group. Enable the same App Group entitlement on the host and whichever extension writes its own evidence. Resolve it through `FileManager`; do not hard-code the container's UUID or silently fall back to the app's private Documents.
+
+```swift
+guard let group = FileManager.default.containerURL(
+  forSecurityApplicationGroupIdentifier: "group.com.example.myapp"
+) else { fatalError("Missing App Group entitlement") }
+let documents = group.appendingPathComponent("Documents", isDirectory: true)
+try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+let store = BugStore(documents: documents)
+let log = SessionLog(prefix: "host", documents: documents)
+CrashReports.shared.install(folder: documents.appendingPathComponent("crashes"), logger: log.logger)
+let reporter = BugReporter(
+  hooks: BugReporterHooks(sessionLog: { log.position }, logger: log.logger, flushLog: { log.flush() }),
+  store: store)
+```
+
+Keep report paths relative to this `documents` root. Add `"app_group": "group.com.example.myapp"` to this app's listener entry; it then pulls the group's `Documents` through `appGroupDataContainer`, including logs and crash evidence. Existing entries without `app_group` still pull the app container. [Listener configuration](ops/listener.md#configure) includes the full entry and backfill commands.
+
+For memory-constrained keyboard extensions, link BugKit into the **host target only**: leave the `BugKit` product out of the extension's package dependencies and Link Binary With Libraries phase (with XcodeGen, list the `BugKit` product under the host's `dependencies` only; the extension can still link the separate [`BugKitKeychain`](#a-keychain-item-of-your-own-bugkitkeychain) product and [VoiceKit](#voicekit-speech-to-words-in-an-app-or-a-keyboard)), and keep the extension's existing minimal evidence writer. The host can read or attach that evidence through its hooks. Use distinct filenames or process prefixes for host and extension logs; this directory example does not establish cross-process safety for shared log/crash writers.
+
+An extension that does have room can link BugKit: `BugReport`, `BugStore`, `BugReportWriter` and `SessionLog` compile with `APPLICATION_EXTENSION_API_ONLY = YES`. `BugReporter`, `BugReportSheet`, `BugReportButton` and `.bugReporting` use `UIApplication` and are unavailable in iOS application extensions, so using them there is a compile error. CI compiles an extension consumer of the model and store, and checks that one constructing `BugReporter` is rejected. Extension-safe does not mean small: host-only linking is still the setup for a 20 MB keyboard budget.
+
+## Private-text apps
+
+An app displaying transcripts or other private text can disable automatic screen images while keeping the issue note and its app-supplied state:
+
+```swift
+var options = BugReporterOptions()
+options.captureScreenshots = false
+options.dictation = false
+options.richDiagnostics = false
+let reporter = BugReporter(hooks: hooks, options: options, store: store)
+```
+
+`captureScreenshots` defaults to `true`. Turning it off skips the renderer for the sheet, “Log it and another” recapture, and launch-hook reports. No screenshot is displayed or written by those paths. Automatic reports already have no screenshot. Rich diagnostics default to `true`, so a private-text app must turn them off as shown: breadcrumbs and the accessibility snapshot can name what is on screen. Dictation defaults to `false`; it is set here so the configuration is easy to audit. These options do not redact the user's note, app-provided context, session logs or `extraFiles`: the app must keep dictated text out of those hooks and logs. Apps calling `BugReportWriter.save` directly own their `screenshotPNG` argument.
+
+## Private CloudKit delivery
+
+This path is opt-in and intended for your devices on the same iCloud account. A phone on cellular can upload a
+report while away from the Mac; the Mac's login-session listener downloads it on its next poll, files it in the
+configured tracker and appends the agent's inbox line. Keep the Mac awake/online and the listener running.
+Neither Bluetooth pairing nor `devicectl` reachability is required for CloudKit. `bugs.jsonl` and local evidence
+remain available for the existing device pull. No runtime package dependencies are added.
+
+The actual container, team and environment for Igor's devices live only in the Mac's
+**`~/.config/bug-kit/cloudkit.json`**. Every agent reads its `container` and `environment` there. This document
+and committed project files use the placeholder `iCloud.com.example.BugKitReports` and never real team IDs,
+UDIDs, emails or account identifiers.
+
+### Each app's agent
+
+1. **Pin BugKit 0.3.18 exactly for new adoption**: `prepare(documents:)` below (uploading only reports saved
+   after opt-in) and `BugKitAboutLink` are new in 0.3.3; 0.3.5 makes shake-to-report work over sheets and alerts.
+   - Xcode: **File › Add Package Dependencies** → `https://github.com/idvorkin/bug-kit` → **Dependency Rule:
+     Exact Version** → `0.3.18`. For an existing dependency, use the project's **Package Dependencies** tab.
+   - XcodeGen: `packages: { BugKit: { url: https://github.com/idvorkin/bug-kit, exactVersion: 0.3.18 } }`.
+   - SwiftPM: `.package(url: "https://github.com/idvorkin/bug-kit", exact: "0.3.18")`.
+
+   Existing senders on 0.3.0–0.3.2 stay compatible: their CloudKit report format works with the updated reader,
+   and they do not call `prepare`. lcd-timer and Magic Monitor's Mac side need 0.3.1 or later for the Mac
+   storage, CLT and listener fixes; 0.3.2 or later also stops dictated notes from repeating their words and adds
+   the CloudKit reader's missing query index diagnostics.
+2. Add **Signing & Capabilities → + Capability → iCloud**, check **CloudKit**, and select the shared container
+   from the local config alongside any existing iCloud Documents containers. All sending apps and the Mac reader
+   must have this same container authorized in their provisioning profiles. Do not reuse a Documents container
+   without enabling CloudKit for it. Keep team/account/device identifiers in local configuration, not committed
+   project files or docs.
+3. Sign in to the same **iCloud user account** on the phone/watch and Mac. The developer signing account is a
+   different requirement. Sender and reader must use the same **Development or Production** database
+   environment: Xcode-installed debug builds use Development; TestFlight and App Store builds use Production,
+   so deploy the schema before using them.
+4. Retain **one delivery actor per store** for the app's lifetime and pass it to the reporter (or directly to
+   `BugReportWriter`). Use the exact same store, including its App Group Documents path when applicable:
+
+```swift
+let delivery = CloudKitReportDelivery(
+  containerIdentifier: "iCloud.com.example.BugKitReports", store: store, logger: log.logger)
+try await delivery.prepare(documents: store.documents) // before exposing any report UI
+let reporter = BugReporter(
+  hooks: BugReporterHooks(sessionLog: { log.position }, logger: log.logger, flushLog: { log.flush() }),
+  options: options, store: store, info: info, delivery: delivery)
+Task { await delivery.start() } // launch; repeat on foreground
+```
+
+For a watch or Foundation-only caller:
+
+```swift
+try await delivery.prepare(documents: store.documents) // before exposing a writer
+let writer = BugReportWriter(store: store, info: info, logger: log.logger, delivery: delivery)
+let report = await writer.save(note: note, screen: "watch", context: [:], screenshotPNG: nil,
+                               log: log.position, extraFiles: nil)
+```
+
+CI compiles both snippets against the iOS and watchOS SDKs from `Tests/Adoption/CloudKitAdoption.swift`; keep
+them identical when editing either.
+
+The relevant entitlements are `com.apple.developer.icloud-services = ["CloudKit"]` and
+`com.apple.developer.icloud-container-identifiers = ["iCloud.com.example.BugKitReports"]`; Xcode/provisioning
+also supplies the container environment for iOS/watchOS apps. Enable the iCloud capability and select the
+authorized container; do not manually add the Mac distribution reader's environment entitlement to their
+entitlements files. Do not copy a signature's generated team-prefixed entitlements into source control.
+A build whose executable is not signed with both entitlements for the container (an unsigned simulator or
+UI-test build, or an app with iCloud Documents but not CloudKit) never creates a `CKContainer`: delivery
+fails with `CloudDeliveryError.notEntitled`, is not retried, and reports stay local. A launch with nothing
+to send makes no CloudKit call.
+The app owns the opt-in preference: construct/pass delivery only when enabled. `stop()` stops
+app-level retry timers; an already submitted CloudKit daemon operation may still finish.
+
+**Only reports saved after opt-in are delivered.** Await `prepare(documents:)` before exposing the reporter or
+writer: it durably records activation without contacting iCloud. The writer also prepares before any local
+report work, protecting the first save even if the launch `Task` has not run. The first preparation records
+the IDs already in `bugs.jsonl` as pre-opt-in history; those stay local for the device pull and are never uploaded. Every later
+report is eligible by ID, not by its timestamp: if the app dies between saving and enqueueing, or evidence
+cannot be staged yet, the next `start()` or save stages it again. Call `start()` at launch/foreground for
+automatic retries; scheduling a launch `Task` alone does not establish the opt-in boundary. The boundary is
+recorded once per store and container: if the app later turns delivery off and back on, reports saved while it was off are uploaded too.
+
+Saving completes locally before a network request. The immutable outbox lives below
+the store root at `bug-delivery/cloudkit-<container-hash>/`. Uploads explicitly allow cellular, use user-initiated QoS,
+and are long-lived CloudKit operations so the system can continue an already submitted operation after the app
+exits. Only an idle request times out after 60 seconds; a large upload over a slow cellular link is not cut off
+by a total deadline. Its operation ID is persisted and callbacks reattach after restart. Stable report UUID
+record IDs make uncertain acknowledgements safe to retry. Transient network and account errors, including a
+signed-out iCloud account, retry automatically with exponential backoff (5 seconds up to five minutes),
+respecting CloudKit's retry-after delay. Call `start()` at launch/foreground to resume work after termination;
+`flush()` runs one pass and returns the uploaded count. Timers cannot run while iOS suspends an app, and new
+retries still need a later app execution opportunity. A failed save that never submitted an operation is not
+guaranteed to reach the Mac while the app remains suspended. Test that case on the device; do not infer it from
+a local success message.
+
+Missing evidence stays local and logs `bug_delivery_pending`, without keeping retries alive; the next `start()`
+or save tries again. Evidence that can never be staged (over the limits below, or a path outside the store) is
+given up on once: the outbox writes `skipped/<id>.json` with the reason, logs `bug_delivery_skipped`, and no
+later launch contacts CloudKit for it. The report stays local for the device pull. A corrupt queued payload or permanent configuration error logs
+`bug_delivery_stopped` and needs attention. Limits: 100 attachments, 20 MB total unencoded evidence, 30 MB
+encoded asset. Large video reports use the local/device fallback; trim evidence before saving if cloud delivery
+is required. Account bindings prevent silently delivering an old outbox into a different iCloud account.
+Do not erase them casually; finish the original account's queue or explicitly archive its store first.
+
+### Mac reader and listener
+
+A bare command-line tool cannot carry the profile required for CloudKit's restricted entitlement. The only
+reader is a tiny headless `BugKitCloudReader.app`, built from `Tools/CloudKitReader` by XcodeGen/Xcode, with
+`Contents/embedded.provisionprofile`. Its executable can be invoked directly by the listener; it checks its
+bundle, signature, embedded profile, container entitlement and configured environment before touching CloudKit.
+The supplied build recipe signs with **Apple Development** and omits
+`com.apple.developer.icloud-container-environment`: Mac Team Development profiles do not grant that key.
+Preflight accepts its absence only when the configured environment is Development; explicit environment
+mismatches are rejected. Production requires a separately provisioned distribution reader with an explicit
+Production entitlement (for example, Developer ID signing). The Development build script rejects a
+Production configuration instead of installing a reader that cannot pass this check.
+Apple documents this
+[app wrapper requirement](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles).
+
+The signed reader builder takes the signing lock and runs the [screen-lock guard](ops/signing.md#no-provisioning-builds-while-the-mac-is-locked). It waits for Mac unlock before provisioning, prevents display sleep during the build, and stops on account-loss messages without installing or retrying.
+
+Keep signing/runtime values in **`~/.config/bug-kit/cloudkit.json`** (mode 600), never in this repo:
+
+```json
+{
+  "team": "YOURTEAMID",
+  "bundle": "com.example.BugKitCloudReader",
+  "container": "iCloud.com.example.BugKitReports",
+  "environment": "Development",
+  "app": "~/Applications/BugKitCloudReader.app",
+  "inbox": "~/tmp/agent/bugs/cloudkit"
+}
+```
+
+**The generated Xcode project shows `com.example` placeholders unless locally overridden.** The build script
+passes the real values from this JSON through ignored `DerivedData/CloudKitReader/signing.xcconfig` to its
+command-line build; opening the generated project in Xcode does not apply that override. Before using
+**Signing & Capabilities** in the GUI, set the generated project's bundle ID and container to the actual
+`bundle` and `container` from the local config. Do not register the example app IDs or containers, or use
+**Fix Issue** while placeholders are selected. Keep these GUI overrides local; regeneration replaces them.
+
+Building is heavy work: only one build or simulator runs on this Mac at a time. Wait for an explicit build turn,
+then run a standalone build under the shared build lock:
+
+```sh
+chmod 600 ~/.config/bug-kit/cloudkit.json
+lockf -k -t 3600 ~/tmp/agent/locks/build.lock python3 scripts/build-cloudkit-reader.py
+# Compile without provisioning when setting up CI/development (cannot access CloudKit):
+lockf -k -t 3600 ~/tmp/agent/locks/build.lock python3 scripts/build-cloudkit-reader.py --unsigned
+```
+
+Do not take `build.lock` again inside a command whose caller already holds it and says so;
+the nested `lockf` would wait for itself. The signed build additionally runs
+`lockf -k -t 900 ~/tmp/agent/locks/xcode-signing.lock scripts/signing-guard.sh xcodebuild ... -allowProvisioningUpdates`, uses two compiler
+workers, verifies the signature/profile and installs to the local config's `app` path. Generated signing
+settings and raw logs are ignored under `DerivedData/`; they can contain private identifiers. Do not commit
+or publish those logs.
+
+Run signing builds outside the agent sandbox so Xcode can provision (the guard signs with the Mac's App Store
+Connect key when it has one, else Xcode's account session; see `docs/ops/signing.md`); the build
+uses both `-allowProvisioningUpdates` and `-allowProvisioningDeviceRegistration` under the signing lock.
+`No Accounts` from a sandboxed process does not establish that Igor must add an Xcode account.
+
+Add to **`~/.config/bug-kit/apps.json`**, retaining its existing app/tracker entries:
+
+```json
+{
+  "poll_seconds": 60,
+  "cloudkit_config": "~/.config/bug-kit/cloudkit.json",
+  "apps": [
+    { "name": "example", "bundle": "com.example.app", "tracker": { "kind": "github", "repo": "owner/app" } }
+  ]
+}
+```
+
+The listener invokes the helper **first on every poll**, even with no paired devices or if device discovery
+fails, then pulls reachable devices as before. It still consumes complete previously downloaded folders after
+a failed sync, but the failure makes status unhealthy. Dry runs skip CloudKit downloads and consume only
+existing local folders.
+
+Reports use private `BugKitReport` records keyed by UUID, with `bundle` (String), `reportedAt` (Date), `payload`
+(Asset). The reader paginates, skips complete local folders, and atomically installs report/evidence/length
+manifests. Cloud records are retained. Download folders and local receipt files are retained too; do not delete
+them as routine cleanup or old reports will download again. The same seen-store delivery ledger deduplicates
+CloudKit and device pulls by app bundle + report UUID; existing inbox history also recovers receipts after a
+lost seen-store write. An inbox-write failure retries that handoff without creating another tracker issue.
+CloudKit downloads file immediately, because the sender uploads only post-opt-in reports; the device lane
+keeps its existing first-contact baseline.
+
+Before the first Development upload creates `BugKitReport`, CloudKit can answer the initial record-type
+query with `unknownItem` (code 11). The reader treats that initial query as an empty successful sync:
+`cloudkit_sync` has `ok: true` and `downloaded: 0`, and later polls still query for newly uploaded reports.
+Missing assets, pagination failures, authorization/network failures and missing query indexes still fail
+the sync. An empty success is bootstrap health, not evidence that a saved report reached the Mac.
+
+After the first upload, code 12 (`invalidArguments`) with **“Field 'recordName' is not marked queryable”**
+means the Development schema is missing the index required to list records. This is a failed sync, not an
+empty inbox. Add **Development → Schema → Indexes → BugKitReport → Add Basic Index → recordName → Queryable
+→ Save** in the [CloudKit Console](https://icloud.developer.apple.com/), wait for the index to be ready, and
+retry. No Sortable index is needed: the reader does not sort the query. The reader cannot create this index.
+The listener's `cloudkit_sync` log and health expose `code: 12`, `reason: missing_query_index`, and a fixed
+index action without copying raw server/account details.
+
+For a local investigation, add **`--diagnostics`** after the reader arguments to print the full CKError,
+server message and user info to stderr. Normal operation keeps raw errors out of logs. Diagnostic output can
+contain private identifiers; keep it local when reporting a problem:
+
+```sh
+~/Applications/BugKitCloudReader.app/Contents/MacOS/BugKitCloudReader \
+  --container iCloud.com.example.BugKitReports --inbox ~/tmp/agent/bugs/cloudkit \
+  --environment Development --diagnostics
+```
+
+Substitute the container from your local config. Run the signed app outside an agent filesystem sandbox;
+sandboxed execution can hide Xcode accounts or iCloud access. Retrying after an index fix should return
+`ok: true` and download eligible records; confirm each report reaches filing and the agent inbox separately.
+
+
+### Sender save acknowledgment
+
+The sender marks a report sent only after both operation completion and a matching per-record server save
+succeed. The returned record must match the report UUID, default zone, BugKitReport type and app bundle;
+this also guards restored long-lived operations. Missing, mismatched or duplicate acknowledgments fail
+closed and leave the queued report eligible for recovery instead of emitting `bug_delivery_uploaded`.
+Native CloudKit errors retain their existing retry policy. An invalid acknowledgment logs
+`bug_delivery_pending` with a `reason` field, then `bug_delivery_stopped`; it requires attention and is
+retried at a later start/foreground, rather than reported as delivered. Local report files remain.
+
+This verifies the save acknowledgment, not Mac receipt. It does not add a post-save readback, prove
+cross-client visibility, or resend reports already in `sent/`. Correlate the upload UUID with the Mac's
+`cloudkit_downloaded` event and filing/inbox receipt; use the direct diagnostic below when a report is absent.
+
+### Diagnose a report missing from the query
+
+Use the sending report's full UUID (not its tracker issue ID) with the signed reader:
+
+```sh
+~/Applications/BugKitCloudReader.app/Contents/MacOS/BugKitCloudReader \
+  --container iCloud.com.example.BugKitReports \
+  --fetch-report 00000000-0000-4000-8000-000000000001 --environment Development
+```
+
+Substitute your local container and report UUID; run outside the agent sandbox. This performs
+`CKDatabase.record(for:)` against the same private database/default zone as normal downloads, bypassing
+the listing query. It does not write an inbox folder, file an issue, or alter USB/cloud delivery receipts.
+The `cloudkit_fetch_report` event reports:
+
+- `ok:true, found:true`: the record is directly accessible. If a contemporaneous listing in the same
+  scope omits it, investigate query discovery/indexing. `report_type_matches`, `has_bundle` and
+  `has_payload` describe basic shape only; finding a record is not proof of valid downloaded evidence.
+- `ok:true, found:false, code:11, reason:record_absent`: CloudKit returned `unknownItem` for that exact ID
+  in this database/zone. Check sender UUID, account, container and signed environment; this does not
+  prove the record was never uploaded or is absent from a different scope.
+- `ok:false, reason:fetch_failed` (exit 1): authentication/network/other errors are inconclusive, not
+  evidence that the record is absent. Argument errors exit 2. Successful found/absent probes exit 0.
+
+Append `--diagnostics` for raw error details on stderr, keeping that output private. `--environment`
+validates the executable's signed environment; it cannot switch Development/Production at runtime.
+Build and live-run this diagnostic only in the assigned build turn.
+
+### Igor's setup and real acceptance check
+
+Before the live check, confirm these setup steps with Igor:
+
+1. **Xcode → Settings… → Accounts**, confirm the existing developer account and team are available. Add or
+   refresh the account only if needed; run the signing build outside the sandbox first. Then, in each
+   adopting app's target and in the generated `BugKitCloudReader` project, open
+   **Signing & Capabilities**, select that team, and under **iCloud** check **CloudKit** and the container named
+   in `~/.config/bug-kit/cloudkit.json` (use **+** under Containers to create it once if it does not exist).
+2. In the [developer portal](https://developer.apple.com/account/resources/identifiers/list): **Certificates,
+   Identifiers & Profiles → Identifiers →** each app ID and the reader's bundle ID **→ iCloud → Edit**, assign
+   the same container, **Save**. Regenerate or let Xcode refresh the profiles.
+3. Install a build of each app that saves one report in Development, so the `BugKitReport` record type exists.
+   In [CloudKit Console](https://icloud.developer.apple.com/) select the container → **Schema → Indexes →
+   BugKitReport → Add Basic Index → `recordName`, Queryable → Save**. Before using TestFlight/App Store builds,
+   **Deploy Schema Changes…** to Production and use a distribution-signed Mac reader with an explicit
+   Production environment entitlement before setting `"environment": "Production"` in the local config.
+   The supplied Apple Development build recipe handles Development only.
+4. Sign the phone/watch and Mac into the same iCloud user account, and allow
+   cellular data for each app under **Settings → Cellular**.
+5. Run the signed reader build above, then `listener/bug-listener doctor --json`; `cloudkit_signing` must be ok.
+
+Then the physical acceptance check. Use a synthetic report UUID to follow each hop: app `bug_report` →
+`bug_delivery_queued` → `bug_delivery_uploading` / `bug_delivery_retry` → `bug_delivery_uploaded` → Mac
+`cloudkit_downloaded` → `file` → `inbox`. Query the Mac's `listener.log` and `inbox.jsonl` for that UUID and
+require exactly one issue and one inbox line. A phone-local report or CloudKit upload acknowledgement alone is
+**not** the delivery test. Disable Wi-Fi, make the phone unreachable to `devicectl`, save over cellular and
+require the Mac inbox line within one poll after upload. Repeat after offline save/reconnection and app restart;
+verify pending retries rather than silent loss, then return home and pull the device to prove deduplication.
+Confirm a report saved before opt-in never uploads. `doctor --json` checks signing without querying iCloud;
+`status --json` reports the last sync result. Missing entitlements, wrong environment/index, expired profiles,
+disabled cellular/iCloud or a sleeping/offline Mac must be treated as failed delivery, not hidden by an old
+download folder. This live device/cellular test has not been run; it requires Igor.
+
+### watchOS reporting
+
+The package declares watchOS 10. The model, store, writer, session log and CloudKit sender build there, and
+`WatchBugReportView` is the watch's report form; there is no shake, screenshot or phone sheet on the watch. Retain
+one store, log and writer for the watch app's lifetime, and await `prepare(documents:)` before showing the form:
+
+```swift
+let delivery = CloudKitReportDelivery(
+  containerIdentifier: "iCloud.com.example.BugKitReports", store: store, logger: log.logger)
+try await delivery.prepare(documents: store.documents) // before exposing the form
+Task { await delivery.start() } // launch; repeat when the watch app becomes active
+let writer = BugReportWriter(store: store, info: info, logger: log.logger, copySessionLog: true, delivery: delivery)
+```
+
+Present the form from the watch app's own sheet or navigation:
+
+```swift
+WatchBugReportView(session: WatchBugReportSession(writer: writer, screen: "card", context: ["card": .int(7)], log: log))
+```
+
+- **The note** comes from the watch's system text input (`TextFieldLink`). The form refuses a blank note, closes
+  only once the report is in `bugs.jsonl`, and keeps the note when the save fails so the person can retry.
+- **An app with its own input** calls `try await session.save(note:)` directly. It throws `emptyNote` or
+  `indexNotWritten`, never reporting success for a report the listener cannot read.
+- **The report** has the phone's format: UUID, context, the copied session log, and no screenshot.
+- **Delivery without the phone:** authorize the watch app's own App ID for the same private container as the Mac
+  reader, and add the iCloud/CloudKit capability to the watch target. Keep the watch and Mac on one iCloud account.
+  No WatchConnectivity relay is needed.
+- **The listener** files a CloudKit report only when its bundle ID is in `apps.json`, so give the watch bundle ID its
+  own entry (its own `name`, the same `repo` as the phone app). Reports from an unlisted bundle are skipped.
+- **Not uploaded:** crash files and reports saved before opt-in stay local, as on the phone. Keep the app's existing
+  watch pull path for those.
+
+CI compiles this snippet against the watchOS SDK from `Tests/Adoption/WatchReportingAdoption.swift`; host tests
+cover the save. A real watch entry reaching an issue on the Mac still needs Igor's check (bug-6lt): don't retire an
+app's old watch reporter until it passes.
+
+
+## About / version in Settings
+
+Requires BugKit 0.3.3 or later (pin 0.3.18 exactly, as in [CloudKit adoption](#each-apps-agent)). Place `BugKitAboutLink()`
+in a Settings `List` or `Form` inside the app's `NavigationStack`. It opens the
+shared `BugKitAboutView`: app name, version (build), short commit linked to GitHub, and repository link.
+The same view supports iOS, macOS and watchOS. For a custom navigation label or a sheet, present
+`BugKitAboutView()` directly; give a Mac sheet/window its usual size.
+
+The metadata comes from the **built app's Info.plist**, not the BugKit package or runtime git. Reuse
+`BugKitCommit` from report setup above, and add `BugKitRepositoryURL` containing the app's HTTPS GitHub
+repository URL. The name uses `CFBundleDisplayName`, falling back to `CFBundleName`; version and build
+use `CFBundleShortVersionString` and `CFBundleVersion`. Missing values display “Unknown”; missing or
+invalid links stay unavailable. A short existing commit is supported; a full SHA makes the commit link
+unambiguous. Dirty builds show `-dirty` and explicitly link only the base commit.
+
+For a generated Info.plist, add these settings to the app target's xcconfig (the empty `$()` keeps the
+URL's double slash from starting an xcconfig comment):
+
+```xcconfig
+INFOPLIST_KEY_BugKitCommit = $(BUGKIT_COMMIT)
+INFOPLIST_KEY_BugKitRepositoryURL = https:/$()/github.com/OWNER/REPO
+```
+
+If the app maintains an explicit Info.plist instead, add `BugKitCommit = $(BUGKIT_COMMIT)` and
+`BugKitRepositoryURL = https://github.com/OWNER/REPO` there. Substitute the **app's** repository, and pass
+`BUGKIT_COMMIT="$(git rev-parse HEAD)"` on its existing build command, evaluated in the app checkout.
+Keep this on every build path (local and CI); a hardcoded SHA or a stale generated xcconfig is not build
+provenance. Apps using the existing `git describe --always --dirty --exclude='*'` value may retain it.
+
+After that metadata setup, each app's Settings adoption is one line:
+
+| App | Settings row | `BugKitRepositoryURL` |
+| --- | --- | --- |
+| Context Grabber (#303) | `BugKitAboutLink()` | `https://github.com/idvorkin/context-grabber` |
+| An app with model rows | `BugKitAboutLink(extraRows: [.init(title: "Model", value: modelName), .init(title: "Model version", value: modelVersion)])` | `https://github.com/OWNER/REPO` |
+| Any other app | `BugKitAboutLink()` | `https://github.com/OWNER/REPO` |
+
+`modelName` and `modelVersion` are the app's own strings; BugKit does not infer or load a model. Extra rows
+remain in the supplied order, and duplicate titles are allowed. `BugKitAboutInfo(bundle:)` defaults to the
+main bundle; pass a different bundle explicitly when the Settings screen represents a different app target.
+Host tests cover metadata fallback, short/dirty commits and repository/commit URL construction. Once the
+build turn is granted, verify the actual built Info.plist and open both links in each adopting app's Settings.
+
+## Updates
+
+Story 035 (#151). `BugKitUpdatesLink(logger:)` (or `BugKitUpdatesLink(cockpit:logger:)`, both below), next to
+`BugKitAboutLink()` in Settings, opens the shared `BugKitUpdatesView` (iOS): this build against the Cockpit's over-the-air
+builds. It says "Up to date", or "N newer builds are on the Cockpit" (kept builds: the Cockpit keeps one a day for a
+week, so not a count of commits) with an Install button for the newest build (its `itms-services://` link) and, for
+each newer build, the stories it added. A build the Cockpit doesn't list (a local build, or one older than the page keeps) sees every listed build.
+A listed build with no `sha` is never counted as newer; when this build names no commit, it says it can't compare and lists
+every build with Install. A failed read or an unreadable answer shows "Can't reach the Cockpit" as a copyable
+`BugProblem` (not filed automatically: offline is expected) with Retry. With no Cockpit address, the `cockpit:` form
+shows that same error, and the settings-only form shows no row.
+
+Settings-only, the usual way: set the Cockpit in the app's Info.plist and add the one row.
+
+```xml
+<key>BugKitCockpitURL</key><string>https://your-cockpit.example</string>   <!-- or $(BUGKIT_COCKPIT_URL) from an xcconfig -->
+```
+
+```swift
+BugKitUpdatesLink(logger: log.logger)  // reads BugKitCockpitURL; no usable key, no row
+```
+
+In an xcconfig, `//` starts a comment, so a plain `https://…` reaches the Info.plist as `https:` and the row is hidden.
+Split the slashes with an empty `$()`:
+
+```
+BUGKIT_COCKPIT_URL = https:/$()/your-cockpit.example
+```
+
+An app whose Cockpit address is a runtime setting passes it instead:
+
+```swift
+BugKitUpdatesLink(cockpit: cockpitURL, logger: log.logger)  // cockpitURL: the app's own Cockpit address, or nil
+```
+
+What it needs, all of which an app that already has About and What's new has:
+- **This build's commit** in its Info.plist: the first of `BugKitCommit`, `GitSha` and `BUGKIT_COMMIT` that is 4–40
+  hex digits with an optional `-dirty` (the same rule `scripts/ota-upload.sh` names builds by).
+- **Its What's new feed** (`whats-new.json`, scripts/whats-new.sh): each newer build's changes are the stories in its
+  own bundled feed that are in neither this build's feed nor the next older listed build's.
+- **The Cockpit's build list**, `GET <cockpit>/builds/index.json?bundle=<bundle id>`:
+  `{"builds": [{name, bundle_id, title, version, build, sha, dirty, built_at, install, manifest, changes}]}`, where
+  `sha` is the commit from the ipa's Info.plist (same rule) with any `-dirty` moved to `dirty: true`, absent when
+  the ipa names none, `built_at` is ISO 8601, `install` the `itms-services://` link and `changes` the ipa's own
+  bundled `whats-new.json`, verbatim (null when it has none). Only an `itms-services` link is offered as an install.
+
+`BugKitUpdates.check(cockpit:running:load:)` is the same comparison without the view, for a test or a status line.
+Host tests: `UpdatesTests`.
+
+### The automatic check: a banner when a newer build is served
+
+Stories 036–037 (spec `docs/superpowers/specs/2026-12-14-automatic-update-check-design.md`). One line on the app's
+root view, beside `.bugReporting(…)`:
+
+```swift
+ContentView()
+  .bugKitUpdates(logger: log.logger)  // reads BugKitCockpitURL; no usable key, no check
+// or, when the Cockpit address is the app's own setting:
+  .bugKitUpdates(cockpit: cockpitURL, logger: log.logger)  // nil: no check
+```
+
+On launch and each return to the foreground, at most every 30 minutes (shared by every window, kept across launches
+in UserDefaults), it reads the same `/builds/index.json` as Updates. When a newer build of this bundle id is served,
+a small banner at the top says "Build N is ready" with *What's new* (opens `BugKitUpdatesView` in a sheet),
+*Install* (the build's `itms-services://` link: iOS asks, then installs over the web) and a close button. Closing it
+hides that build (by commit) for good; a later build shows again.
+
+- **Newer** means a higher build number when both are whole numbers (the highest is offered), so a re-published older
+  build that sorts first, or a cable build ahead of the Cockpit, gets no banner, and a build too old to be listed is
+  offered the newest. Without whole numbers, only a build Updates lists as newer than this one. This is why every
+  target should stamp its build number (`scripts/stamp-build-number.sh`).
+- **Logged** as `updates` events: `auto_check` with `trigger` (launch, foreground, background), `status`
+  (`up_to_date`, `behind` and `behind: N`, `not_listed`, `cant_compare`, `no_builds`, `unreachable`) and `offer`;
+  a failure carries `error: "Can't reach the Cockpit"`, `context`, `reason` and `url` (the copyable error Updates
+  shows when opened), and puts nothing on screen. `show_update`, `open_whats_new`, `install_update` and
+  `dismiss_update` follow the banner.
+- It compiles on every platform and does nothing off the iPhone and iPad (Mac Catalyst included), so the line needs no
+  `#if`.
+
+**Optional: a notification when a build lands while the app is in the background** (story 037, off by default). It
+needs background refresh, so three pieces rather than one line:
+
+```swift
+WindowGroup {
+  ContentView().bugKitUpdates(logger: log.logger, backgroundRefresh: "com.example.app.bugkit-updates")
+}
+.bugKitUpdateNotifications("com.example.app.bugkit-updates", logger: log.logger)  // `cockpit:` when it's a setting
+```
+
+```xml
+<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.example.app.bugkit-updates</string></array>
+<key>UIBackgroundModes</key><array><string>fetch</string></array>
+```
+
+The first time the app goes to the background it asks to notify and asks iOS for refresh time; each refresh checks
+(same 30 minutes) and posts "Build N of <app> is ready" once per build, never for a dismissed one.
+
+`BugKitUpdateMonitor` and `BugKitUpdates.offer(running:index:)` are the same logic without the view. Host tests:
+`UpdateMonitorTests`.
+
+### A Keychain item of your own (`BugKitKeychain`)
+
+For any other key (a cloud key, a ledger key), use `KeychainItem` from the `BugKitKeychain` product rather than raw
+`SecItem` calls. It is Foundation and Security only, so an app extension that must not link BugKit (a keyboard) can
+link it. With XcodeGen, add `{ package: BugKit, product: BugKitKeychain }` to that target's `dependencies`:
+
+```swift
+import BugKitKeychain
+
+let deepgram = KeychainItem(
+  service: "com.example.app.shared", account: "deepgram", accessGroup: appGroupID, accessibility: .afterFirstUnlock)
+try deepgram.write(string: newKey)  // updates in place; a refused write keeps the old value; "" removes it
+let key = deepgram.readString()  // nil when absent or unreadable (no Full Access, locked)
+```
+
+Omitting `accessGroup` selects the app's default group for every operation. Pass the exact group when you know it
+to skip discovery. Errors are `KeychainError(call:status:)` and never carry the value. Host tests can pass
+`backend: MemoryKeychain()`. Platforms without Security require an explicit backend.
+
+## Pair with the Cockpit
+
+Stories 042–045 (bug-kit #144). An app asks the Cockpit for its own key: Igor approves a card in his Inbox and the
+app keeps the key. Every app of Igor's on a device shares one identity (a random id, a label and the Cockpit's
+address), so the second app needs nothing typed, and the Cockpit can group one device's requests on one card. Each
+app's key stays in that app's own Keychain group, with only the scopes it asked for, so each can be revoked alone.
+The design is [the shared pairing spec](superpowers/specs/2026-11-24-shared-cockpit-pairing-design.md). The older
+link flow (`PairingLink`, `PairingClient`, stories 040–041) stays as the fallback.
+
+**Entitlements.** The identity lives in the shared access group the link flow already uses. Each app lists its own
+group **first**, then the shared one, in `keychain-access-groups` (XcodeGen `entitlements.properties`):
+
+```yaml
+keychain-access-groups:
+  - $(AppIdentifierPrefix)<the app's bundle id>     # first: the app's key and anything saved without a group
+  - $(AppIdentifierPrefix)com.idvorkin.paired-device  # shared: the device identity
+```
+
+Context Grabber and Think a Card already name both. Exercise Analyzer and Magic Monitor add the two lines. All
+the apps must be signed by the same team. Pass the shared group with its team prefix at runtime: an Info.plist key
+set to `$(AppIdentifierPrefix)com.idvorkin.paired-device` works, as Think a Card's `PairedDeviceAccessGroup` does.
+The build fills it in; an unsigned build leaves the bare name, which means nil (no sharing).
+
+```swift
+let group = (Bundle.main.object(forInfoDictionaryKey: "PairedDeviceAccessGroup") as? String)
+  .flatMap { $0 == "com.idvorkin.paired-device" ? nil : $0 }
+let pairing = CockpitPairing(
+  request: .current(app: "exercise-analyzer", appLabel: "Exercise Analyzer", scopes: ["ledger:write"]),
+  devices: KeychainCockpitDeviceStore(accessGroup: group),
+  keys: KeychainCockpitKeyStore())  // nil group: the app's own, the first in its entitlement
+
+// "Pair with the Cockpit". `cockpit` is nil when another app already shared the address.
+do {
+  let key = try await pairing.pair(cockpit: cockpitURL) { code in
+    status = .waiting(code: code)  // "Waiting for you to approve on the Cockpit… code 4F2K"
+  }
+  // Send `key.key` to the services in `key.services`.
+} catch let error as CockpitPairingError {
+  problem = error.problem(context: "settings.pair-cockpit")  // show it with BugProblemView
+}
+
+// A service answered 401 for the key: ask again on its own, once per lapse.
+if pairing.keyRefused() { startPairing() }
+```
+
+`pairing.status()` says what to show: not paired, paired, or *Your Cockpit pairing expired, approve again?* once a
+service refused the key or its 90 days have passed. `forget()` drops this app's key only. Rename the device for every
+app with `KeychainCockpitDeviceStore(accessGroup:).rename(to:)`. The first app to pair names the device after its
+hardware model and the first four characters of its id (`iPhone18,1 7F3A`). The request sends `app`, `app_label`,
+`device_id`, `device`, `platform`, `scopes` and `app_version` to `POST /pair/start`, then polls `POST /pair/poll`
+every 2 seconds (or the interval the start returns) until Igor answers or the request lapses after 5 minutes. A
+short loss of the network while it polls doesn't end the wait. The Cockpit's address must be https: any other
+scheme fails with `CockpitPairingError.notHTTPS` before anything is sent, and is never shared with the other apps.
+The key comes back once, and it is saved before `pair` returns. Neither the handle nor the key is printed or logged.
+
+BugKit has no pairing screen yet: each app shows the status words and the error with its own button.
+
+## Send to the Cockpit
+
+`CockpitClient` (stories 060–064) is the one sender: it adds the Origin, the key as `Authorization: Bearer` when the
+app has one, and an `Idempotency-Key` per send, and keeps what can't go yet in an outbox. Make one per app, with a file
+outbox in the app's Application Support, and flush it at launch, on foregrounding and after each send. One client in
+one process per outbox file: an extension that sends has its own file. The address must be https, or a flush stops with
+`.notHTTPS` and keeps what waits:
+
+```swift
+let cockpit = CockpitClient(
+  base: cockpitURL,
+  key: { KeychainCockpitKeyStore().load(app: "exercise-analyzer")?.key },  // nil: Origin only, as before pairing
+  store: FileCockpitOutboxStore(url: supportDir.appendingPathComponent("cockpit-outbox.json")),
+  log: { sessionLog.event("cockpit_send", ["line": .string($0)]) })
+try await cockpit.enqueue(path: "workout", json: body)
+let report = await cockpit.flush()
+if case .needsPairing = report.stopped { /* show CockpitPairing's re-pair prompt */ }
+```
+
+`enqueue` throws when the send could not be kept, and then it is not queued; a flush that can't read or save the outbox
+stops with `.outboxUnavailable`. An outbox file that is not valid is moved aside as `<name>.corrupt-<id>` and reported
+once this way; the next call starts a new one. A `transport` of your own must not follow redirects.
+
+A report's `dropped` sends (400/413/415/422) are worth a session-log event or a `BugProblem`; `stopped.message` is the line to
+show. The log closure gets method, path, status (with "replay" when the Cockpit replayed an earlier answer),
+milliseconds and the send's id, never the key or a body. To change a waiting send, use `replace(id, json:)`: it keeps
+the send's place and gives it a new key, since the Cockpit answers a reused key with the first body's answer (the same body
+keeps its key). It waits for a running flush. It returns nil when the send is no longer waiting, because it was delivered or
+dropped; queuing the new body then makes a second send. If an earlier attempt's answer was lost, the Cockpit may already
+have the old body, and the new one lands beside it.
