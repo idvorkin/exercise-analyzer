@@ -293,7 +293,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 103:
 
 - **Summary:** A newer build on the Cockpit offers itself, without opening Settings
-- **Status:** implemented in the "Story 103" commit (the `.bugKitUpdates` banner on the root view) with BugKit's automatic check (bug-kit stories 036, 037), pinned by the "BugKit 0.4.13" commit; verified by the simulator build (generic iOS Simulator, BUILD SUCCEEDED); the banner on the phone a device check, pending; the simulator checks only a `SWING_COCKPIT_URL` stand-in (scenario "No live banner in a simulator run"), added in review, its build pending
+- **Status:** implemented in the "Story 103" commit (the `.bugKitUpdates` banner on the root view) with BugKit's automatic check (bug-kit stories 036, 037), pinned by the "BugKit 0.4.13" commit; verified by the simulator build (generic iOS Simulator, BUILD SUCCEEDED); the banner on the phone a device check, pending; the simulator checks only a `SWING_COCKPIT_URL` stand-in (scenario "No live banner in a simulator run"), added in review, its build pending Changed with BugKit 0.4.15: the banner and Updates offer and list only main's builds, ordered by build number, so a lane's branch build on the Cockpit is never offered (bug-kit bug-e2b); uploads of a commit not on main are named `-branch`.
 - **Why:** Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one, I can install over the web". Updates (story 095) only ran when Settings › Updates was opened.
 
 #### Use Case:
