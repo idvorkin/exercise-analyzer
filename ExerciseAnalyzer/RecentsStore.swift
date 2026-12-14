@@ -63,7 +63,7 @@ final class RecentsStore {
   func folder(for id: String) -> URL { root.appendingPathComponent(id, isDirectory: true) }
 
   /// Each deleted set's recording folder that its deletion could not take away (story 104, ea-nvv), for the session
-  /// log: the set id and what went wrong. The folder stays under its deleted mark for the next launch.
+  /// log: the set id and what went wrong. The folder stays under its deleted name or mark for the next launch.
   @ObservationIgnored var onInFlightRetireFailed: ((_ id: String, _ message: String) -> Void)?
 
   /// Story 104: where the set's recording was written while it happened, beside the recents folder. A deleted set
