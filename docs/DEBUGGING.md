@@ -119,7 +119,7 @@ retry; put the deciding numbers in fields, not in prose; keep per-frame data in 
 
 ## Instrument before theorizing
 
-For any phone-only symptom: add the event that would settle it, `just run-device`, reproduce, `just pull-logs`, read
+For any phone-only symptom: add the event that would settle it, `just device`, reproduce, `just pull-logs`, read
 the numbers, then fix. Never ship a second guessed fix. Examples that paid off: the slider's `clock` event (#23), the
 `photos_fetch` timing for a set that "would not open" (#35), `watch_scene` showing the preview gate never opened
 (#38), `analysis_cancelled` timing for the cancel that landed late (#37).
@@ -184,7 +184,7 @@ the numbers, then fix. Never ship a second guessed fix. Examples that paid off: 
    app was doing; put that evidence on the issue as a comment.
 5. **Fix on the cheapest rung** that can see it ([TESTING.md](TESTING.md)), one commit per issue. **Close the issue
    when the fix merges to main**, at once, with a comment naming the merge commit, what was verified where, what
-   Igor should feel, and any device check still pending as "to verify on device". Deploy with `just run-device`
+   Igor should feel, and any device check still pending as "to verify on device". Deploy with `just device`
    (a locked phone fails the launch step only; the install is done). Igor reopens if it is not fixed.
 6. **Reports that arrive by voice** (Igor says it in the session rather than shaking) still get an issue, filed by
    hand with the same evidence, so the trail is complete.

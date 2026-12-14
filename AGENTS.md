@@ -30,7 +30,12 @@ carry only what was decided.
   in Dolt, not in code branches: `.beads/config.yaml` and `.beads/metadata.json` are tracked configuration, and
   `bd dolt push` / `bd dolt pull` sync the data through this repo's `refs/dolt/data`. Every worktree shares the
   main checkout's database. No beads git hooks: the no-mistakes gate owns the commits.
-- **Test ladder**: host `just test` (~1 s) → simulator `just test-sim` (5–8 min) → phone `just run-device`. Verify on
+- **Recipes use the shared vocabulary** (Igor, 2026-12-14; [recipes.md](https://github.com/idvorkin/chop-conventions/blob/main/skills/ios-codev/recipes.md)):
+  `fmt`, `lint`, `test`, `test-full` (lint then test), `test-linux`, `build`, `run`, `test-sim`, `test-ui`,
+  `device [phone|<udid>]`, `ota`, `pull-logs`, `bugs-check`. `format` and `run-device` were renamed to `fmt` and
+  `device` (ea-t03); until 2027-01-14 the old names print the rename and run the new one. `device` keeps
+  `run-device`'s lock contract: the caller holds build.lock and xcode-signing.lock around it.
+- **Test ladder**: host `just test` (~1 s) → simulator `just test-sim` (5–8 min) → phone `just device`. Verify on
   the cheapest rung that can see the change and say which rung you used. The simulator runs the model on the CPU
   (~20 fps); it has no camera, no HDR, and a script cannot tap it: drive it with `SIMCTL_CHILD_SWING_*` hooks and
   wait on log events ([TESTING.md](docs/TESTING.md)); a tap that must land is a UI test, `just test-ui` (rung 2c). Never run `just test-sim` while another `xcodebuild` (a signed device or

@@ -7,13 +7,13 @@ camera, a display, or a wrist goes higher.
 
 | Rung | What runs | Command | Time | Answers |
 |---|---|---|---|---|
-| 0 Lint | SwiftLint over the tree (`.swiftlint.yml`: smells, `force_unwrapping` on; layout and size rules off), swift-format's lint over the Swift files the branch touched (`.swift-format`: 2 spaces, 120 columns), `scripts/check-no-udids.sh` over the tracked files ([phone ids](#rung-3-phone)) | `just lint`, `just format` to fix layout | ~10 s | a new `!`, a `try!`, a duplicate import, an unattached doc comment, a committed device UDID; the gate's lint step runs it on every PR. SwiftLint prints no warnings since 2026-10-17 (the baseline was fixed), so any warning is new; the whole-tree reformat is its own future commit |
+| 0 Lint | SwiftLint over the tree (`.swiftlint.yml`: smells, `force_unwrapping` on; layout and size rules off), swift-format's lint over the Swift files the branch touched (`.swift-format`: 2 spaces, 120 columns), `scripts/check-no-udids.sh` over the tracked files ([phone ids](#rung-3-phone)) | `just lint`, `just fmt` to fix layout | ~10 s | a new `!`, a `try!`, a duplicate import, an unattached doc comment, a committed device UDID; the gate's lint step runs it on every PR. SwiftLint prints no warnings since 2026-10-17 (the baseline was fixed), so any warning is new; the whole-tree reformat is its own future commit |
 | 1 Host | Shell self-tests and `ExerciseCore` XCTest against stored pose tracks | `just test` | ~1 s | release scripts, detection, rep counts, phases, checkpoints, quality, crops, frame status, message types |
 | 1.5 Mac model | `posetrack`: the pose model plus the analyzers on a clip; `scripts/model-trials/` for candidate models | `just analyze clip.mov`, `scripts/model-trials/*.py` | ~clip length ÷ 4 | what the phone would count for any clip on the Mac (AirDropped or sample); makes fixtures without the phone; whether a new model (a bell detector) works at all |
 | 2 Simulator | the app, driven by env hooks, judged from its log | `just test-sim` | 5–8 min | loading, offline pose pass, analysis in the app, trim (`AVAssetExportSession`), player start, Recents |
 | 2b Watch simulator | the watch app, one fixed status per state, judged by eye | `just watch-screens` | ~1 min | what every watch page and button looks like without a phone; which page shows is a host test (`WatchPageTests`, the #74 class) |
 | [2c UI tests](#rung-2c-ui-tests) | the app on the simulator, driven by XCUITest | `just test-ui [class] [iterations]` | a few minutes | whether a control responds to a press while the HUD updates |
-| 3 Phone | the app on the iPhone, a human at the gym | `just run-device` then `just pull-logs` | minutes + a person | Neural Engine speed, camera and recorder, HDR playback, Photos, the watch, everything visual |
+| 3 Phone | the app on the iPhone, a human at the gym | `just device` then `just pull-logs` | minutes + a person | Neural Engine speed, camera and recorder, HDR playback, Photos, the watch, everything visual |
 
 ## What kind of test goes where
 
@@ -310,7 +310,7 @@ and the once-a-second sends failing as not reachable.
 The queued road is phone-only: no `transferUserInfo` payload from the watch reaches the phone app between the
 simulators (no `watch_retry`, no `watch_retry_answered`, no `watch_<log>` line of any kind, measured 2026-10-04
 with the phone app in front, terminated, and brought back). `watch_retry` and `watch_retry_answered` via
-`queued` need the real phone and watch (`just run-device`, Retry on the wrist with the phone out of range, then
+`queued` need the real phone and watch (`just device`, Retry on the wrist with the phone out of range, then
 `just pull-logs`). The workout road is not reachable either (the simulator has no watch workout).
 
 ## Rung 2c: UI tests
@@ -337,11 +337,11 @@ A bare `tap()` landed once in three runs on the inline menu. These runs preceded
 
 ## Rung 3: phone
 
-`just run-device` builds with automatic signing (the sandbox must be off for provisioning), installs with
+`just device` builds with automatic signing (the sandbox must be off for provisioning), installs with
 `devicectl`, and launches (fails harmlessly if the phone is locked). Then a person uses the app, and
 `just pull-logs` brings back the logs and bug reports.
 
-The phone recipes (`build-device`, `run-device`, `trace-device`, `pull-tracks`) find the phone by its hardware UDID:
+The phone recipes (`build-device`, `device`, `trace-device`, `pull-tracks`) find the phone by its hardware UDID:
 `DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (this checkout's, else the main checkout's, so a
 treehouse slot needs no copy). `xcrun devicectl list devices` shows the id. Without either, a recipe stops before
 building and says how to name the phone. The repo is public, so the id is never committed (Igor, 2026-12-14): `just

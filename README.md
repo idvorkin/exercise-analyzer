@@ -109,7 +109,7 @@ just test           # host tests on real pose tracks, about a second
 just build-sim      # simulator build
 just test-sim       # the app end to end on the simulator, judged from its log
 just watch-screens  # every watch screen from a fixed state, for your eyes
-just run-device     # build, install, and launch on your iPhone
+just device         # build, install, and launch on your iPhone
 ```
 
 The test ladder, the fixtures, the simulator hooks and which change is verified where:
