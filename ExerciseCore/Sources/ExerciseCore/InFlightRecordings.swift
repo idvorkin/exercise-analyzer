@@ -24,7 +24,8 @@ public enum InFlightRecordings {
   }
 
   /// Written into a recording's folder when story 020 could not copy its segments to recordings-kept: the folder
-  /// then holds the only copies, so the app never deletes it and a launch neither clears nor adopts it.
+  /// then holds the only copies, so the app never deletes it: a launch never clears it, and adopts it only while
+  /// its set is not saved.
   public static func keepFailedMarker(in folder: URL) -> URL {
     folder.appendingPathComponent("keep-failed")
   }
@@ -54,9 +55,9 @@ public enum InFlightRecordings {
     let ids = ((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).filter { !$0.hasPrefix(".") }.sorted()
     for id in ids {
       let folder = folder(documents: documents, id: id)
-      if holdsOnlyCopies(folder) { continue }
+      let onlyCopies = holdsOnlyCopies(folder)
       guard !saved.contains(id) else {
-        scan.clear.append(folder)
+        if !onlyCopies { scan.clear.append(folder) }
         continue
       }
       let numbered: [(n: Int, url: URL)] = ((try? fm.contentsOfDirectory(atPath: folder.path)) ?? []).compactMap {
@@ -70,7 +71,7 @@ public enum InFlightRecordings {
       }
       let segments = numbered.sorted { $0.n < $1.n }.map(\.url)
       if segments.isEmpty {
-        scan.clear.append(folder)
+        if !onlyCopies { scan.clear.append(folder) }
       } else {
         scan.adopt.append(Orphan(id: id, folder: folder, segments: segments))
       }

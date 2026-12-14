@@ -1279,15 +1279,17 @@ final class VideoPoseSession: NSObject {
       let inFlight =
         source.deletingLastPathComponent().standardizedFileURL.path
         == InFlightRecordings.root(documents: documents).standardizedFileURL.path
-      if inFlight,
-        FileManager.default.createFile(
+      if inFlight {
+        let marked = FileManager.default.createFile(
           atPath: InFlightRecordings.keepFailedMarker(in: source).path, contents: Data())
-      {
+        if !marked { fields["marker_error"] = true }
         fields["left_in"] = "recordings-in-flight/\(source.lastPathComponent)"
         message =
           "Couldn't join the \(segments.count) segments of this set, nor keep copies of them in \(place). "
-          + "They stay on the phone in recordings-in-flight/\(source.lastPathComponent), which the app does not "
-          + "delete; the set shows only the last one."
+          + "They stay on the phone in recordings-in-flight/\(source.lastPathComponent), "
+          + (marked
+            ? "which the app does not delete" : "until the next launch clears it once the set is saved; copy them now")
+          + "; the set shows only the last one."
       } else {
         message =
           "Couldn't join the \(segments.count) segments of this set, nor keep copies of them in \(place). "
@@ -1325,7 +1327,7 @@ final class VideoPoseSession: NSObject {
     for orphan in scan.adopt {
       var clip = orphan.segments[orphan.segments.count - 1]
       var joined = false
-      var keptAll = true
+      var keptAll = !InFlightRecordings.holdsOnlyCopies(orphan.folder)
       if orphan.segments.count == 1 {
         clip = orphan.segments[0]
       } else {
@@ -1338,7 +1340,7 @@ final class VideoPoseSession: NSObject {
           log.event("error", ["where": "recovered_stitch", "id": orphan.id, "message": "\(error)"])
           // A recovery that failed before already kept every segment; copying again would only fill the phone.
           if !KeptSegments.holdsSegments(documents: documents, id: orphan.id) {
-            keptAll = keepSegments(orphan.segments, of: orphan.id, joinError: error)
+            keptAll = keepSegments(orphan.segments, of: orphan.id, joinError: error) && keptAll
           }
         }
       }

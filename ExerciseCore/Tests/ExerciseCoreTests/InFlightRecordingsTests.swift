@@ -80,18 +80,23 @@ final class InFlightRecordingsTests: XCTestCase {
     XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: ["CUT"]).adopt, [])
   }
 
-  func testAFolderHoldingTheOnlyCopiesOfAFailedKeepIsNeitherClearedNorAdopted() throws {
+  func testAFolderHoldingTheOnlyCopiesOfAFailedKeepIsNeverClearedButAdoptedWhileUnsaved() throws {
     let documents = try documents()
     // Story 020's copy to recordings-kept failed, so these segments exist nowhere else.
     let saved = try recording("SAVED", in: documents, sizes: [10, 10])
     let cut = try recording("CUT", in: documents, sizes: [10, 10])
-    for folder in [saved, cut] {
+    let empty = try recording("EMPTY", in: documents, sizes: [0])
+    for folder in [saved, cut, empty] {
       XCTAssertFalse(InFlightRecordings.holdsOnlyCopies(folder))
       try Data().write(to: folder.appendingPathComponent("keep-failed"))
       XCTAssertTrue(InFlightRecordings.holdsOnlyCopies(folder))
     }
     let scan = InFlightRecordings.scan(documents: documents, saved: ["SAVED"])
-    XCTAssertEqual(scan, .init(adopt: [], clear: []))
+    XCTAssertEqual(scan.clear, [], "a marked folder is never cleared, saved or not")
+    // Its set's save failed too: the next launch still tries to recover it.
+    XCTAssertEqual(scan.adopt.map(\.id), ["CUT"])
+    XCTAssertEqual(
+      scan.adopt.first?.segments.map(\.lastPathComponent), ["segment-1.mov", "segment-2.mov"])
   }
 
   func testARecoveryThatKeptItsSegmentsBeforeIsSeen() throws {
