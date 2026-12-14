@@ -598,7 +598,7 @@ final class SyncStore {
         }
         for (id, at) in found.workoutTombstones {
           guard let workout = self.workouts.index.workouts.first(where: { $0.id == id }),
-            SyncOwnership.isMine(workout.device, me: me), workout.changedAt > at
+            SyncOwnership.isMine(workout.device, me: me), workout.outlives(deletedAt: at)
           else { continue }
           self.ledger["workout:" + id] = nil
           rewrite = true
@@ -757,10 +757,8 @@ final class SyncStore {
 
   /// When a tombstone says its set or workout was deleted; nil for no tombstone, or one not downloaded yet.
   private nonisolated static func deletedAt(_ url: URL) -> Date? {
-    guard let data = try? read(url), let stone = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let seconds = stone["deletedAt"] as? Double
-    else { return nil }
-    return Date(timeIntervalSince1970: seconds)
+    guard let data = try? read(url) else { return nil }
+    return SyncTombstone.deletedAt(data)
   }
 
   /// Off the main thread: another device's set files into the set's own folder here, those missing or older.
@@ -900,16 +898,37 @@ final class SyncStore {
     return true
   }
 
+  /// ea-6jm: reads the delete marker before a row goes over it (SyncTombstone). True: write the row (no marker, or
+  /// the row is the later change and the marker is now gone). False: leave both for the read pass, which removes
+  /// the item here when the delete wins; a marker not downloaded yet is asked for.
+  private nonisolated static func clearTombstone(_ url: URL, rowWins: (Date) -> Bool) throws -> Bool {
+    switch SyncTombstone.check(url, rowWins: rowWins, read: read) {
+    case .none:
+      return true
+    case .rowWins:
+      try remove(url)
+      return true
+    case .deleteStands:
+      return false
+    case .unread:
+      try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+      return false
+    }
+  }
+
   /// Off the main thread: the files of one job, through a file coordinator as iCloud Drive wants, each written
-  /// file by its path under Documents and its size. Nil for a tombstone not written because the row there was
-  /// changed after the delete: that change wins.
+  /// file by its path under Documents and its size. Nil when the change there wins: a tombstone not written
+  /// because the row was changed after the delete, or a row not written over a delete marker that is later than
+  /// it or not read yet (ea-6jm).
   private nonisolated static func perform(_ job: Job, in container: URL) throws -> [(path: String, bytes: Int)]? {
     let fm = FileManager.default
     switch job {
     case .set(let id, let row, let folder, _):
       let dir = container.appendingPathComponent("sets/\(id)", isDirectory: true)
+      let entry = try JSONDecoder().decode(RecentEntry.self, from: row)
+      guard try clearTombstone(dir.appendingPathComponent("deleted.json"), rowWins: entry.outlives(deletedAt:))
+      else { return nil }
       try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-      try? fm.removeItem(at: dir.appendingPathComponent("deleted.json"))
       var written: [(path: String, bytes: Int)] = []
       // The set's own files, copied when the container lacks them or has an older one.
       let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
@@ -923,8 +942,10 @@ final class SyncStore {
       return written
     case .workout(let id, let row, let folder, _):
       let dir = container.appendingPathComponent("workouts", isDirectory: true)
+      let workout = try JSONDecoder().decode(StoredWorkout.self, from: row)
+      guard try clearTombstone(dir.appendingPathComponent("\(id).deleted.json"), rowWins: workout.outlives(deletedAt:))
+      else { return nil }
       try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-      try? fm.removeItem(at: dir.appendingPathComponent("\(id).deleted.json"))
       var written: [(path: String, bytes: Int)] = []
       let heartRate = folder.appendingPathComponent(HeartRateSeries.fileName)
       if fm.fileExists(atPath: heartRate.path),
@@ -944,7 +965,7 @@ final class SyncStore {
       if id.hasPrefix("workout:") {
         let dir = container.appendingPathComponent("workouts", isDirectory: true)
         if let data = try? read(dir.appendingPathComponent("\(id.dropFirst(8)).json")),
-          let row = try? JSONDecoder().decode(StoredWorkout.self, from: data), row.changedAt > at
+          let row = try? JSONDecoder().decode(StoredWorkout.self, from: data), row.outlives(deletedAt: at)
         {
           return nil
         }
