@@ -24,6 +24,9 @@ public struct RecentSave: Sendable {
   /// The clip came from this app's camera: what sends it to Photos by itself (070, step 3). Never inferred from
   /// `originalName`, which the camera's save also fills (state-machine finding 1).
   public var recordedHere: Bool
+  /// Story 104: the adopting save of a recording cut off before its set was saved. It marks a new row, and only
+  /// ever raises the mark on an old one, as `recordedHere` does.
+  public var recovered = false
 
   public init(
     id: String, source: RecentEntry.Source, recordedAt: Date?, duration: Double, pipeline: AnalysisPipeline,
@@ -51,8 +54,14 @@ public struct RecentSave: Sendable {
   ) -> RecentSave {
     RecentSave(
       id: id, source: .file(name: "clip." + clipFile.pathExtension), recordedAt: recordedAt, duration: duration,
-      pipeline: live, originalName: clipFile.lastPathComponent, models: StoredSetPlan.liveTrackModels,
+      pipeline: live, originalName: recordingName(id: id, clipFile: clipFile), models: StoredSetPlan.liveTrackModels,
       clipStartedAt: clipStartedAt, recordedHere: true)
+  }
+
+  /// A camera recording's `originalName`: the set's id, never the recorder's file name, which every recording
+  /// shares (`segment-1.mov`, story 104), so two recordings of the same length are never "the same clip".
+  public static func recordingName(id: String, clipFile: URL) -> String {
+    clipFile.pathExtension.isEmpty ? id : "\(id).\(clipFile.pathExtension)"
   }
 
   /// The row after this save. `old` is the row it replaces (same id, or the same clip opened again), nil for a new
@@ -65,12 +74,14 @@ public struct RecentSave: Sendable {
     if let old {
       entry = old
       if recordedHere { entry.recordedHere = true }
+      if recovered { entry.recovered = true }
     } else {
       entry = RecentEntry(
         id: id, analyzedAt: analyzedAt, recordedAt: recordedAt, duration: duration, repCount: repCount,
         bestScore: bestScore, source: source, thumbnail: nil, exercise: exercise, originalName: originalName,
         analysisVersion: AnalysisVersion.current, models: models, clipStartedAt: clipStartedAt)
       entry.recordedHere = recordedHere
+      if recovered { entry.recovered = true }
     }
     entry.id = id
     entry.analyzedAt = analyzedAt

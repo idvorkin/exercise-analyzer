@@ -17,9 +17,11 @@ final class FrameRecorder: @unchecked Sendable {
   var onError: ((String) -> Void)?
   private var failureReported = false
 
-  init() {
-    url = FileManager.default.temporaryDirectory.appendingPathComponent(
-      "swing-recording-\(UUID().uuidString).mov")
+  /// `url`: where the segment is written, the set's in-flight folder (story 104); a temp file without one.
+  init(url: URL? = nil) {
+    self.url =
+      url
+      ?? FileManager.default.temporaryDirectory.appendingPathComponent("swing-recording-\(UUID().uuidString).mov")
   }
 
   /// Drops appended frames until resumed: a pause must not start the new segment's session mid-pause (#67).

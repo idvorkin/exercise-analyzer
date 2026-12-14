@@ -59,9 +59,12 @@ final class PhotosExportPlanTests: XCTestCase {
   /// the recordings left in the app since #200 stay there (Igor's ea-359 pick); only marked rows go.
   func testRowsFromBeforeTheFieldKeepTheirGuess() throws {
     let date = since.addingTimeInterval(60)
-    let camera = try legacy(cameraRow(at: date))
+    // Builds before story 104 named the camera's row by the recorder's file; today's save names it by the set id.
+    var old = cameraRow(at: date)
+    old.originalName = recorded.lastPathComponent
+    let camera = try legacy(old)
     XCTAssertNil(camera.recordedHere)
-    XCTAssertEqual(camera.originalName, recorded.lastPathComponent)
+    XCTAssertEqual(camera.originalName, "swing-recording-0A1B.mov")
     XCTAssertFalse(camera.recordedOnlyInApp)
     let imported = try legacy(importRow(at: date))
     XCTAssertFalse(imported.recordedOnlyInApp)

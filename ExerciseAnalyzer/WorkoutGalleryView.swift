@@ -876,21 +876,24 @@ struct ExerciseSetsRow: View {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
           ForEach(group.sets) { entry in
-            SetCard(entry: entry, thumbnail: store.thumbnailImage(for: entry), tint: group.kind.tint)
-              // A set typed on the wrist has no video: nothing opens, only Remove (059).
-              .onTapGesture { if !entry.isByHand { onOpen(entry) } }
-              .contextMenu {
-                if !entry.isByHand { Button("Open") { onOpen(entry) } }
-                Button("Set exercise and reps…") { editing = entry }
-                // Asks first, and says whether the video goes too: this used to remove at once, the only copy
-                // of an in-app video with it (#111).
-                Button(
-                  entry.isInPhotos || entry.isByHand ? "Remove from Workouts…" : "Delete set and video…",
-                  role: .destructive
-                ) {
-                  deleting = entry
-                }
+            SetCard(
+              entry: entry, thumbnail: store.thumbnailImage(for: entry), tint: group.kind.tint,
+              onRecoveredTap: { deleting = entry }
+            )
+            // A set typed on the wrist has no video: nothing opens, only Remove (059).
+            .onTapGesture { if !entry.isByHand { onOpen(entry) } }
+            .contextMenu {
+              if !entry.isByHand { Button("Open") { onOpen(entry) } }
+              Button("Set exercise and reps…") { editing = entry }
+              // Asks first, and says whether the video goes too: this used to remove at once, the only copy
+              // of an in-app video with it (#111).
+              Button(
+                entry.isInPhotos || entry.isByHand ? "Remove from Workouts…" : "Delete set and video…",
+                role: .destructive
+              ) {
+                deleting = entry
               }
+            }
           }
         }
       }
@@ -1152,6 +1155,8 @@ struct SetCard: View {
   let entry: RecentEntry
   let thumbnail: UIImage?
   let tint: Color
+  /// Story 104: a tap on the "Recovered" mark asks to delete the set, the same question as the long-press menu.
+  var onRecoveredTap: (() -> Void)? = nil
 
   nonisolated static let size = CGSize(width: 104, height: 74)
   /// The shape the set's picture is cut to from the clip (#110), read off the main actor by CoreBridge.
@@ -1193,6 +1198,24 @@ struct SetCard: View {
             .padding(4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
+        if entry.recovered == true {
+          // Story 104: came back from a recording cut off before its set was saved; a tap asks to delete it.
+          Button {
+            onRecoveredTap?()
+          } label: {
+            Label("Recovered", systemImage: "xmark.circle.fill")
+              .labelStyle(.titleAndIcon)
+              .font(.caption2.bold())
+              .padding(.horizontal, 5).padding(.vertical, 2)
+              .background(.orange, in: Capsule())
+              .foregroundStyle(.black)
+          }
+          .buttonStyle(.plain)
+          .padding(4)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .accessibilityLabel("Recovered set. Delete")
+          .accessibilityIdentifier("recovered-\(entry.id)")
+        }
       }
       .frame(width: Self.size.width, height: Self.size.height)
       .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -1212,7 +1235,8 @@ struct SetCard: View {
     // The combined label replaces the children's, so the phone glyph's "kept in app" is said here.
     .accessibilityLabel(
       "\(entry.exerciseKind.definition.name), \(entry.repCount) reps\(entry.isByHand ? " by hand" : ""), \(Self.timeFormatter.string(from: entry.start))"
-        + (!entry.isByHand && !entry.isInPhotos ? ", kept in app" : ""))
+        + (!entry.isByHand && !entry.isInPhotos ? ", kept in app" : "") + (entry.recovered == true ? ", recovered" : "")
+    )
   }
 
   private static func scoreColor(_ score: Int) -> Color {

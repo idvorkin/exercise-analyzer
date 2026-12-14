@@ -49,6 +49,8 @@ extension RecentEntry {
     // A build from before `recordedHere` drops it when it rewrites the row: the mark survives, or the old guess
     // takes the recording for an import and its clip never reaches Photos (PR #367 review).
     if result.recordedHere == nil { result.recordedHere = other.recordedHere }
+    // Story 104: the "Recovered" mark survives a row from a build that does not know it, the same way.
+    if result.recovered == nil { result.recovered = other.recovered }
     if result == self && !newer { return nil }
     var asTheirs = result
     asTheirs.device = row.device

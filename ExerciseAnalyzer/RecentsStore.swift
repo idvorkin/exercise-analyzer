@@ -62,6 +62,13 @@ final class RecentsStore {
 
   func folder(for id: String) -> URL { root.appendingPathComponent(id, isDirectory: true) }
 
+  /// Story 104: where the set's recording was written while it happened, beside the recents folder. A deleted set
+  /// takes it along, so a launch before it was cleared does not recover the set the lifter deleted; a folder that
+  /// holds the only copies of a failed join's segments moves to recordings-kept instead.
+  func inFlightFolder(for id: String) -> [URL] {
+    InFlightRecordings.foldersToRemove(forDeleted: id, documents: root.deletingLastPathComponent())
+  }
+
   func entry(id: String) -> RecentEntry? { entries.first { $0.id == id } }
 
   #if targetEnvironment(simulator)
@@ -258,7 +265,7 @@ final class RecentsStore {
       onRemoved?([gone])
     }
     entries.removeAll { $0.id == id }
-    commit("delete", removing: [folder(for: id)])
+    commit("delete", removing: [folder(for: id)] + inFlightFolder(for: id))
   }
 
   /// Rows other devices put in the iCloud container and the sets deleted there (story 070, steps 2 and 4), as
@@ -273,7 +280,7 @@ final class RecentsStore {
     if !goneRows.isEmpty { onRemoved?(goneRows) }
     for id in result.removedIDs { removedIDs.insert(id) }
     entries = index.entries
-    commit("sync_merge", removing: result.removedIDs.map { folder(for: $0) })
+    commit("sync_merge", removing: result.removedIDs.flatMap { [folder(for: $0)] + inFlightFolder(for: $0) })
     return result
   }
 
