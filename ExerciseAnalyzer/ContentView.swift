@@ -148,6 +148,21 @@ struct ContentView: View {
         if let sync = session.sync { SyncStatusView(sync: sync) } else { Text("No sync store").padding() }
       }
       .sheet(isPresented: $showSettings) { SettingsView(session: session) }
+      // Story 020 (ea-c0b): segments that could not be joined; every one kept, said as a copyable problem.
+      .sheet(
+        isPresented: Binding(
+          get: { session.recordingProblem != nil }, set: { if !$0 { session.recordingProblem = nil } })
+      ) {
+        if let problem = session.recordingProblem {
+          NavigationStack {
+            Form { BugProblemView(problem: problem, logger: session.bugLogger) }
+              .navigationTitle("Recording")
+              .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { session.recordingProblem = nil } }
+              }
+          }
+        }
+      }
       .sheet(isPresented: $showWhatsNew) {
         NavigationStack {
           WhatsNewView(feed: Self.whatsNew, reports: Self.myReports, logger: session.bugLogger)
