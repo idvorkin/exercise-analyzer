@@ -1,0 +1,116 @@
+// Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+
+//  Story 104 (ea-bqr): a recording is written into Documents/recordings-in-flight/<set id>/ while it happens. At
+//  launch a folder whose set is in Workouts (or that holds nothing) is cleared, and any other is adopted as a set
+//  marked "Recovered", which keeps its mark through a re-save and a sync merge.
+
+import XCTest
+
+@testable import ExerciseCore
+
+final class InFlightRecordingsTests: XCTestCase {
+  private func documents() throws -> URL {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+      "documents-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+  }
+
+  /// A recording's folder with segments of the given sizes (0 = a writer that never got a frame).
+  @discardableResult
+  private func recording(_ id: String, in documents: URL, sizes: [Int]) throws -> URL {
+    let folder = InFlightRecordings.folder(documents: documents, id: id)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    for (n, size) in sizes.enumerated() {
+      try Data(repeating: 1, count: size).write(to: InFlightRecordings.segment(n + 1, in: folder))
+    }
+    return folder
+  }
+
+  func testWhereARecordingLivesWhileItHappens() {
+    let documents = URL(fileURLWithPath: "/var/mobile/Documents", isDirectory: true)
+    let folder = InFlightRecordings.folder(documents: documents, id: "S1")
+    XCTAssertEqual(folder.path, "/var/mobile/Documents/recordings-in-flight/S1")
+    XCTAssertEqual(InFlightRecordings.segment(3, in: folder).lastPathComponent, "segment-3.mov")
+  }
+
+  func testNothingInFlightIsNothingToDo() throws {
+    XCTAssertEqual(InFlightRecordings.scan(documents: try documents(), saved: []), .init(adopt: [], clear: []))
+  }
+
+  func testASetSavedNormallyIsClearedNotAdopted() throws {
+    let documents = try documents()
+    let folder = try recording("SAVED", in: documents, sizes: [100])
+    let scan = InFlightRecordings.scan(documents: documents, saved: ["SAVED"])
+    XCTAssertEqual(scan.adopt, [])
+    XCTAssertEqual(scan.clear.map(\.standardizedFileURL), [folder.standardizedFileURL])
+  }
+
+  func testACutOffRecordingIsAdoptedWithItsSegmentsInOrder() throws {
+    let documents = try documents()
+    // Eleven segments: segment-10 and segment-11 come after segment-9, not after segment-1.
+    let folder = try recording("CUT", in: documents, sizes: Array(repeating: 10, count: 11))
+    let scan = InFlightRecordings.scan(documents: documents, saved: ["OTHER"])
+    XCTAssertEqual(scan.clear, [])
+    XCTAssertEqual(scan.adopt.map(\.id), ["CUT"])
+    XCTAssertEqual(
+      scan.adopt.first?.segments.map(\.lastPathComponent), (1...11).map { "segment-\($0).mov" })
+    XCTAssertEqual(scan.adopt.first?.folder.standardizedFileURL, folder.standardizedFileURL)
+  }
+
+  func testEmptySegmentsAreNotARecording() throws {
+    let documents = try documents()
+    // A cancel before the first frame, or the next segment's writer that never started.
+    let empty = try recording("EMPTY", in: documents, sizes: [0])
+    try recording("TAIL", in: documents, sizes: [50, 0])
+    let scan = InFlightRecordings.scan(documents: documents, saved: [])
+    XCTAssertEqual(scan.clear.map(\.standardizedFileURL), [empty.standardizedFileURL])
+    XCTAssertEqual(scan.adopt.map(\.id), ["TAIL"])
+    XCTAssertEqual(scan.adopt.first?.segments.map(\.lastPathComponent), ["segment-1.mov"])
+  }
+
+  func testAnAdoptionThatFailedIsFoundAgainAndOnceSavedIsCleared() throws {
+    let documents = try documents()
+    try recording("CUT", in: documents, sizes: [10, 10])
+    // First launch: the save failed, so the set is not in Workouts and nothing was cleared.
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []).adopt.map(\.id), ["CUT"])
+    // Next launch: still there, adopted again.
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: []).adopt.map(\.id), ["CUT"])
+    // Saved, then killed before the folder went: cleared, not a second set.
+    XCTAssertEqual(InFlightRecordings.scan(documents: documents, saved: ["CUT"]).adopt, [])
+  }
+
+  // MARK: - the "Recovered" mark
+
+  private func recovered() -> RecentSave {
+    var save = RecentSave.recording(
+      id: "CUT", clipFile: URL(fileURLWithPath: "/tmp/segment-1.mov"), recordedAt: Date(timeIntervalSince1970: 0),
+      duration: 30, live: AnalysisPipeline(exercise: .kettlebellSwing), clipStartedAt: nil)
+    save.recovered = true
+    return save
+  }
+
+  func testARecoveredSetIsMarkedAndKeepsItsMarkThroughALaterSave() {
+    let row = recovered().row(over: nil, analyzedAt: Date(timeIntervalSince1970: 10), newClip: true)
+    XCTAssertEqual(row.recovered, true)
+    // Its re-analysis or a trim saves the same set again, without knowing it was recovered.
+    let pass = RecentSave.recording(
+      id: "CUT", clipFile: URL(fileURLWithPath: "/tmp/clip.mov"), recordedAt: Date(timeIntervalSince1970: 0),
+      duration: 25, live: AnalysisPipeline(exercise: .kettlebellSwing), clipStartedAt: nil)
+    XCTAssertEqual(pass.row(over: row, analyzedAt: Date(timeIntervalSince1970: 20), newClip: false).recovered, true)
+    XCTAssertNil(pass.row(over: nil, analyzedAt: Date(timeIntervalSince1970: 20), newClip: true).recovered)
+  }
+
+  func testTheMarkSurvivesANewerRowFromABuildThatDoesNotKnowIt() {
+    var mine = recovered().row(over: nil, analyzedAt: Date(timeIntervalSince1970: 10), newClip: true)
+    mine.device = "phone"
+    var theirs = mine
+    theirs.recovered = nil  // an older build rewrote the row and dropped the field
+    theirs.device = "ipad"
+    theirs.modifiedAt = Date(timeIntervalSince1970: 99)
+    theirs.repCount = 12
+    let merged = mine.merged(remote: theirs, me: "phone")
+    XCTAssertEqual(merged?.repCount, 12, "their newer row wins")
+    XCTAssertEqual(merged?.recovered, true, "and the mark stays")
+  }
+}

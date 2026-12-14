@@ -24,6 +24,9 @@ public struct RecentSave: Sendable {
   /// The clip came from this app's camera: what sends it to Photos by itself (070, step 3). Never inferred from
   /// `originalName`, which the camera's save also fills (state-machine finding 1).
   public var recordedHere: Bool
+  /// Story 104: the adopting save of a recording cut off before its set was saved. It marks a new row, and only
+  /// ever raises the mark on an old one, as `recordedHere` does.
+  public var recovered = false
 
   public init(
     id: String, source: RecentEntry.Source, recordedAt: Date?, duration: Double, pipeline: AnalysisPipeline,
@@ -65,12 +68,14 @@ public struct RecentSave: Sendable {
     if let old {
       entry = old
       if recordedHere { entry.recordedHere = true }
+      if recovered { entry.recovered = true }
     } else {
       entry = RecentEntry(
         id: id, analyzedAt: analyzedAt, recordedAt: recordedAt, duration: duration, repCount: repCount,
         bestScore: bestScore, source: source, thumbnail: nil, exercise: exercise, originalName: originalName,
         analysisVersion: AnalysisVersion.current, models: models, clipStartedAt: clipStartedAt)
       entry.recordedHere = recordedHere
+      if recovered { entry.recovered = true }
     }
     entry.id = id
     entry.analyzedAt = analyzedAt

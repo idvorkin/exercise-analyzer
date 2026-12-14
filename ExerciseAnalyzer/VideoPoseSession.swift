@@ -569,6 +569,8 @@ final class VideoPoseSession: NSObject {
   private func refreshStaleEntries() async {
     refreshing = true
     defer { refreshing = false }
+    // Story 104: a recording cut off last time becomes a set first, so this refresh gives it its offline pass.
+    await adoptInterruptedRecordings()
     // The models load after init (the detector's model_loaded lands about a second in); judged before that, every
     // set looks made with this build's models and nothing re-runs (the first forced-rerun build did exactly that).
     let plans = models.outstandingPlans
@@ -1282,6 +1284,59 @@ final class VideoPoseSession: NSObject {
     recordingProblem = BugProblem(
       message: message, context: "Recording.joinSegments", build: BugAppInfo.fromMainBundle(device: "").buildLine,
       extra: extra)
+  }
+
+  /// Story 104 (ea-bqr): at launch, a recording cut off before its set was saved (a crash, a kill, a lock mid-set
+  /// or mid-join) becomes a set marked "Recovered"; a folder whose set is in Workouts, or that holds nothing, is
+  /// cleared. The set is saved as a recording from its live track's models, so this launch's refresh runs the
+  /// pose model over its clip as it does for any recording whose pass never landed. A failed save deletes
+  /// nothing; the next launch tries again.
+  private func adoptInterruptedRecordings() async {
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    var scan = InFlightRecordings.scan(documents: documents, saved: Set(recents.entries.map(\.id)))
+    // A set already being recorded this launch (a quick Record, or the wrist's) is neither cleared nor adopted.
+    if let recording = inFlight?.id {
+      scan.clear.removeAll { $0.lastPathComponent == recording }
+      scan.adopt.removeAll { $0.id == recording }
+    }
+    for folder in scan.clear { try? FileManager.default.removeItem(at: folder) }
+    if !scan.clear.isEmpty { log.event("recordings_in_flight_cleared", ["count": scan.clear.count]) }
+    for orphan in scan.adopt {
+      var clip = orphan.segments[orphan.segments.count - 1]
+      var joined = false
+      if orphan.segments.count == 1 {
+        clip = orphan.segments[0]
+      } else {
+        do {
+          clip =
+            await VideoFile.sameDisplaySize(orphan.segments)
+            ? try await VideoFile.join(orphan.segments) : try await VideoFile.stitch(orphan.segments)
+          joined = true
+        } catch {
+          log.event("error", ["where": "recovered_stitch", "id": orphan.id, "message": "\(error)"])
+          keepSegments(orphan.segments, of: orphan.id, joinError: error)
+        }
+      }
+      let duration = (try? await AVURLAsset(url: clip).load(.duration).seconds) ?? 0
+      let recordedAt =
+        (try? orphan.segments[0].resourceValues(forKeys: [.creationDateKey]).creationDate) ?? Date()
+      let live = AnalysisPipeline(exercise: exercise)
+      var save = RecentSave.recording(
+        id: orphan.id, clipFile: clip, recordedAt: recordedAt, duration: duration.isFinite ? duration : 0,
+        live: live, clipStartedAt: nil)
+      save.recovered = true
+      do {
+        try recents.save(save, pipeline: live, clipURL: clip, thumbnail: nil)
+        // The set holds its own copy now: the recording's folder and a joined scratch file can go.
+        try? FileManager.default.removeItem(at: orphan.folder)
+        if joined { try? FileManager.default.removeItem(at: clip) }
+        log.event(
+          "recording_recovered",
+          ["id": orphan.id, "segments": orphan.segments.count, "joined": joined, "duration_s": duration])
+      } catch {
+        log.event("error", ["where": "recording_recovered", "id": orphan.id, "message": "\(error)"])
+      }
+    }
   }
 
   /// Writes the current clip and analysis into Recents (new entry, or updates the open one after a trim). True when
@@ -2465,7 +2520,7 @@ final class VideoPoseSession: NSObject {
           return
         }
         // The recorder split: a viewfinder attaches the camera with no recorder, so nothing is written.
-        self.recorder = viewfinder ? nil : self.makeRecorder()
+        self.recorder = viewfinder ? nil : self.makeRecorder(starting: true)
         self.attachCamera(position: position)
         if self.source == .camera {
           self.activity = .working(viewfinder ? "Viewfinder" : "Recording", progress: nil)
@@ -2487,12 +2542,44 @@ final class VideoPoseSession: NSObject {
 
   /// A recorder exactly as `startCamera` builds: shared by the recording start and `beginRecording`,
   /// so the viewfinder's set rolls the same writer the live flow would have (047).
-  private func makeRecorder() -> FrameRecorder {
-    let recorder = FrameRecorder()
+  private func makeRecorder(starting: Bool = false) -> FrameRecorder {
+    if starting || inFlight == nil { beginInFlight() }
+    let recorder = FrameRecorder(url: nextInFlightSegment())
     recorder.onError = { [weak self] message in
       Task { @MainActor in self?.log.event("error", ["where": "recorder", "message": message]) }
     }
     return recorder
+  }
+
+  /// Story 104: the set being recorded, its folder under Documents and the segments begun so far. Its id is the
+  /// set's id at Done, so a set in Workouts marks its folder as saved; anything else found at launch is adopted.
+  private var inFlight: (id: String, folder: URL, segments: Int)?
+
+  private func beginInFlight() {
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    let id = UUID().uuidString
+    let folder = InFlightRecordings.folder(documents: documents, id: id)
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      inFlight = (id, folder, 0)
+    } catch {
+      // Recorded into the temp folder as before: the set still saves at Done, it just cannot be recovered.
+      inFlight = nil
+      log.event("error", ["where": "recording_in_flight", "message": "\(error)"])
+    }
+  }
+
+  private func nextInFlightSegment() -> URL? {
+    guard var current = inFlight else { return nil }
+    current.segments += 1
+    inFlight = current
+    return InFlightRecordings.segment(current.segments, in: current.folder)
+  }
+
+  /// A recording the lifter threw away: its folder goes, so the next launch does not bring it back.
+  private func discardInFlight() {
+    if let folder = inFlight?.folder { try? FileManager.default.removeItem(at: folder) }
+    inFlight = nil
   }
 
   /// Everything a set owns, back to zero: the pipeline and the detector, the counts, the clock, the per-set
@@ -2535,7 +2622,7 @@ final class VideoPoseSession: NSObject {
   /// instant. Everything the set owns resets so it starts clean (047).
   func beginRecording() {
     guard source == .camera, viewfinder else { return }
-    recorder = makeRecorder()
+    recorder = makeRecorder(starting: true)
     resetSet(clearingLastSet: true)
     let framing = viewfinderSince.map { Date().timeIntervalSince($0) } ?? 0
     viewfinder = false
@@ -2770,7 +2857,7 @@ final class VideoPoseSession: NSObject {
     // table cell the wrist's Pause reads, so the phone's button follows it too.
     guard CameraCommands.action(for: .pause, in: cameraStage) == .pause else { return }
     let finished = recorder
-    let next = FrameRecorder()
+    let next = makeRecorder()  // the set's next segment, in its in-flight folder (story 104)
     next.onError = finished?.onError
     next.setSuspended(true)
     recorder = next
@@ -2806,6 +2893,7 @@ final class VideoPoseSession: NSObject {
     stopCamera()
     recorder = nil
     segmentFinishes = []  // a segment of the cancelled set must never land in the next set
+    discardInFlight()  // a cancel keeps nothing, at the next launch either (story 104)
     activity = .idle
     log.event("camera_cancel")
   }
@@ -2863,7 +2951,11 @@ final class VideoPoseSession: NSObject {
     // The offline pass runs next: the watch shows "Analyzing…" until `analyzed` lands it the final count (045).
     guard let recorder else { return }
     self.recorder = nil
-    let operation = beginOperation(entryID: UUID().uuidString, origin: .recording)
+    // Story 104: the set takes its in-flight folder's id, so once it is in Workouts the next launch clears the
+    // folder instead of recovering it. The folder stays until then: the clip on screen plays from it.
+    let setID = inFlight?.id ?? UUID().uuidString
+    inFlight = nil
+    let operation = beginOperation(entryID: setID, origin: .recording)
     pass.apply(.recordingStopped)
     pushWatchStatus(force: true)
     let closing = segmentFinishes

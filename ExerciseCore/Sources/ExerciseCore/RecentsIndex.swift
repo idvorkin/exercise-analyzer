@@ -81,6 +81,9 @@ public struct RecentEntry: Codable, Equatable, Identifiable, Sendable {
   /// camera's rows (`RecentSave.recording`), false for a new row of any other clip. Nil on rows from before
   /// 2026-11-10, which `isRecordedHere` reads by the old guess.
   public var recordedHere: Bool? = nil
+  /// Story 104: a recording cut off before its set was saved, adopted at a later launch; its card says
+  /// "Recovered". Set once by the adopting save and never cleared by a later save or a merge. Nil otherwise.
+  public var recovered: Bool? = nil
 
   public var changedAt: Date { modifiedAt ?? analyzedAt }
 

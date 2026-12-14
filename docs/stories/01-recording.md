@@ -425,3 +425,46 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Then:** only complete lunges count; setup and reracking count nothing, and a noisy partial rise does not split one lunge into two
 
 - **Issues:** [#112](https://github.com/idvorkin/exercise-analyzer/issues/112), [#118](https://github.com/idvorkin/exercise-analyzer/issues/118) (checkpoint report split from #114), [#119](https://github.com/idvorkin/exercise-analyzer/issues/119) (29 stored pistol reps included setup and duplicates)
+
+---
+
+### User Story 104:
+
+- **Summary:** A set whose recording was cut off comes back as a recovered set
+- **Status:** not implemented (ea-bqr)
+- **Why:** the 2026-12-14 review (item 1a): a crash, a kill or a lock while recording or before Done had saved the set lost it, although the video was on the phone. Igor, 2026-12-14: save an interrupted recording as a set at the next launch, marked "recovered" so he can delete it.
+
+#### Use Case:
+- **As a** lifter whose phone died, locked or closed the app mid-set
+- **I want to** find that set in Workouts the next time I open the app
+- **so that** a set I filmed is never lost, and one I did not want is one tap from gone
+
+#### Acceptance Criteria:
+- **Scenario:** The app was closed mid-set
+- **Given:** I was recording a set (paused or turned or not) and the app was closed, crashed or killed before Done had saved it
+- **When:** I next open the app
+- **Then:** the set is in Workouts at the time I filmed it, from everything that was recorded (its segments joined into one clip, or, when they cannot be joined, the last one, with every segment kept as story 020 keeps them), marked "Recovered" on its card; it is counted like any other set as the app catches up its sets after the launch; and the session log says which set came back and from how many segments
+
+- **Scenario:** One tap to throw it away
+- **Given:** a set marked "Recovered"
+- **When:** I tap the mark
+- **Then:** the usual delete question for that set appears, saying the video goes with it; confirming removes the set and its video, and it never comes back on a later launch
+
+- **Scenario:** A set saved normally is not recovered
+- **Given:** I tapped Done and the set was saved, or I cancelled the recording
+- **When:** I next open the app
+- **Then:** no recovered set appears, and the recording's working files are cleared; a set I deleted after it was saved does not come back either
+
+- **Scenario:** Recovery that cannot be saved is tried again
+- **Given:** a cut-off recording found at launch
+- **When:** it cannot be saved as a set then (the phone is full)
+- **Then:** nothing is deleted, the failure is in the session log, and the next launch tries again
+
+- **Scenario:** The mark stays
+- **Given:** a recovered set
+- **When:** it is re-analyzed, trimmed, given a weight, or synced to the iPad
+- **Then:** it is still marked "Recovered" on every device
+
+- **Notes:** a recording is written while it happens into a folder of its own under Documents, named for the set it will become, instead of the temporary folder iOS may clear. The set's row in the Workouts list is the mark that it was saved: at launch a folder whose set is in the list (or that holds nothing) is cleared, and any other is adopted. A kill between saving the set and clearing its folder therefore leaves the folder for the next launch to clear, never a second set. Story 020's kept copies of a failed join are a separate folder and stay untouched. Only the phone can show the record path end to end.
+
+- **Issues:** ea-bqr; review 2026-12-14 item 1a
