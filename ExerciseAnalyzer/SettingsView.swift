@@ -136,6 +136,15 @@ struct SettingsView: View {
         if let problem = WorkoutMirror.shared.lastMotionOwnershipSaveFailure {
           BugProblemView(problem: problem, logger: session.bugLogger)
         }
+        // ea-nbp: the list of sets could not be saved; every set's files were kept.
+        if let failed = session.recents.indexSaveFailure {
+          BugProblemView(
+            problem: BugProblem(
+              message: "Could not save the list of sets; nothing was deleted. \(failed.message)",
+              context: "Settings.recentsIndex", build: BugAppInfo.fromMainBundle(device: "").buildLine,
+              extra: ["what": .string(failed.what), "sets": .int(session.recents.entries.count)]),
+            logger: session.bugLogger)
+        }
         // Story 095: this build against the Cockpit's over-the-air builds (BugKit 0.3.20, bug-kit #151). Reading the
         // list sends nothing, so a simulator reads the live Cockpit too unless SWING_COCKPIT_URL names a stand-in.
         Section {

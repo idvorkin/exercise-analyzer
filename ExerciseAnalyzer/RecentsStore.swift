@@ -21,6 +21,13 @@ final class RecentsStore {
   @ObservationIgnored var onRemoved: (([RecentEntry]) -> Void)?
   /// What was wrong with index.json at launch, if anything; the session logs it.
   let indexDamage: IndexDamage?
+  /// ea-nbp: files a change dropped (a folder, a clip, a stash) whose removal waits until an index that no longer
+  /// names them is on disk; tried again at each index write.
+  @ObservationIgnored private var pendingRemovals: [URL] = []
+  /// The last index write that failed, until one works: what was being saved and the error. Its files were kept.
+  private(set) var indexSaveFailure: (what: String, message: String)?
+  /// Each failed index write, for the session log.
+  @ObservationIgnored var onIndexSaveFailed: ((_ what: String, _ error: Error) -> Void)?
 
   /// The recents directory; `folder(for:)` is a set's folder under it. Read off the main actor by the sync store.
   let root: URL
@@ -232,8 +239,7 @@ final class RecentsStore {
     var kept = entry.keptByHand(exercise: exercise, reps: reps)
     Self.edited(&kept)
     entries = entries.map { $0.id == id ? kept : $0 }
-    try? FileManager.default.removeItem(at: folder(for: id))
-    try? persistIndex()
+    commit("kept_by_hand", removing: [folder(for: id)])
   }
 
   /// The weight the lifter set for a set, a bell's (066) or plates (083); nil clears it. A re-analysis keeps it
@@ -242,7 +248,7 @@ final class RecentsStore {
     guard var entry = entry(id: id), entry.weight != weight else { return }
     entry.setWeight(weight, by: SyncStore.deviceID)
     entries = entries.map { $0.id == id ? entry : $0 }
-    try? persistIndex()
+    commit("weight")
   }
 
   func remove(id: String) {
@@ -252,8 +258,7 @@ final class RecentsStore {
       onRemoved?([gone])
     }
     entries.removeAll { $0.id == id }
-    try? FileManager.default.removeItem(at: folder(for: id))
-    try? persistIndex()
+    commit("delete", removing: [folder(for: id)])
   }
 
   /// Rows other devices put in the iCloud container and the sets deleted there (story 070, steps 2 and 4), as
@@ -266,12 +271,9 @@ final class RecentsStore {
     let gone = Set(result.removedIDs)
     let goneRows = entries.filter { gone.contains($0.id) }
     if !goneRows.isEmpty { onRemoved?(goneRows) }
-    for id in result.removedIDs {
-      removedIDs.insert(id)
-      try? FileManager.default.removeItem(at: folder(for: id))
-    }
+    for id in result.removedIDs { removedIDs.insert(id) }
     entries = index.entries
-    try? persistIndex()
+    commit("sync_merge", removing: result.removedIDs.map { folder(for: $0) })
     return result
   }
 
@@ -279,13 +281,12 @@ final class RecentsStore {
   /// has no clip to point anywhere and stays as it is (the 2026-10-07 review).
   func markSavedToPhotos(id: String, identifier: String) {
     guard var entry = entry(id: id), !entry.isByHand else { return }
-    if case .file(let name) = entry.source {
-      try? FileManager.default.removeItem(at: folder(for: id).appendingPathComponent(name))
-    }
+    var inApp: [URL] = []
+    if case .file(let name) = entry.source { inApp.append(folder(for: id).appendingPathComponent(name)) }
     entry.setSource(.photos(identifier: identifier))  // a new asset: named again by the mirror
     Self.refreshed(&entry)
     entries = entries.map { $0.id == id ? entry : $0 }
-    try? persistIndex()
+    commit("saved_to_photos", removing: inApp)
   }
 
   /// Copies the clip at `url` into the entry's folder as the original to restore on undo. Returns the file name.
@@ -312,12 +313,12 @@ final class RecentsStore {
 
   func dropBackup(id: String) {
     guard let entry = entry(id: id), let name = entry.originalBackup else { return }
-    try? FileManager.default.removeItem(at: folder(for: id).appendingPathComponent(name))
-    update(id: id) { $0.originalBackup = nil }
+    update(id: id, removing: [folder(for: id).appendingPathComponent(name)]) { $0.originalBackup = nil }
   }
 
-  /// Changes one entry in place, a change this device made by itself (`refreshed`).
-  func update(id: String, _ change: (inout RecentEntry) -> Void) {
+  /// Changes one entry in place, a change this device made by itself (`refreshed`). `removing`: files the change
+  /// drops, removed once the index is written (ea-nbp).
+  func update(id: String, removing files: [URL] = [], _ change: (inout RecentEntry) -> Void) {
     entries = entries.map { entry in
       guard entry.id == id else { return entry }
       var copy = entry
@@ -325,7 +326,22 @@ final class RecentsStore {
       if copy != entry { Self.refreshed(&copy) }
       return copy
     }
-    try? persistIndex()
+    commit("update", removing: files)
+  }
+
+  /// ea-nbp: writes the index, then removes the files it no longer names (with any a failed write left waiting).
+  /// A failed write removes nothing: the index on disk still names every file it had, so a relaunch finds the sets
+  /// whole. It is logged (`onIndexSaveFailed`) and kept as `indexSaveFailure` until a write works.
+  private func commit(_ what: String, removing files: [URL] = []) {
+    pendingRemovals += files
+    do {
+      try RecentsIndex(entries: entries).commit(root: root, removing: pendingRemovals)
+      pendingRemovals = []
+      indexSaveFailure = nil
+    } catch {
+      indexSaveFailure = (what, error.localizedDescription)
+      onIndexSaveFailed?(what, error)
+    }
   }
 
   func thumbnailImage(for entry: RecentEntry) -> UIImage? {
@@ -401,7 +417,7 @@ final class RecentsStore {
       Self.refreshed(&copy)
       return copy
     }
-    try? persistIndex()
+    commit("cloud_ids")
   }
 
   static func photosClipURL(identifier: String, cloudIdentifier: String? = nil) async -> URL? {

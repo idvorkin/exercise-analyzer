@@ -487,7 +487,7 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 ### User Story 056:
 
 - **Summary:** Delete a set, and be told whether its video goes with it
-- **Status:** implemented in [59309e7](https://github.com/idvorkin/exercise-analyzer/commit/59309e7), [6652736](https://github.com/idvorkin/exercise-analyzer/commit/6652736); verified on the host (`RecentsIndexTests`) and the simulator (`SWING_DELETE_SET=prompt` and `=confirm`, a delete during a re-analysis); on the phone since 2026-09-19, Igor's check pending
+- **Status:** implemented in [59309e7](https://github.com/idvorkin/exercise-analyzer/commit/59309e7), [6652736](https://github.com/idvorkin/exercise-analyzer/commit/6652736); verified on the host (`RecentsIndexTests`) and the simulator (`SWING_DELETE_SET=prompt` and `=confirm`, a delete during a re-analysis); on the phone since 2026-09-19, Igor's check pending. Index first, files second in [da7ca63](https://github.com/idvorkin/exercise-analyzer/commit/da7ca63) (ea-nbp); verified on the host (`RecentsCommitTests`) and the app compiled for the iOS Simulator by the driver; to verify on the phone: a full disk keeps every set whole and Settings shows the problem.
 - **Why:** Igor, 2026-09-19, on a nine-second leftover clip: "I need to be able to delete a video. Program needs to be helped [handled] differently if it's on disk or not, if it's already not saved on disk. Say this would be the final delete or something"
 
 #### Use Case:
@@ -516,6 +516,11 @@ Part of the [user stories](README.md); persona, format and the Status vocabulary
 - **Given:** a stored set is being re-analyzed (a new build's refresh, a re-run, a trim under way)
 - **When:** I delete it
 - **Then:** it stays deleted: the pass that finishes afterwards is not saved, and "⋯" on the playback screen waits until a pass I started is done
+
+- **Scenario:** The phone cannot save the list of sets (ea-nbp)
+- **Given:** the phone cannot write the list of my sets (it is full)
+- **When:** I delete a set, keep one by hand, a recording is moved to Photos, an undo's spare copy is let go, or another device's delete arrives
+- **Then:** no set's video, pictures or analysis is removed until the list that no longer names them is saved; the list on the phone still names every set whose files are there, so after a relaunch each one opens whole (a deleted one may come back until the list can be saved, and the delete reaches it again by sync); the files go at the next save that works; the session log has an `error` saying what was being saved and why it failed, and Settings shows it as a problem I can copy until a save works
 
 - **Notes:** The words come from `SetDeletionPrompt` (ExerciseCore) by where the video lives (`RecentEntry.isInPhotos`). The session does the delete (`delete(set:from:)`), so a set that is on screen is let go of first and cannot be saved back; `set_deleted` logs id, in_photos, reps, on_screen and where (review, workouts). The code review of 59309e7 found a deleted set could come back: a pass saves by id, or under a fresh id once the screen's entry is gone, seconds after it started. So `RecentsStore.save` refuses an id removed since launch, the session remembers nothing for a clip it deleted until the next clip is loaded, and a trim that finishes after the delete throws its file away; each logs `remember_skipped`. The "no reps found" offer after a recording (029) is unchanged.
 
